@@ -33,6 +33,20 @@ const css = `
 @media (max-width:1180px){.fn-metricas{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:700px){.fn-metricas,.fn-receitas{grid-template-columns:repeat(2,minmax(0,1fr))}.fn-m-v{font-size:26px}.fn-rec-v{font-size:26px}}
 @media (max-width:460px){.fn-receitas{grid-template-columns:1fr}}
+.fn-pessoas td{vertical-align:top;padding-top:14px;padding-bottom:14px}
+.fn-pessoas th.dir,.fn-pessoas td.dir{text-align:right}
+.fn-p{display:flex;flex-direction:column;gap:3px;min-width:0;font-size:13px;line-height:1.35}
+.fn-p-nome{font-size:13.5px}
+.fn-p-tel{font:600 12.5px ui-monospace,Consolas,monospace;color:var(--ink2);white-space:nowrap}
+.fn-p-mut{font-size:12px;color:var(--mut)}
+.fn-sit{align-self:flex-start;display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:700;white-space:nowrap}
+.fn-sit::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.fn-sit.ok{color:#15803d;background:color-mix(in srgb,#16a34a 12%,transparent)}
+.fn-sit.nao{color:#b91c1c;background:color-mix(in srgb,#dc2626 10%,transparent)}
+[data-theme="dark"] .fn-sit.ok{color:#4ade80}[data-theme="dark"] .fn-sit.nao{color:#f87171}
+.fn-ag-item{display:flex;flex-direction:column;gap:1px;padding-left:2px}
+.fn-ag-item b{font-weight:650}
+.fn-ag-item small{font-size:12px;color:var(--ink2)}
 .fn-kpi-btn{all:unset;display:block;cursor:pointer;border-radius:16px;min-width:0}
 .fn-kpi-btn:hover .kpi2,.fn-kpi-btn:focus-visible .kpi2{border-color:var(--line2);box-shadow:var(--shadow)}
 .fn-kpi-btn:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
@@ -481,21 +495,42 @@ function textoAgendou(l) {
   var quem = l.confirmacao ? ' (confirmado por ' + l.confirmacao.quem + ')' : ' (Clinilink)';
   return 'Sim · ' + oque + quem;
 }
+/* nomes do Clinilink vêm em MAIÚSCULAS: "CONSULTA DERMATOLOGISTA - TAISSA COSTA" -> "Consulta Dermatologista - Taissa Costa" */
+function capitaliza(t) {
+  return String(t || '').toLowerCase().replace(/(^|[\s(\/-])([a-zà-ú])/g, function (m, a, b) { return a + b.toUpperCase(); })
+    .replace(/\b(De|Da|Do|Das|Dos|E|Com|Em|Por|Para)\b/g, function (m) { return m.toLowerCase(); }).replace(/\bUsg\b/g, 'USG').replace(/\bPccu\b/g, 'PCCU');
+}
+function nomeCurto(n) { var p = String(n || '').trim().split(/\s+/); return capitaliza(p.length > 2 ? p[0] + ' ' + p[1] : p.join(' ')); }
+function etiquetaSit(ok, texto) { return h('span', { class: 'fn-sit ' + (ok ? 'ok' : 'nao'), text: texto }); }
+function blocoAgendou(l) {
+  if (!l.agendou) return h('div', { class: 'fn-p' }, [etiquetaSit(false, 'Não agendou')]);
+  var lista = l.confirmacoes && l.confirmacoes.length ? l.confirmacoes : l.agendamento ? [{ servico: l.agendamento.servico, data: l.agendamento.data ? qDia(l.agendamento.data) : '', quem: 'Clinilink', paciente: '' }] : [];
+  var quem = l.confirmacoes && l.confirmacoes.length ? 'confirmado por ' + capitaliza(l.confirmacoes[0].quem) : 'achado no Clinilink';
+  return h('div', { class: 'fn-p' }, [
+    etiquetaSit(true, lista.length > 1 ? lista.length + ' agendamentos' : 'Agendou')
+  ].concat(lista.map(function (c) {
+    // vários itens (coleta de exames): "HEMOGRAMA - COLETA, GLICEMIA - COLETA" -> "Hemograma, Glicemia" (sem profissional)
+    var varios = /,/.test(c.servico || '');
+    var serv = varios ? capitaliza((c.servico || '').replace(/\s+-\s+[^,]+/g, '')).slice(0, 90) : capitaliza((c.servico || '').split(' - ')[0]);
+    var prof = varios ? '' : (c.servico || '').split(' - ')[1];
+    return h('div', { class: 'fn-ag-item' }, [
+      h('b', { text: (lista.length > 1 && c.paciente ? nomeCurto(c.paciente) + ': ' : '') + serv }),
+      h('small', { text: [prof ? capitaliza(prof) : '', c.data ? 'consulta ' + String(c.data).slice(0, 5) : ''].filter(Boolean).join(' · ') })
+    ]);
+  })).concat([h('small', { class: 'fn-p-mut', text: quem + (l.agendadoEm ? ' em ' + qDiaHora(l.agendadoEm) + (l.agendadoEmAprox ? ' (aprox.)' : '') : '') })]));
+}
 function tabelaPessoas(leads) {
   if (!leads.length) return vazio('Ninguém nesta lista no período.');
-  return h('div', { class: 'tbl-w' }, h('table', { class: 'tbl peq' }, [
-    h('thead', null, h('tr', null, ['Contato', 'Telefone', 'Anúncio', 'Chegou', 'O que agendou', 'Valor', 'Agendado em', 'Pagou', 'Atendido'].map(function (x) { return h('th', { scope: 'col', text: x }); }))),
+  return h('div', { class: 'tbl-w' }, h('table', { class: 'tbl fn-pessoas' }, [
+    h('thead', null, h('tr', null, [['Pessoa'], ['Anúncio'], ['Agendamento'], ['Valor', 'dir'], ['Pagamento'], ['Consulta']].map(function (x) { return h('th', { scope: 'col', class: x[1] || null, text: x[0] }); }))),
     h('tbody', null, leads.map(function (l) {
       return h('tr', null, [
-        h('td', null, h('b', { text: l.contato || '—' })),
-        h('td', { class: 'num', text: l.telefone }),
-        h('td', null, h('div', { class: 'fn-nome' }, [h('span', { text: l.titulo }), h('small', { text: ORIGEM[l.origem] || l.origem || '' })])),
-        h('td', { class: 'num', text: qDiaHora(l.quando) }),
-        h('td', null, cor(l.agendou ? 'c-verde' : 'c-verm', textoAgendou(l))),
-        h('td', { class: 'num', text: l.valorAgendado ? reais(l.valorAgendado) : '—' }),
-        h('td', { class: 'num', text: l.agendadoEm ? qDiaHora(l.agendadoEm) + (l.agendadoEmAprox ? ' (aprox.)' : '') : '—' }),
-        h('td', { text: l.pagou ? 'Sim' + (l.pagoEm ? ' · ' + qDia(l.pagoEm) : '') + (l.valorPago ? ' · ' + reais(l.valorPago) : '') + (l.operadora ? ' · ' + l.operadora : '') : '—' }),
-        h('td', { text: l.atendido ? 'Sim' + (l.atendidoEm ? ' · ' + qDia(l.atendidoEm) : '') + (l.agendamento && l.agendamento.profissional ? ' · ' + l.agendamento.profissional : '') : '—' })
+        h('td', null, h('div', { class: 'fn-p' }, [h('b', { class: 'fn-p-nome', text: l.contato || '—' }), h('span', { class: 'fn-p-tel', text: l.telefone }), h('small', { class: 'fn-p-mut', text: 'chegou ' + qDiaHora(l.quando) })])),
+        h('td', null, h('div', { class: 'fn-p' }, [h('span', { text: l.titulo }), h('small', { class: 'fn-p-mut', text: ORIGEM[l.origem] || l.origem || '' })])),
+        h('td', null, blocoAgendou(l)),
+        h('td', { class: 'num dir' }, l.valorAgendado ? h('b', { text: reais(l.valorAgendado) }) : h('span', { class: 'fn-p-mut', text: '—' })),
+        h('td', null, l.pagou ? h('div', { class: 'fn-p' }, [etiquetaSit(true, 'Pago' + (l.pagoEm ? ' ' + qDia(l.pagoEm) : '')), l.valorPago ? h('b', { text: reais(l.valorPago) }) : null, l.operadora ? h('small', { class: 'fn-p-mut', text: 'caixa: ' + nomeCurto(l.operadora) }) : null]) : h('span', { class: 'fn-p-mut', text: '—' })),
+        h('td', null, l.atendido ? h('div', { class: 'fn-p' }, [etiquetaSit(true, 'Atendido' + (l.atendidoEm ? ' ' + qDia(l.atendidoEm) : '')), l.agendamento && l.agendamento.profissional ? h('small', { class: 'fn-p-mut', text: nomeCurto(l.agendamento.profissional) }) : null]) : h('span', { class: 'fn-p-mut', text: '—' }))
       ]);
     }))
   ]));
