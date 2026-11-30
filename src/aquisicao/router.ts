@@ -4,7 +4,7 @@ import { sbFaltantes, supabaseConfigurado } from '../lib/supabase.js';
 import { DS_CSP } from '../ui/ds.js';
 import { codigoValido, gerarCodigo, listarCampanhas, MENSAGEM_PADRAO, novaId, NUMERO_WHATSAPP, salvarCampanha, SITE_PADRAO, T_CAMPANHAS, T_EVENTOS, textoWhats, type Campanha, type Canal, type StatusCampanha } from './campanhas.js';
 import { montarFunil } from './funil.js';
-import { importarConversasDeAnuncio, montarFunilGeral } from './geral.js';
+import { importarConversasDeAnuncio, montarFunilGeral, sincronizarConfirmacoes } from './geral.js';
 import { funilClienteJs, paginaFunil } from './ui.js';
 
 /**
@@ -61,6 +61,12 @@ router.get('/geral.json', async (req, res) => {
   if (!supabaseConfigurado()) return res.json({ aviso: 'semBanco' });
   try { res.json(await montarFunilGeral(desde, ate)); }
   catch (e) { console.error('[aquisicao] funil geral falhou:', (e as Error).message); res.status(500).json({ erro: 'funil', mensagem: `Não consegui montar o funil geral: ${(e as Error).message}` }); }
+});
+
+// reconfere as confirmações agora (só administrador), sem esperar a rodada de 10 min
+router.post('/reconferir-confirmacoes', exigirAdmin, async (_req, res) => {
+  try { res.json({ ok: true, comConfirmacao: await sincronizarConfirmacoes(30, true) }); }
+  catch (e) { res.status(500).json({ erro: 'reconferir', mensagem: (e as Error).message }); }
 });
 
 // importação das conversas de anúncio antigas para o funil geral (só administrador; em lotes de até 30 atendimentos)

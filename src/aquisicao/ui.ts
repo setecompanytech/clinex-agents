@@ -400,7 +400,7 @@ function desenharGeral() {
   }
   app.appendChild(h('div', { class: 'fn-metricas' }, [
     metrica({ tom: 't-azul', rotulo: 'Mandaram mensagem', valor: inteiro(t.pessoas), sub: 'vieram do anúncio', chave: 'mensagem' }),
-    metrica({ tom: 't-verde', rotulo: 'Agendaram', valor: inteiro(t.agendaram), sub: t.pessoas ? porc(t.agendaram, t.pessoas) + ' de conversão' : 'no dia do agendamento', chave: 'agendou' }),
+    metrica({ tom: 't-verde', rotulo: 'Agendaram', valor: inteiro(t.agendaram), sub: (t.agendamentos > t.agendaram ? inteiro(t.agendamentos) + ' agendamentos · ' : '') + (t.pessoas ? porc(t.agendaram, t.pessoas) + ' de conversão' : 'no dia do agendamento'), chave: 'agendou' }),
     metrica({ tom: 't-verm', rotulo: 'Não agendaram', valor: inteiro(t.naoAgendaram), sub: t.pessoas ? porc(t.naoAgendaram, t.pessoas) + ' das conversas' : 'das conversas do período', chave: 'naoAgendou' }),
     metrica({ tom: 't-roxo', rotulo: 'Pagaram na clínica', valor: inteiro(t.pagaram), sub: 'no dia do pagamento', chave: 'pagou' }),
     metrica({ tom: 't-teal', rotulo: 'Atendidos pelo médico', valor: inteiro(t.atendidos), sub: 'no dia da consulta', chave: 'atendido' })
@@ -410,7 +410,7 @@ function desenharGeral() {
     h('button', { type: 'button', class: 'fn-rec', onclick: function () { abrirMetrica('agendou', 'Projeção de receita'); } }, [
       h('span', { class: 'fn-rec-r', text: 'Projeção de receita' }),
       h('b', { class: 'fn-rec-v', text: reais(t.projecao) }),
-      h('span', { class: 'fn-rec-s', text: 'valor do que foi agendado no período · ' + inteiro(t.agendaram) + ' agendamento(s)' })
+      h('span', { class: 'fn-rec-s', text: 'valor do que foi agendado no período · ' + inteiro(t.agendamentos || t.agendaram) + ' agendamento(s)' })
     ]),
     h('button', { type: 'button', class: 'fn-rec efetivada', onclick: function () { abrirMetrica('pagou', 'Receita efetivada'); } }, [
       h('span', { class: 'fn-rec-r', text: 'Receita efetivada' }),
@@ -437,7 +437,7 @@ function desenharGeral() {
     return h('tr', { class: 'clic', tabindex: '0', onclick: function () { abrirAnuncio(a); }, onkeydown: function (e) { if (e.key === 'Enter') abrirAnuncio(a); } }, [
       h('td', null, h('div', { class: 'fn-nome' }, [h('b', { text: a.titulo }), h('small', { text: (a.etiqueta || 'sem etiqueta') + (origens ? ' · ' + origens : '') })])),
       h('td', { class: 'num' }, cor('c-azul', inteiro(a.pessoas))),
-      h('td', { class: 'num' }, cor('c-verde', inteiro(a.agendaram))),
+      h('td', { class: 'num' }, cor('c-verde', inteiro(a.agendaram) + (a.agendamentos > a.agendaram ? ' (' + a.agendamentos + ' ag.)' : ''))),
       h('td', { class: 'num' }, cor('c-verm', inteiro(a.naoAgendaram))),
       h('td', { class: 'num' }, h('b', { text: a.conversao === null ? '–' : N0.format(a.conversao) + '%' })),
       h('td', { class: 'num', text: inteiro(a.pagaram) }),
@@ -466,6 +466,12 @@ function desenharGeral() {
 var METRICA = { mensagem: 'mandaram mensagem', agendou: 'agendaram', naoAgendou: 'não agendaram', pagou: 'pagaram', atendido: 'foram atendidos' };
 function textoAgendou(l) {
   if (!l.agendou) return 'Não';
+  // mais de um agendamento na mesma conversa (a pessoa agendou para ela e para outro paciente)
+  if (l.confirmacoes && l.confirmacoes.length > 1) {
+    return l.confirmacoes.length + ' agendamentos: ' + l.confirmacoes.map(function (c) {
+      return (c.paciente ? c.paciente.split(' ').slice(0, 2).join(' ') + ' — ' : '') + (c.servico || '').split(' - ')[0].slice(0, 40) + (c.data ? ' (' + c.data.slice(0, 5) + ')' : '');
+    }).join('; ') + ' (confirmados por ' + l.confirmacoes[0].quem + ')';
+  }
   var oque = l.confirmacao ? ((l.confirmacao.servico || '').slice(0, 60) + (l.confirmacao.data ? ' · consulta ' + l.confirmacao.data : ''))
     : l.agendamento ? ((l.agendamento.servico || '').slice(0, 60) + ' · consulta ' + qDia(l.agendamento.data)) : '';
   var quem = l.confirmacao ? ' (confirmado por ' + l.confirmacao.quem + ')' : ' (Clinilink)';

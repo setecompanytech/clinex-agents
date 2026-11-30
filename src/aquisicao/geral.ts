@@ -19,24 +19,36 @@ import type { AdReferral } from './anuncios.js';
  */
 export const PREFIXO = 'ads:';
 
-export type Confirmacao = { em: string; servico: string; data: string; quem: string; valor?: number };
+export type Confirmacao = { em: string; servico: string; data: string; quem: string; valor?: number; paciente?: string };
 const texto = (m: { text?: unknown }) => String(typeof m.text === 'object' && m.text ? ((m.text as { text?: string; body?: string }).text ?? (m.text as { body?: string }).body ?? '') : (m.text ?? ''));
 export const ehConfirmacao = (t: string) => /Procedimento:/i.test(t) && /(Data:|📆)/.test(t) && /Paciente:/i.test(t) && !/Or[çc]amento N/i.test(t);
-/** A 1ª mensagem de confirmação ENVIADA ao paciente (nota interna não conta) depois de `desde`. */
-export function confirmacaoNasMensagens(msgs: InovstarMessage[], desde: string): Confirmacao | undefined {
+/**
+ * TODAS as mensagens de confirmação ENVIADAS ao paciente (nota interna não conta) depois de `desde`, uma por agendamento
+ * (pedido do usuário em 30/11: a mesma pessoa agendou 2 pacientes na mesma conversa, e isso precisa aparecer).
+ * A mesma confirmação reenviada (mesmo paciente, serviço e data) conta uma vez.
+ */
+export function confirmacoesNasMensagens(msgs: InovstarMessage[], desde: string): Confirmacao[] {
+  const out: Confirmacao[] = [];
+  const vistas = new Set<string>();
   for (const o of msgs) {
     if (o.direction !== 'out' || o.isWhisper || (o as { isPrivate?: boolean }).isPrivate) continue;
     const t = texto(o);
     if (!ehConfirmacao(t) || String(o.createdAt) < desde) continue;
-    return {
+    const c: Confirmacao = {
       em: String(o.createdAt), servico: (t.match(/Procedimento:\s*([^\n]+)/i)?.[1] ?? '').replace(/\*/g, '').trim(), data: t.match(/Data:\s*\**\s*(\d{2}\/\d{2}(?:\/\d{4})?)/i)?.[1] ?? '',
       quem: /^\*?_?Amanda/i.test(t) ? 'Amanda' : (t.match(/^\*_?([^*:_\n]+):/)?.[1]?.trim() ?? 'equipe'),
+      paciente: (t.match(/Paciente:\s*([^\n]+)/i)?.[1] ?? '').replace(/\*/g, '').trim() || undefined,
       // "Valor particular: R$ 100,00" / "Valor no combo: R$ 180,00" (projeção de receita)
       valor: ((v) => (v ? Number(v.replace(/\./g, '').replace(',', '.')) : undefined))(t.match(/Valor[^:\n]*:\s*R\$\s*([\d.]+,\d{2}|[\d.]+)/i)?.[1]),
     };
+    const k = `${(c.paciente ?? '').toLowerCase()}|${c.servico.toLowerCase()}|${c.data}`;
+    if (vistas.has(k)) continue;
+    vistas.add(k); out.push(c);
   }
-  return undefined;
+  return out;
 }
+/** A 1ª confirmação (compatível com o que já estava gravado). */
+export const confirmacaoNasMensagens = (msgs: InovstarMessage[], desde: string): Confirmacao | undefined => confirmacoesNasMensagens(msgs, desde)[0];
 
 /** Webhook: a conversa veio de anúncio -> grava (uma vez por telefone por anúncio). */
 export async function registrarConversaDeAnuncio(p: { ad: AdReferral; telefone: string; atendimento: string; contato?: string | null; etiqueta?: string; quando?: string }) {
@@ -49,12 +61,17 @@ export async function registrarConversaDeAnuncio(p: { ad: AdReferral; telefone: 
   });
 }
 
-/** Em segundo plano (de carona no webhook, no máximo a cada 10 min): procura a confirmação das conversas de anúncio dos últimos 30 dias. */
-export async function sincronizarConfirmacoes(max = 25): Promise<number> {
-  if (!supabaseConfigurado() || !(await travaCurta('aquisicao:sync-confirmacoes', 10 * 60_000))) return 0;
+/**
+ * Em segundo plano (de carona no webhook, no máximo a cada 10 min): procura as confirmações das conversas de anúncio.
+ * Sem confirmação: confere até 30 dias. Com confirmação: continua conferindo por 14 dias (pode vir outro agendamento na mesma conversa)
+ * e regrava as antigas que só tinham a 1ª confirmação (sem a lista `confirmacoes`).
+ */
+export async function sincronizarConfirmacoes(max = 25, forcar = false): Promise<number> {
+  if (!supabaseConfigurado() || (!forcar && !(await travaCurta('aquisicao:sync-confirmacoes', 10 * 60_000)))) return 0;
   const desde = new Date(Date.now() - 30 * 86_400_000).toISOString();
+  const recente = Date.now() - 14 * 86_400_000;
   const leads = (await sbLer<EventoAq>(T_EVENTOS, { filtro: { campanha: `like.${PREFIXO}*`, etapa: 'eq.lead', t: `gte.${desde}` }, ordem: 'id' }))
-    .filter((l) => l.atendimento && !(l.dados as { confirmacao?: unknown }).confirmacao)
+    .filter((l) => { const d = l.dados as { confirmacao?: unknown; confirmacoes?: unknown }; return l.atendimento && (!d.confirmacao || !d.confirmacoes || Date.parse(l.t) >= recente); })
     // quem foi conferido há menos de 1 h espera a vez; os mais antigos sem conferência primeiro
     .filter((l) => !(l.dados as { conferidoEm?: string }).conferidoEm || Date.now() - Date.parse(String((l.dados as { conferidoEm?: string }).conferidoEm)) > 3_600_000)
     .sort((a, b) => String((a.dados as { conferidoEm?: string }).conferidoEm ?? '').localeCompare(String((b.dados as { conferidoEm?: string }).conferidoEm ?? '')))
@@ -63,9 +80,9 @@ export async function sincronizarConfirmacoes(max = 25): Promise<number> {
   for (const l of leads) {
     try {
       const { messages } = await getHistory(l.atendimento!, 50, true);
-      const conf = confirmacaoNasMensagens(messages, l.t);
-      if (conf) achou++;
-      await sbAtualizar(T_EVENTOS, { id: `eq.${l.id}` }, { dados: { ...l.dados, conferidoEm: new Date().toISOString(), ...(conf ? { confirmacao: conf } : {}) } });
+      const confs = confirmacoesNasMensagens(messages, l.t);
+      if (confs.length) achou++;
+      await sbAtualizar(T_EVENTOS, { id: `eq.${l.id}` }, { dados: { ...l.dados, conferidoEm: new Date().toISOString(), ...(confs.length ? { confirmacao: confs[0], confirmacoes: confs } : {}) } });
     } catch { /* tenta de novo na próxima rodada */ }
   }
   if (leads.length) evt('aquisicao', { sync: 'confirmacoes', conferidas: leads.length, achou });
@@ -86,10 +103,10 @@ export async function importarConversasDeAnuncio(ids: string[]): Promise<{ grava
       const tel = chaveTel(String(m.contact?.waId ?? '').split('@')[0]);
       if (tel.length < 10) { r.falhas++; continue; }
       const idAd = m.adReferral.sourceId || 'sem-id';
-      const conf = confirmacaoNasMensagens(messages, String(m.createdAt));
+      const confs = confirmacoesNasMensagens(messages, String(m.createdAt));
       const nova = await gravarEvento({
         campanha: `${PREFIXO}${idAd}`, etapa: 'lead', chave: `${PREFIXO}${tel}:${idAd}`, telefone: tel, atendimento: id, contato: m.contact?.name ?? null, t: String(m.createdAt),
-        dados: { titulo: m.adReferral.headline ?? '(sem título)', origem: m.adReferral.source ?? null, anuncio: idAd, url: m.adReferral.sourceUrl ?? null, etiqueta: null, importado: true, conferidoEm: new Date().toISOString(), ...(conf ? { confirmacao: conf } : {}) },
+        dados: { titulo: m.adReferral.headline ?? '(sem título)', origem: m.adReferral.source ?? null, anuncio: idAd, url: m.adReferral.sourceUrl ?? null, etiqueta: null, importado: true, conferidoEm: new Date().toISOString(), ...(confs.length ? { confirmacao: confs[0], confirmacoes: confs } : {}) },
       });
       if (nova) r.gravadas++; else r.jaExistiam++;
     } catch { r.falhas++; }
@@ -110,6 +127,8 @@ export async function importarConversasDeAnuncio(ids: string[]): Promise<{ grava
 export type LeadGeral = {
   quando: string; contato: string | null; telefone: string; origem: string | null; titulo: string; anuncio: string; etiqueta: string | null; atendimento: string | null;
   agendou: boolean; agendadoEm?: string; agendadoEmAprox?: boolean; confirmacao?: Confirmacao;
+  /** todas as confirmações da conversa (uma por paciente/agendamento) e quantos agendamentos a pessoa fez */
+  confirmacoes: Confirmacao[]; agendamentos: number;
   agendamento?: { data: string; servico: string; profissional?: string; especialidade?: string | null; unidade?: string | null; status: string; valor?: number };
   /** valor do que foi agendado (Clinilink; sem ele, o valor da mensagem de confirmação) */
   valorAgendado: number;
@@ -117,8 +136,8 @@ export type LeadGeral = {
   /** em quais métricas do período escolhido esta pessoa entra */
   noPeriodo: { mensagem: boolean; agendou: boolean; naoAgendou: boolean; pagou: boolean; atendido: boolean };
 };
-export type LinhaAnuncio = { titulo: string; anuncio: string; etiqueta: string | null; origens: Record<string, number>; pessoas: number; agendaram: number; naoAgendaram: number; pagaram: number; atendidos: number; receita: number; projecao: number; conversao: number | null };
-export type FunilGeral = { desde: string; ate: string; geradoEm: string; fonteClinilink: 'funil' | 'lista' | 'indisponivel'; avisoClinilink?: string; total: { pessoas: number; agendaram: number; naoAgendaram: number; pagaram: number; atendidos: number; receita: number; projecao: number }; anuncios: LinhaAnuncio[]; leads: LeadGeral[] };
+export type LinhaAnuncio = { titulo: string; anuncio: string; etiqueta: string | null; origens: Record<string, number>; pessoas: number; agendaram: number; naoAgendaram: number; pagaram: number; atendidos: number; receita: number; projecao: number; agendamentos: number; conversao: number | null };
+export type FunilGeral = { desde: string; ate: string; geradoEm: string; fonteClinilink: 'funil' | 'lista' | 'indisponivel'; avisoClinilink?: string; total: { pessoas: number; agendaram: number; naoAgendaram: number; pagaram: number; atendidos: number; receita: number; projecao: number; agendamentos: number }; anuncios: LinhaAnuncio[]; leads: LeadGeral[] };
 
 /** telefone completo, formatado: (91) 98372-3828 (a equipe precisa do número para retornar) */
 const mascarar = (t: string) => (t.length >= 10 ? `(${t.slice(0, 2)}) ${t.slice(2, -4)}-${t.slice(-4)}` : t || '—');
@@ -181,7 +200,8 @@ export async function montarFunilGeral(desde: string, ate: string): Promise<Funi
   for (const a of ags) porTel.set(a.telefone, [...(porTel.get(a.telefone) ?? []), a]);
 
   const todos: LeadGeral[] = leads.map((l) => {
-    const d = l.dados as { titulo?: string; origem?: string; etiqueta?: string; confirmacao?: Confirmacao };
+    const d = l.dados as { titulo?: string; origem?: string; etiqueta?: string; confirmacao?: Confirmacao; confirmacoes?: Confirmacao[] };
+    const confs = d.confirmacoes?.length ? d.confirmacoes : d.confirmacao ? [d.confirmacao] : [];
     // agendamentos da pessoa marcados para o dia do contato ou depois
     const meus = (porTel.get(chaveTel(l.telefone)) ?? []).filter((a) => a.quando >= diaBelem(l.t)).sort((a, b) => a.quando.localeCompare(b.quando));
     const valido = meus.find((a) => a.status !== 'cancelado');
@@ -195,7 +215,11 @@ export async function montarFunilGeral(desde: string, ate: string): Promise<Funi
       quando: l.t, contato: l.contato, telefone: mascarar(chaveTel(l.telefone)), origem: d.origem ?? null, titulo: d.titulo ?? '(sem título)', anuncio: l.campanha.slice(PREFIXO.length), etiqueta: d.etiqueta ?? null, atendimento: l.atendimento,
       agendou, agendadoEm, agendadoEmAprox: Boolean(agendou && !d.confirmacao && !valido?.criadoEm), confirmacao: d.confirmacao,
       agendamento: valido ? { data: valido.quando, servico: valido.servico, profissional: valido.profissional, especialidade: valido.especialidade, unidade: valido.unidade, status: valido.status, valor: valido.valor } : undefined,
-      valorAgendado: agendou ? (valido?.valor || d.confirmacao?.valor || 0) : 0,
+      confirmacoes: confs,
+      // nº de agendamentos: as confirmações (uma por paciente); sem confirmação, os agendamentos do Clinilink pelo telefone
+      agendamentos: agendou ? Math.max(confs.length, meus.filter((a) => a.status !== 'cancelado').length, 1) : 0,
+      // valor: soma das confirmações que têm valor; sem isso, a soma dos agendamentos do Clinilink
+      valorAgendado: agendou ? (confs.some((c) => c.valor) ? confs.reduce((s2, c) => s2 + (c.valor ?? 0), 0) : meus.filter((a) => a.status !== 'cancelado').reduce((s2, a) => s2 + a.valor, 0) || d.confirmacao?.valor || 0) : 0,
       pagou: pagos.length > 0, pagoEm, atendido: Boolean(atendido), atendidoEm: atendido?.quando, valorPago: pagos.reduce((s, a) => s + a.pago, 0), operadora: pagos[0]?.operadora ?? null,
       noPeriodo: { mensagem: noPer(l.t), agendou: agendou && noPer(agendadoEm), naoAgendou: noPer(l.t) && !agendou, pagou: noPer(pagoEm), atendido: noPer(atendido?.quando) },
     };
@@ -207,10 +231,10 @@ export async function montarFunilGeral(desde: string, ate: string): Promise<Funi
   const mapa = new Map<string, LinhaAnuncio>();
   for (const l of lista) {
     const k = l.titulo;
-    const v = mapa.get(k) ?? { titulo: k, anuncio: l.anuncio, etiqueta: l.etiqueta, origens: {}, pessoas: 0, agendaram: 0, naoAgendaram: 0, pagaram: 0, atendidos: 0, receita: 0, projecao: 0, conversao: null };
+    const v = mapa.get(k) ?? { titulo: k, anuncio: l.anuncio, etiqueta: l.etiqueta, origens: {}, pessoas: 0, agendaram: 0, naoAgendaram: 0, pagaram: 0, atendidos: 0, receita: 0, projecao: 0, agendamentos: 0, conversao: null };
     const p = l.noPeriodo;
     if (p.mensagem) { v.pessoas++; if (l.origem) v.origens[l.origem] = (v.origens[l.origem] ?? 0) + 1; }
-    if (p.agendou) { v.agendaram++; v.projecao += l.valorAgendado; }
+    if (p.agendou) { v.agendaram++; v.agendamentos += l.agendamentos; v.projecao += l.valorAgendado; }
     if (p.naoAgendou) v.naoAgendaram++;
     if (p.pagou) { v.pagaram++; v.receita += l.valorPago; }
     if (p.atendido) v.atendidos++;
@@ -221,7 +245,7 @@ export async function montarFunilGeral(desde: string, ate: string): Promise<Funi
   const soma = (f: (a: LinhaAnuncio) => number) => anuncios.reduce((s, a) => s + f(a), 0);
   const dados: FunilGeral = {
     desde, ate, geradoEm: new Date().toISOString(), fonteClinilink: fonte, avisoClinilink: aviso,
-    total: { pessoas: soma((a) => a.pessoas), agendaram: soma((a) => a.agendaram), naoAgendaram: soma((a) => a.naoAgendaram), pagaram: soma((a) => a.pagaram), atendidos: soma((a) => a.atendidos), receita: soma((a) => a.receita), projecao: soma((a) => a.projecao) },
+    total: { pessoas: soma((a) => a.pessoas), agendaram: soma((a) => a.agendaram), naoAgendaram: soma((a) => a.naoAgendaram), pagaram: soma((a) => a.pagaram), atendidos: soma((a) => a.atendidos), receita: soma((a) => a.receita), projecao: soma((a) => a.projecao), agendamentos: soma((a) => a.agendamentos) },
     anuncios, leads: lista,
   };
   cache = { chave, em: Date.now(), dados };
