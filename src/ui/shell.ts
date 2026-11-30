@@ -57,14 +57,14 @@ ICO.globe = 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 
 var DS_MODULOS = {
   geral: {
     tag: 'PAINEL', nome: 'Painel geral', rota: '/painel', semModulo: true,
-    itens: [['geral', 'Visão geral', 'home', '/painel'], ['crm', 'CRM', 'funil', '/painel/crm', 'crm'], ['agente', 'Agente receptivo', 'robot', '/painel/receptivo', 'agente'], ['usuarios', 'Usuários', 'users', '/painel/usuarios', 'admin'], ['assistente', 'Agente Clinex', 'spark', '/painel/assistente', 'crm']]
+    itens: [['geral', 'Visão geral', 'home', '/painel'], ['crm', 'CRM', 'funil', '/painel/crm', 'crm'], ['agente', 'Agente receptivo', 'robot', '/painel/receptivo/bi/conversas', 'agente'], ['usuarios', 'Usuários', 'users', '/painel/usuarios', 'admin'], ['assistente', 'Agente Clinex', 'spark', '/painel/assistente', 'crm']]
   },
   receptivo: {
-    tag: 'AGENTE', nome: 'Agente receptivo', rota: '/painel/receptivo',
-    itens: [['fluxo', 'Fluxo da Amanda', 'flow', '/painel/receptivo'], ['conversas', 'Conversas', 'message', '/painel/receptivo/bi/conversas'], ['bi', 'Inteligência (BI)', 'chart', '/painel/receptivo/bi'], ['funil', 'Funil de aquisição', 'funil', '/painel/receptivo/funil'], ['logs', 'Logs', 'list', '/painel/receptivo/logs']]
+    tag: 'AGENTE', nome: 'Agente receptivo', rota: '/painel/receptivo/bi/conversas',
+    itens: [['conversas', 'Conversas', 'message', '/painel/receptivo/bi/conversas'], ['bi', 'Inteligência (BI)', 'chart', '/painel/receptivo/bi'], ['funil', 'Funil de aquisição', 'funil', '/painel/receptivo/funil'], ['fluxo', 'Fluxo da Amanda', 'flow', '/painel/receptivo'], ['logs', 'Logs', 'list', '/painel/receptivo/logs']]
   }
 };
-var DS_ATALHOS = [['Início', 'home', '/painel'], ['CRM', 'funil', '/painel/crm', 'crm'], ['Agente receptivo', 'bolt', '/painel/receptivo', 'agente'], ['Usuários', 'users', '/painel/usuarios', 'admin'], ['Agente Clinex', 'spark', '/painel/assistente', 'crm']];
+var DS_ATALHOS = [['Início', 'home', '/painel'], ['CRM', 'funil', '/painel/crm', 'crm'], ['Agente receptivo', 'bolt', '/painel/receptivo/bi/conversas', 'agente'], ['Usuários', 'users', '/painel/usuarios', 'admin'], ['Agente Clinex', 'spark', '/painel/assistente', 'crm']];
 var DS_PERFIS = { admin: 'Administrador', gestor: 'Gestor', atendente: 'Atendente', leitura: 'Somente leitura' };
 
 function dsTemaAtual() { return document.documentElement.getAttribute('data-theme') || (window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'); }

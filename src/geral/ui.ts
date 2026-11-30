@@ -356,7 +356,7 @@ export const geralJs = String.raw`(function () {
 
   function blocoAgente(d) {
     var a = d.agente;
-    if (d.erroAgente) return secao('Agente receptivo', 'var(--cy)', '/painel/receptivo', 'Abrir o agente', blocoCartao('Indicadores indisponíveis', 'Não consegui ler os eventos do BI agora.', h('p', { class: 'mut', text: d.erroAgente }), 12));
+    if (d.erroAgente) return secao('Agente receptivo', 'var(--cy)', '/painel/receptivo/bi/conversas', 'Abrir o agente', blocoCartao('Indicadores indisponíveis', 'Não consegui ler os eventos do BI agora.', h('p', { class: 'mut', text: d.erroAgente }), 12));
     var k = a.kpis.atual, p = a.kpis.anterior, s = a.serie;
     var kp = h('div', { class: 'gr-kpis' }, [
       kpi2({ rotulo: 'Conversas', valor: nf0.format(k.conversas), delta: dlt(k.conversas, p && p.conversas, { bom: 'sobe' }), serie: s.conversas, cor: 'var(--g1)' }),
@@ -366,7 +366,7 @@ export const geralJs = String.raw`(function () {
       kpi2({ rotulo: 'Transferências', valor: nf0.format(k.transferencias), delta: dlt(k.transferencias, p && p.transferencias, { bom: 'desce' }), serie: s.transferencias, cor: 'var(--g4)' })
     ]);
     if (a.vazio) {
-      return secao('Agente receptivo', 'var(--cy)', '/painel/receptivo', 'Abrir o agente', [
+      return secao('Agente receptivo', 'var(--cy)', '/painel/receptivo/bi/conversas', 'Abrir o agente', [
         h('div', { class: 'cartao gr-vazio-ag' }, [h('b', { text: 'Ainda sem conversas registradas neste período.' }), h('span', { text: 'Quando a Amanda atender, os indicadores aparecem aqui. Modo ' + a.modo + ', ' + (a.respondendo ? 'respondendo os pacientes.' : 'em sombra (lê e decide, mas não envia).') })])
       ]);
     }
@@ -381,7 +381,7 @@ export const geralJs = String.raw`(function () {
           h('td', { class: 'num', style: 'text-align:right', text: nf0.format(i.p95) + ' ms' })]);
       }))
     ])), 7);
-    return secao('Agente receptivo', 'var(--cy)', '/painel/receptivo', 'Abrir o agente', [kp, h('div', { class: 'g12' }, [funil, integ])]);
+    return secao('Agente receptivo', 'var(--cy)', '/painel/receptivo/bi/conversas', 'Abrir o agente', [kp, h('div', { class: 'g12' }, [funil, integ])]);
   }
 
   function blocoEncontro(d) {

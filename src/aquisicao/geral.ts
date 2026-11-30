@@ -153,7 +153,7 @@ export async function registrarConversaDeAnuncio(p: { ad: AdReferral; telefone: 
  * e regrava as antigas que só tinham a 1ª confirmação (sem a lista `confirmacoes`).
  */
 export async function sincronizarConfirmacoes(max = 25, forcar = false): Promise<number> {
-  if (!supabaseConfigurado() || (!forcar && !(await travaCurta('aquisicao:sync-confirmacoes', 10 * 60_000)))) return 0;
+  if (!supabaseConfigurado() || (!forcar && !(await travaCurta('aquisicao:sync-confirmacoes', 3 * 60_000)))) return 0;
   const desde = new Date(Date.now() - 30 * 86_400_000).toISOString();
   const recente = Date.now() - 14 * 86_400_000;
   const leads = (await sbLer<EventoAq>(T_EVENTOS, { filtro: { campanha: `like.${PREFIXO}*`, etapa: 'eq.lead', t: `gte.${desde}` }, ordem: 'id' }))
@@ -280,7 +280,8 @@ async function agendamentosDoClinilink(telefones: string[], desde: string, ate: 
 
 export async function montarFunilGeral(desde: string, ate: string): Promise<FunilGeral> {
   const chave = `${desde}|${ate}`;
-  if (cache && cache.chave === chave && Date.now() - cache.em < 3 * 60_000) return cache.dados;
+  // a tela atualiza sozinha a cada 30 s: o cache curto deixa o agendamento novo aparecer logo
+  if (cache && cache.chave === chave && Date.now() - cache.em < 25_000) return cache.dados;
   const noPer = (iso?: string | null) => Boolean(iso) && diaBelem(iso!) >= desde && diaBelem(iso!) <= ate;
   const fim = new Date(Date.parse(`${ate}T00:00:00-03:00`) + 86_400_000).toISOString();
   const leads = (await sbLer<EventoAq>(T_EVENTOS, { filtro: { campanha: `like.${PREFIXO}*`, etapa: 'eq.lead', t: `gte.${somaDias(desde, -JANELA_ANTES)}T00:00:00-03:00` }, ordem: 'id' })).filter((l) => l.t < fim);

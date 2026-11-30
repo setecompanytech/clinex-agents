@@ -7,6 +7,16 @@ const css = `
 #app,#app-geral{display:flex;flex-direction:column;gap:18px;transition:opacity .25s}
 #app.carregando,#app-geral.carregando{opacity:.55;pointer-events:none}
 .fn-visoes{align-self:flex-start}
+.fn-meta-l{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:-8px}
+.fn-meta-l .meta{margin-top:0}
+.fn-vivo{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mut)}
+.fn-vivo:empty{display:none}
+.fn-vivo-dot{width:8px;height:8px;border-radius:50%;background:#16a34a;box-shadow:0 0 0 0 rgba(22,163,74,.5);animation:fn-pulso 2s infinite}
+@keyframes fn-pulso{0%{box-shadow:0 0 0 0 rgba(22,163,74,.45)}70%{box-shadow:0 0 0 7px rgba(22,163,74,0)}100%{box-shadow:0 0 0 0 rgba(22,163,74,0)}}
+@media (prefers-reduced-motion:reduce){.fn-vivo-dot{animation:none}}
+.fn-som{all:unset;cursor:pointer;padding:3px 10px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-size:12px;color:var(--ink2)}
+.fn-som:hover{border-color:var(--line2)}
+.fn-som:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .fn-metricas{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
 .fn-m{all:unset;box-sizing:border-box;display:flex;flex-direction:column;gap:4px;min-width:0;cursor:pointer;padding:16px 18px 14px;border:1px solid var(--line);border-top:3px solid var(--tom);border-radius:16px;background:var(--card);box-shadow:var(--shadow);transition:transform .15s,border-color .15s}
 .fn-m:hover,.fn-m:focus-visible{transform:translateY(-2px);border-color:var(--line2);border-top-color:var(--tom)}
@@ -33,11 +43,14 @@ const css = `
 @media (max-width:1180px){.fn-metricas{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:700px){.fn-metricas,.fn-receitas{grid-template-columns:repeat(2,minmax(0,1fr))}.fn-m-v{font-size:26px}.fn-rec-v{font-size:26px}}
 @media (max-width:460px){.fn-receitas{grid-template-columns:1fr}}
-.fn-motivos{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:2px 0 14px;font-size:12.5px}
-.fn-motivos>b{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin-right:4px}
-.fn-motivo{display:inline-flex;align-items:baseline;gap:4px;padding:5px 11px;border-radius:999px;border:1px solid var(--line);background:var(--card2);color:var(--ink2)}
+.fn-motivos{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 10px;font-size:12px}
+.fn-motivo{all:unset;cursor:pointer;display:inline-flex;align-items:baseline;gap:4px;padding:3px 10px;border-radius:999px;border:1px solid var(--line);background:var(--card2);color:var(--ink2);white-space:nowrap}
+.fn-motivo:hover{border-color:var(--line2)}
+.fn-motivo:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.fn-motivo.on{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.fn-motivo.on b,.fn-motivo.on em{color:inherit}
 .fn-motivo b{color:#b91c1c}[data-theme="dark"] .fn-motivo b{color:#f87171}
-.fn-motivo em{font-style:normal;color:var(--mut)}
+.fn-motivo em{font-style:normal;color:var(--mut);margin-left:2px}
 .fn-quem{align-self:flex-start;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:700;background:var(--card2);border:1px solid var(--line)}
 .fn-quem.paciente{color:#b45309;border-color:color-mix(in srgb,#f59e0b 40%,transparent);background:color-mix(in srgb,#f59e0b 10%,transparent)}
 .fn-quem.amanda{color:#1d4ed8}.fn-quem.equipe{color:#7c3aed}
@@ -144,7 +157,7 @@ const main = `
     <label class="fn-data">Até <input class="in" type="date" id="per-ate"></label>
     <button class="btn" type="button" id="per-aplicar">Aplicar</button>
   </div>
-  <div class="meta" id="meta" aria-live="polite">Carregando…</div>
+  <div class="fn-meta-l"><div class="meta" id="meta" aria-live="polite">Carregando…</div><div class="fn-vivo" id="fn-vivo"></div></div>
   <div id="avisos"></div>
   <div id="app-geral"></div>
   <div id="app"></div>
@@ -423,14 +436,71 @@ var GER = { d: null };
 var ORIGEM = { facebook: 'Facebook', instagram: 'Instagram', whatsapp: 'WhatsApp (Status)' };
 function cor(cls, txt) { return h('b', { class: cls, text: txt }); }
 
-function carregarGeral() {
-  var meta = document.getElementById('meta'), app = document.getElementById('app-geral');
-  meta.textContent = 'Carregando… a primeira consulta do período ao Clinilink pode levar até 1 minuto'; app.classList.add('carregando');
-  return api('GET', '/painel/receptivo/funil/geral.json?' + qsPeriodo())
-    .then(function (d) { GER.d = d; desenharGeral(); })
-    .catch(function (e) { meta.textContent = 'Não consegui carregar: ' + e.message; })
-    .then(function () { app.classList.remove('carregando'); });
+/* ------------------------------------------------------------------ AO VIVO: atualiza sozinho e toca um sininho quando entra agendamento novo */
+var VIVO = { conhecidos: null, chavePeriodo: '', som: true, ctx: null, carregando: false };
+try { VIVO.som = localStorage.getItem('fn-som') !== 'nao'; } catch (e) {}
+/* o navegador só deixa tocar som depois de um clique na página: o 1º clique libera o áudio */
+document.addEventListener('pointerdown', function () { try { if (!VIVO.ctx) VIVO.ctx = new (window.AudioContext || window.webkitAudioContext)(); if (VIVO.ctx.state === 'suspended') VIVO.ctx.resume(); } catch (e) {} }, { once: false, passive: true });
+function sininho() {
+  if (!VIVO.som) return;
+  try {
+    var ctx = VIVO.ctx || (VIVO.ctx = new (window.AudioContext || window.webkitAudioContext)());
+    if (ctx.state === 'suspended') ctx.resume();
+    [[1318.5, 0], [1760, 0.13]].forEach(function (n) {
+      var o = ctx.createOscillator(), g = ctx.createGain(), t0 = ctx.currentTime + n[1];
+      o.type = 'sine'; o.frequency.setValueAtTime(n[0], t0);
+      g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.25, t0 + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.9);
+      o.connect(g); g.connect(ctx.destination); o.start(t0); o.stop(t0 + 0.95);
+    });
+  } catch (e) {}
 }
+function chavesAgendados(d) {
+  var k = {};
+  (d.leads || []).forEach(function (l) { if (l.noPeriodo && l.noPeriodo.agendou) k[(l.atendimento || l.telefone) + ':' + (l.agendamentos || 1)] = l; });
+  return k;
+}
+function avisarNovos(d) {
+  var atual = chavesAgendados(d), per = d.desde + '|' + d.ate;
+  if (VIVO.conhecidos && VIVO.chavePeriodo === per) {
+    var novos = Object.keys(atual).filter(function (k) { return !VIVO.conhecidos[k]; }).map(function (k) { return atual[k]; });
+    if (novos.length) {
+      sininho();
+      novos.slice(0, 3).forEach(function (l) {
+        var oque = l.confirmacoes && l.confirmacoes.length ? (l.confirmacoes[l.confirmacoes.length - 1].servico || '').split(' - ')[0] : l.agendamento ? (l.agendamento.servico || '').split(' - ')[0] : '';
+        aviso('🔔 Novo agendamento: ' + (l.contato || l.telefone) + (oque ? ' — ' + capitaliza(oque) : '') + ' (' + l.titulo + ')', 'ok');
+      });
+      if (novos.length > 3) aviso('🔔 + ' + (novos.length - 3) + ' agendamento(s) novo(s)', 'ok');
+      document.title = '(' + novos.length + ') Funil de aquisição';
+      setTimeout(function () { document.title = 'Clinex · Funil de aquisição'; }, 15000);
+    }
+  }
+  VIVO.conhecidos = atual; VIVO.chavePeriodo = per;
+}
+function marcarVivo(d) {
+  var el = document.getElementById('fn-vivo'); if (!el) return;
+  limpar(el);
+  el.appendChild(h('span', { class: 'fn-vivo-dot', 'aria-hidden': 'true' }));
+  el.appendChild(h('span', { text: 'Ao vivo · atualizado às ' + qHora(d.geradoEm) }));
+  el.appendChild(h('button', { type: 'button', class: 'fn-som', title: VIVO.som ? 'Desligar o som de novo agendamento' : 'Ligar o som de novo agendamento', 'aria-pressed': VIVO.som ? 'true' : 'false', text: VIVO.som ? '🔔 som ligado' : '🔕 som desligado', onclick: function () { VIVO.som = !VIVO.som; try { localStorage.setItem('fn-som', VIVO.som ? 'sim' : 'nao'); } catch (e) {} if (VIVO.som) sininho(); marcarVivo(d); } }));
+}
+function carregarGeral(silencioso) {
+  var meta = document.getElementById('meta'), app = document.getElementById('app-geral');
+  if (VIVO.carregando) return Promise.resolve();
+  VIVO.carregando = true;
+  if (!silencioso) { meta.textContent = 'Carregando… a primeira consulta do período ao Clinilink pode levar até 1 minuto'; app.classList.add('carregando'); }
+  var y = window.scrollY;
+  return api('GET', '/painel/receptivo/funil/geral.json?' + qsPeriodo())
+    .then(function (d) { GER.d = d; desenharGeral(); marcarVivo(d); avisarNovos(d); if (silencioso) window.scrollTo(0, y); })
+    .catch(function (e) { if (!silencioso) meta.textContent = 'Não consegui carregar: ' + e.message; })
+    .then(function () { VIVO.carregando = false; app.classList.remove('carregando'); });
+}
+/* a cada 30 s, só com a aba visível, na visão geral e sem nenhuma lista aberta */
+setInterval(function () {
+  if (document.visibilityState !== 'visible' || VIVO_VISAO() !== 'geral' || (typeof pilha !== 'undefined' && pilha.length)) return;
+  carregarGeral(true);
+}, 30000);
+document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && VIVO_VISAO() === 'geral' && !(typeof pilha !== 'undefined' && pilha.length)) carregarGeral(true); });
+function VIVO_VISAO() { return typeof VISAO === 'undefined' ? 'geral' : VISAO; }
 function desenharGeral() {
   var d = GER.d, app = limpar(document.getElementById('app-geral')), meta = document.getElementById('meta');
   if (d.aviso) { app.appendChild(h('div', { class: 'faixa' }, [ico('alert', 16), h('span', { text: 'O painel está sem o Supabase configurado.' })])); meta.textContent = ''; return; }
@@ -596,22 +666,41 @@ function blocoUltima(u) {
   ]);
 }
 /* quem não agendou: Pessoa | Anúncio | Motivo | Última mensagem, com o resumo dos motivos no topo */
+function categoriaMotivo(m) {
+  m = m || '';
+  if (/SEM RESPOSTA|encerrado sem resposta/i.test(m)) return 'Sem resposta nossa';
+  if (/depois que a Amanda/i.test(m)) return 'Parou após a Amanda';
+  if (/depois da equipe/i.test(m)) return 'Parou após a equipe';
+  if (/Amanda se despediu/i.test(m)) return 'Amanda se despediu';
+  if (/falha t[eé]cnica/i.test(m)) return 'Falha técnica da IA';
+  if (/^Passou para a equipe/i.test(m)) return 'Passou para a equipe';
+  if (/Atendida direto/i.test(m)) return 'Só a equipe atendeu';
+  return 'Outros';
+}
 function tabelaNaoAgendou(leads) {
   if (!leads.length) return vazio('Ninguém nesta lista no período.');
-  var cont = {};
-  leads.forEach(function (l) { var m = l.motivo || 'Não agendou'; cont[m] = (cont[m] || 0) + 1; });
-  var resumo = h('div', { class: 'fn-motivos' }, [h('b', { text: 'Motivos' })].concat(Object.keys(cont).sort(function (a, b) { return cont[b] - cont[a]; }).map(function (m) {
-    return h('span', { class: 'fn-motivo' }, [h('b', { text: String(cont[m]) }), ' ' + m, h('em', { text: ' · ' + porc(cont[m], leads.length) })]);
-  })));
+  // motivos AGRUPADOS em poucas categorias curtas (o detalhe fica na linha); clicar filtra a tabela
+  var cont = {}, linhas = [], chips = [];
+  leads.forEach(function (l) { var c = categoriaMotivo(l.motivo); cont[c] = (cont[c] || 0) + 1; });
+  function filtrar(cat, btn) {
+    chips.forEach(function (b) { b.classList.toggle('on', b === btn); b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'); });
+    linhas.forEach(function (tr) { tr.style.display = !cat || tr.getAttribute('data-cat') === cat ? '' : 'none'; });
+  }
+  function chip(cat, n) {
+    var b = h('button', { type: 'button', class: 'fn-motivo' + (cat ? '' : ' on'), 'aria-pressed': cat ? 'false' : 'true', onclick: function () { filtrar(cat, b); } }, [h('b', { text: String(n) }), ' ' + (cat || 'Todos'), cat ? h('em', { text: porc(n, leads.length) }) : null]);
+    chips.push(b); return b;
+  }
+  var resumo = h('div', { class: 'fn-motivos', role: 'group', 'aria-label': 'Filtrar por motivo' }, [chip('', leads.length)].concat(Object.keys(cont).sort(function (a, b) { return cont[b] - cont[a]; }).map(function (c) { return chip(c, cont[c]); })));
   var tabela = h('div', { class: 'tbl-w' }, h('table', { class: 'tbl fn-pessoas' }, [
     h('thead', null, h('tr', null, ['Pessoa', 'Anúncio', 'Motivo', 'Última mensagem'].map(function (x) { return h('th', { scope: 'col', text: x }); }))),
     h('tbody', null, leads.map(function (l) {
-      return h('tr', null, [
+      var tr = h('tr', { 'data-cat': categoriaMotivo(l.motivo) }, [
         h('td', null, h('div', { class: 'fn-p' }, [h('b', { class: 'fn-p-nome', text: l.contato || '—' }), h('span', { class: 'fn-p-tel', text: l.telefone }), h('small', { class: 'fn-p-mut', text: 'chegou ' + qDiaHora(l.quando) })])),
         h('td', null, h('div', { class: 'fn-p' }, [h('span', { text: l.titulo }), h('small', { class: 'fn-p-mut', text: ORIGEM[l.origem] || l.origem || '' })])),
         h('td', null, h('div', { class: 'fn-p' }, [etiquetaSit(false, 'Não agendou'), h('span', { text: l.motivo || '—' })])),
         h('td', null, blocoUltima(l.ultima))
       ]);
+      linhas.push(tr); return tr;
     }))
   ]));
   return [resumo, tabela];
