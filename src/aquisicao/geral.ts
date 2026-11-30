@@ -19,7 +19,7 @@ import type { AdReferral } from './anuncios.js';
  */
 export const PREFIXO = 'ads:';
 
-export type Confirmacao = { em: string; servico: string; data: string; quem: string };
+export type Confirmacao = { em: string; servico: string; data: string; quem: string; valor?: number };
 const texto = (m: { text?: unknown }) => String(typeof m.text === 'object' && m.text ? ((m.text as { text?: string; body?: string }).text ?? (m.text as { body?: string }).body ?? '') : (m.text ?? ''));
 export const ehConfirmacao = (t: string) => /Procedimento:/i.test(t) && /(Data:|📆)/.test(t) && /Paciente:/i.test(t) && !/Or[çc]amento N/i.test(t);
 /** A 1ª mensagem de confirmação ENVIADA ao paciente (nota interna não conta) depois de `desde`. */
@@ -31,6 +31,8 @@ export function confirmacaoNasMensagens(msgs: InovstarMessage[], desde: string):
     return {
       em: String(o.createdAt), servico: (t.match(/Procedimento:\s*([^\n]+)/i)?.[1] ?? '').replace(/\*/g, '').trim(), data: t.match(/Data:\s*\**\s*(\d{2}\/\d{2}(?:\/\d{4})?)/i)?.[1] ?? '',
       quem: /^\*?_?Amanda/i.test(t) ? 'Amanda' : (t.match(/^\*_?([^*:_\n]+):/)?.[1]?.trim() ?? 'equipe'),
+      // "Valor particular: R$ 100,00" / "Valor no combo: R$ 180,00" (projeção de receita)
+      valor: ((v) => (v ? Number(v.replace(/\./g, '').replace(',', '.')) : undefined))(t.match(/Valor[^:\n]*:\s*R\$\s*([\d.]+,\d{2}|[\d.]+)/i)?.[1]),
     };
   }
   return undefined;
@@ -108,13 +110,15 @@ export async function importarConversasDeAnuncio(ids: string[]): Promise<{ grava
 export type LeadGeral = {
   quando: string; contato: string | null; telefone: string; origem: string | null; titulo: string; anuncio: string; etiqueta: string | null; atendimento: string | null;
   agendou: boolean; agendadoEm?: string; agendadoEmAprox?: boolean; confirmacao?: Confirmacao;
-  agendamento?: { data: string; servico: string; profissional?: string; especialidade?: string | null; unidade?: string | null; status: string };
+  agendamento?: { data: string; servico: string; profissional?: string; especialidade?: string | null; unidade?: string | null; status: string; valor?: number };
+  /** valor do que foi agendado (Clinilink; sem ele, o valor da mensagem de confirmação) */
+  valorAgendado: number;
   pagou: boolean; pagoEm?: string; atendido: boolean; atendidoEm?: string; valorPago: number; operadora?: string | null;
   /** em quais métricas do período escolhido esta pessoa entra */
   noPeriodo: { mensagem: boolean; agendou: boolean; naoAgendou: boolean; pagou: boolean; atendido: boolean };
 };
-export type LinhaAnuncio = { titulo: string; anuncio: string; etiqueta: string | null; origens: Record<string, number>; pessoas: number; agendaram: number; naoAgendaram: number; pagaram: number; atendidos: number; receita: number; conversao: number | null };
-export type FunilGeral = { desde: string; ate: string; geradoEm: string; fonteClinilink: 'funil' | 'lista' | 'indisponivel'; avisoClinilink?: string; total: { pessoas: number; agendaram: number; naoAgendaram: number; pagaram: number; atendidos: number; receita: number }; anuncios: LinhaAnuncio[]; leads: LeadGeral[] };
+export type LinhaAnuncio = { titulo: string; anuncio: string; etiqueta: string | null; origens: Record<string, number>; pessoas: number; agendaram: number; naoAgendaram: number; pagaram: number; atendidos: number; receita: number; projecao: number; conversao: number | null };
+export type FunilGeral = { desde: string; ate: string; geradoEm: string; fonteClinilink: 'funil' | 'lista' | 'indisponivel'; avisoClinilink?: string; total: { pessoas: number; agendaram: number; naoAgendaram: number; pagaram: number; atendidos: number; receita: number; projecao: number }; anuncios: LinhaAnuncio[]; leads: LeadGeral[] };
 
 /** telefone completo, formatado: (91) 98372-3828 (a equipe precisa do número para retornar) */
 const mascarar = (t: string) => (t.length >= 10 ? `(${t.slice(0, 2)}) ${t.slice(2, -4)}-${t.slice(-4)}` : t || '—');
@@ -123,7 +127,7 @@ const somaDias = (ymd: string, n: number) => { const d = new Date(`${ymd}T12:00:
 /** quem escreveu até 60 dias antes do período pode ter agendado, pago ou sido atendido dentro dele */
 const JANELA_ANTES = 60;
 
-type AgNorm = { telefone: string; quando: string; criadoEm?: string; status: string; servico: string; profissional?: string; especialidade?: string | null; unidade?: string | null; pago: number; pagoEm?: string | null; operadora?: string | null; temOsPaga: boolean };
+type AgNorm = { telefone: string; quando: string; criadoEm?: string; status: string; valor: number; servico: string; profissional?: string; especialidade?: string | null; unidade?: string | null; pago: number; pagoEm?: string | null; operadora?: string | null; temOsPaga: boolean };
 let cache: { chave: string; em: number; dados: FunilGeral } | null = null;
 
 /** A consulta completa do Clinilink estourou o tempo há pouco: não insiste por 30 min (a tela abria em ~1 min esperando ela falhar). */
@@ -139,7 +143,7 @@ async function agendamentosDoClinilink(telefones: string[], desde: string, ate: 
       ags: r.map((a) => {
         const pagas = (a.os ?? []).filter((o) => o.status === 'paga' || o.valorPago > 0);
         const pagoEm = pagas.map((o) => o.pagaEm).filter(Boolean).sort()[0] ?? null;
-        return { telefone: chaveTel(a.telefone), quando: a.dataHora, criadoEm: a.criadoEm, status: a.status, servico: (a.procedimentos ?? []).join(' + '), profissional: a.profissional?.nome, especialidade: a.profissional?.especialidade, unidade: a.unidade, pago: pagas.reduce((s, o) => s + (Number(o.valorPago) || 0), 0), pagoEm, operadora: pagas[0]?.operadora ?? null, temOsPaga: pagas.length > 0 };
+        return { telefone: chaveTel(a.telefone), quando: a.dataHora, criadoEm: a.criadoEm, status: a.status, valor: Number(a.valor) || 0, servico: (a.procedimentos ?? []).join(' + '), profissional: a.profissional?.nome, especialidade: a.profissional?.especialidade, unidade: a.unidade, pago: pagas.reduce((s, o) => s + (Number(o.valorPago) || 0), 0), pagoEm, operadora: pagas[0]?.operadora ?? null, temOsPaga: pagas.length > 0 };
       }),
     };
   } catch (e) {
@@ -156,7 +160,7 @@ async function agendamentosDoClinilink(telefones: string[], desde: string, ate: 
             const t = chaveTel(a.paciente?.telefone);
             if (!alvo.has(t)) continue;
             const pago = ['quitado', 'checkin', 'atendido'].includes(a.status);
-            ags.push({ telefone: t, quando: a.dataHora, status: a.status, servico: (a.procedimentos ?? []).map((p) => p.nome).join(' + '), profissional: a.profissional?.nome, especialidade: null, unidade: a.unidade?.nome ?? u.nome, pago: pago ? Number(a.valorTotal) || 0 : 0, pagoEm: pago ? a.dataHora : null, operadora: null, temOsPaga: pago });
+            ags.push({ telefone: t, quando: a.dataHora, status: a.status, valor: Number(a.valorTotal) || 0, servico: (a.procedimentos ?? []).map((p) => p.nome).join(' + '), profissional: a.profissional?.nome, especialidade: null, unidade: a.unidade?.nome ?? u.nome, pago: pago ? Number(a.valorTotal) || 0 : 0, pagoEm: pago ? a.dataHora : null, operadora: null, temOsPaga: pago });
           }
         }
       }
@@ -190,7 +194,8 @@ export async function montarFunilGeral(desde: string, ate: string): Promise<Funi
     const lead: LeadGeral = {
       quando: l.t, contato: l.contato, telefone: mascarar(chaveTel(l.telefone)), origem: d.origem ?? null, titulo: d.titulo ?? '(sem título)', anuncio: l.campanha.slice(PREFIXO.length), etiqueta: d.etiqueta ?? null, atendimento: l.atendimento,
       agendou, agendadoEm, agendadoEmAprox: Boolean(agendou && !d.confirmacao && !valido?.criadoEm), confirmacao: d.confirmacao,
-      agendamento: valido ? { data: valido.quando, servico: valido.servico, profissional: valido.profissional, especialidade: valido.especialidade, unidade: valido.unidade, status: valido.status } : undefined,
+      agendamento: valido ? { data: valido.quando, servico: valido.servico, profissional: valido.profissional, especialidade: valido.especialidade, unidade: valido.unidade, status: valido.status, valor: valido.valor } : undefined,
+      valorAgendado: agendou ? (valido?.valor || d.confirmacao?.valor || 0) : 0,
       pagou: pagos.length > 0, pagoEm, atendido: Boolean(atendido), atendidoEm: atendido?.quando, valorPago: pagos.reduce((s, a) => s + a.pago, 0), operadora: pagos[0]?.operadora ?? null,
       noPeriodo: { mensagem: noPer(l.t), agendou: agendou && noPer(agendadoEm), naoAgendou: noPer(l.t) && !agendou, pagou: noPer(pagoEm), atendido: noPer(atendido?.quando) },
     };
@@ -202,10 +207,10 @@ export async function montarFunilGeral(desde: string, ate: string): Promise<Funi
   const mapa = new Map<string, LinhaAnuncio>();
   for (const l of lista) {
     const k = l.titulo;
-    const v = mapa.get(k) ?? { titulo: k, anuncio: l.anuncio, etiqueta: l.etiqueta, origens: {}, pessoas: 0, agendaram: 0, naoAgendaram: 0, pagaram: 0, atendidos: 0, receita: 0, conversao: null };
+    const v = mapa.get(k) ?? { titulo: k, anuncio: l.anuncio, etiqueta: l.etiqueta, origens: {}, pessoas: 0, agendaram: 0, naoAgendaram: 0, pagaram: 0, atendidos: 0, receita: 0, projecao: 0, conversao: null };
     const p = l.noPeriodo;
     if (p.mensagem) { v.pessoas++; if (l.origem) v.origens[l.origem] = (v.origens[l.origem] ?? 0) + 1; }
-    if (p.agendou) v.agendaram++;
+    if (p.agendou) { v.agendaram++; v.projecao += l.valorAgendado; }
     if (p.naoAgendou) v.naoAgendaram++;
     if (p.pagou) { v.pagaram++; v.receita += l.valorPago; }
     if (p.atendido) v.atendidos++;
@@ -216,7 +221,7 @@ export async function montarFunilGeral(desde: string, ate: string): Promise<Funi
   const soma = (f: (a: LinhaAnuncio) => number) => anuncios.reduce((s, a) => s + f(a), 0);
   const dados: FunilGeral = {
     desde, ate, geradoEm: new Date().toISOString(), fonteClinilink: fonte, avisoClinilink: aviso,
-    total: { pessoas: soma((a) => a.pessoas), agendaram: soma((a) => a.agendaram), naoAgendaram: soma((a) => a.naoAgendaram), pagaram: soma((a) => a.pagaram), atendidos: soma((a) => a.atendidos), receita: soma((a) => a.receita) },
+    total: { pessoas: soma((a) => a.pessoas), agendaram: soma((a) => a.agendaram), naoAgendaram: soma((a) => a.naoAgendaram), pagaram: soma((a) => a.pagaram), atendidos: soma((a) => a.atendidos), receita: soma((a) => a.receita), projecao: soma((a) => a.projecao) },
     anuncios, leads: lista,
   };
   cache = { chave, em: Date.now(), dados };

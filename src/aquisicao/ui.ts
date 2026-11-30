@@ -371,7 +371,8 @@ function desenharGeral() {
     card({ rotulo: 'Não agendaram', valor: inteiro(t.naoAgendaram), sub: porc(t.naoAgendaram, t.pessoas) + ' das conversas do período' }, 'naoAgendou'),
     card({ rotulo: 'Pagaram na clínica', valor: inteiro(t.pagaram), sub: 'no dia do pagamento · ver quem' }, 'pagou'),
     card({ rotulo: 'Atendidos pelo médico', valor: inteiro(t.atendidos), sub: 'no dia da consulta · ver quem' }, 'atendido'),
-    card({ rotulo: 'Receita', valor: reais(t.receita), sub: 'pagamentos do período' }, 'pagou')
+    card({ rotulo: 'Projeção de receita', valor: reais(t.projecao), sub: 'valor do que foi agendado no período' }, 'agendou'),
+    card({ rotulo: 'Receita efetivada', valor: reais(t.receita), sub: 'faturado no Clinilink no período' }, 'pagou')
   ]));
   var passos = [
     ['1. Vieram do anúncio e mandaram mensagem', t.pessoas, 'pessoas'],
@@ -396,6 +397,7 @@ function desenharGeral() {
       h('td', { class: 'num' }, h('b', { text: a.conversao === null ? '–' : N0.format(a.conversao) + '%' })),
       h('td', { class: 'num', text: inteiro(a.pagaram) }),
       h('td', { class: 'num', text: inteiro(a.atendidos) }),
+      h('td', { class: 'num', text: a.projecao ? reais(a.projecao) : '–' }),
       h('td', { class: 'num', text: a.receita ? reais(a.receita) : '–' })
     ]);
   });
@@ -407,10 +409,11 @@ function desenharGeral() {
     h('td', { class: 'num' }, h('b', { text: porc(t.agendaram, t.pessoas) })),
     h('td', { class: 'num', text: inteiro(t.pagaram) }),
     h('td', { class: 'num', text: inteiro(t.atendidos) }),
+    h('td', { class: 'num', text: t.projecao ? reais(t.projecao) : '–' }),
     h('td', { class: 'num', text: t.receita ? reais(t.receita) : '–' })
   ]));
   var tabela = h('div', { class: 'tbl-w' }, h('table', { class: 'tbl' }, [
-    h('thead', null, h('tr', null, ['Anúncio', 'Mandaram mensagem', 'Agendaram', 'Não agendaram', 'Conversão', 'Pagaram', 'Atendidos', 'Receita'].map(function (x) { return h('th', { scope: 'col', text: x }); }))),
+    h('thead', null, h('tr', null, ['Anúncio', 'Mandaram mensagem', 'Agendaram', 'Não agendaram', 'Conversão', 'Pagaram', 'Atendidos', 'Projeção', 'Receita efetivada'].map(function (x) { return h('th', { scope: 'col', text: x }); }))),
     h('tbody', null, linhas)
   ]));
   app.appendChild(h('div', { class: 'g12' }, blocoCartao('Por anúncio', 'Mesma regra: mensagens pelo dia em que chegaram, agendamentos pelo dia do agendamento. Clique num anúncio para ver cada pessoa.', tabela, 12)));
@@ -426,7 +429,7 @@ function textoAgendou(l) {
 function tabelaPessoas(leads) {
   if (!leads.length) return vazio('Ninguém nesta lista no período.');
   return h('div', { class: 'tbl-w' }, h('table', { class: 'tbl peq' }, [
-    h('thead', null, h('tr', null, ['Contato', 'Telefone', 'Anúncio', 'Chegou', 'O que agendou', 'Agendado em', 'Pagou', 'Atendido'].map(function (x) { return h('th', { scope: 'col', text: x }); }))),
+    h('thead', null, h('tr', null, ['Contato', 'Telefone', 'Anúncio', 'Chegou', 'O que agendou', 'Valor', 'Agendado em', 'Pagou', 'Atendido'].map(function (x) { return h('th', { scope: 'col', text: x }); }))),
     h('tbody', null, leads.map(function (l) {
       return h('tr', null, [
         h('td', null, h('b', { text: l.contato || '—' })),
@@ -434,6 +437,7 @@ function tabelaPessoas(leads) {
         h('td', null, h('div', { class: 'fn-nome' }, [h('span', { text: l.titulo }), h('small', { text: ORIGEM[l.origem] || l.origem || '' })])),
         h('td', { class: 'num', text: qDiaHora(l.quando) }),
         h('td', null, cor(l.agendou ? 'c-verde' : 'c-verm', textoAgendou(l))),
+        h('td', { class: 'num', text: l.valorAgendado ? reais(l.valorAgendado) : '—' }),
         h('td', { class: 'num', text: l.agendadoEm ? qDiaHora(l.agendadoEm) + (l.agendadoEmAprox ? ' (aprox.)' : '') : '—' }),
         h('td', { text: l.pagou ? 'Sim' + (l.pagoEm ? ' · ' + qDia(l.pagoEm) : '') + (l.valorPago ? ' · ' + reais(l.valorPago) : '') + (l.operadora ? ' · ' + l.operadora : '') : '—' }),
         h('td', { text: l.atendido ? 'Sim' + (l.atendidoEm ? ' · ' + qDia(l.atendidoEm) : '') + (l.agendamento && l.agendamento.profissional ? ' · ' + l.agendamento.profissional : '') : '—' })
