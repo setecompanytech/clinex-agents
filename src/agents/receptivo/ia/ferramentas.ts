@@ -194,18 +194,19 @@ function avisoDeUnidade(unidades: string[] | undefined, c: Contexto): string | u
 
 async function descobertaParaModelo(d: Descoberta, c: Contexto): Promise<unknown> {
   if (!d) return { resultado: 'nao_encontrado', orientacao: 'Não achei esse serviço no catálogo. Pergunte ao paciente como está escrito no pedido médico ou ofereça passar para a equipe. Nunca diga que a clínica não faz.' };
-  if ('servico' in d) { (c.unidadesVistas ??= []).push({ nome: d.servico.nome, unidades: d.servico.unidades.map((u) => u.nome) }); const aviso = avisoDeUnidade(d.servico.unidades.map((u) => u.nome), c); return { resultado: 'servico', ...(await resumoServico(d.servico, c)), ...(aviso ? { aviso_unidade: aviso } : {}) }; }
+  if ('servico' in d) { const unsReais = d.servico.pacote ? [] : d.servico.unidades.map((u) => u.nome); if (unsReais.length) (c.unidadesVistas ??= []).push({ nome: d.servico.nome, unidades: unsReais }); const aviso = avisoDeUnidade(unsReais, c); return { resultado: 'servico', ...(await resumoServico(d.servico, c)), ...(aviso ? { aviso_unidade: aviso } : {}) }; }
   if ('opcoes' in d) {
     // cada opção com as UNIDADES onde é atendida (antes só ia o nome e o modelo presumia a unidade escolhida pelo paciente)
     const ops = await Promise.all(d.opcoes.map(async (o, i) => {
       const r = i < 8 ? await c.fonte.resolver(o.id).catch(() => undefined) : undefined;
-      const unidades = r && 'servico' in r ? r.servico.unidades.map((u) => u.nome) : undefined;
+      // combo (pacote) não tem unidade própria (as unidades vêm em cada etapa): lista vazia = NÃO SEI, nunca "não tem" (caso real 30/11: Check-up 10 no Telégrafo)
+      const unidades = r && 'servico' in r && !r.servico.pacote && r.servico.unidades.length ? r.servico.unidades.map((u) => u.nome) : undefined;
       if (unidades) (c.unidadesVistas ??= []).push({ nome: o.nome, unidades });
       return { servico_id: o.id, nome: o.nome, ...(unidades ? { unidades } : {}) };
     }));
     const esc = unidadeEscolhida(c);
     const comUnidade = ops.filter((o) => o.unidades);
-    const nenhumaNaEscolhida = esc && comUnidade.length === ops.length && comUnidade.every((o) => !o.unidades!.some((u) => norm(u).includes(esc)));
+    const nenhumaNaEscolhida = esc && ops.length > 0 && comUnidade.length === ops.length && comUnidade.every((o) => o.unidades!.length > 0 && !o.unidades!.some((u) => norm(u).includes(esc)));
     const outras = [...new Set(comUnidade.flatMap((o) => o.unidades!))];
     return { resultado: 'varias_opcoes', opcoes: ops,
       ...(nenhumaNaEscolhida ? { aviso_unidade: `ATENÇÃO: NENHUMA destas opções é atendida no ${NOME_UNIDADE[esc!]} (unidade que o paciente escolheu); só em: ${outras.join(', ') || 'nenhuma unidade com agenda'}. Diga isso ao paciente com clareza e pergunte se pode ser ${outras.length === 1 ? `no ${outras[0]}` : 'na outra unidade'}. NUNCA diga que tem no ${NOME_UNIDADE[esc!]}.` } : {}),
@@ -286,7 +287,7 @@ export const DESPEDIDA = /\b(so isso|era (so )?isso|e (so )?isso|mais nada|nada 
 
 /** A opção cujo nome tem TODAS as palavras do pedido (sem acento, sem palavras vazias). Com "unica", só se for uma só. Sem "unica", a de mais palavras em comum. */
 function opcaoPeloNome(pedido: string, opcoes: { id: string; nome: string }[], unica: boolean): { id: string; nome: string } | undefined {
-  const VAZIAS = new Set(['combo', 'o', 'a', 'de', 'do', 'da', 'e', 'quero', 'fazer', 'agendar', 'marcar', 'exame', 'consulta', 'com', 'pra', 'para', 'um', 'uma']);
+  const VAZIAS = new Set(['combo', 'o', 'a', 'de', 'do', 'da', 'e', 'quero', 'fazer', 'agendar', 'marcar', 'exame', 'exames', 'consulta', 'com', 'pra', 'para', 'um', 'uma']);
   const palavras = (x: string) => norm(x).replace(/\(.*?\)|r\$[^,)]*|economiza[^,)]*/g, (m) => (m.startsWith('(') ? m : '')).replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter((w) => w && !VAZIAS.has(w));
   const q = palavras(pedido);
   if (!q.length) return undefined;

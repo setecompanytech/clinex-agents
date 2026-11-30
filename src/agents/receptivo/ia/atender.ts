@@ -205,7 +205,7 @@ export async function atenderComIA(p: {
    * nessa unidade = resposta refeita (e bloqueada se insistir).
    */
   const unidadeInventada = (t: string): string[] => {
-    const vistos = [...(c.unidadesVistas ?? []), ...Object.values(mem.servicos).map((s) => ({ nome: s.nome, unidades: s.unidades.map((u) => u.nome) }))].filter((s) => s.unidades.length);
+    const vistos = [...(c.unidadesVistas ?? []), ...Object.values(mem.servicos).filter((s) => !s.pacote).map((s) => ({ nome: s.nome, unidades: s.unidades.map((u) => u.nome) }))].filter((s) => s.unidades.length);
     if (!vistos.length) return [];
     const GENERICAS = new Set(['consulta', 'consultas', 'procedimento', 'avaliacao', 'atendimento', 'especialista']);
     const frases = semAcento(t).split(/[.!?\n]+/);
