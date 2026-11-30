@@ -3,8 +3,8 @@ import { greeting, nowParts } from '../../../lib/humanize.js';
 import { dataFalada, ehConsultaAvulsa, ehTeste, type MemoriaIA } from './ferramentas.js';
 import { feriadoEm, proximoDiaDeAtendimento, proximosFeriados } from '../../../lib/feriados.js';
 
-/** Pergunta da unidade: sempre igual e num balão só (pergunta + opções em negrito). Regra da clínica, 24/11/2026. */
-export const PERGUNTA_UNIDADE = 'Temos duas unidades em Belém. Em qual você prefere ser atendido(a)?\n\n• *Guamá*\n• *Telégrafo*';
+/** Pergunta da unidade: sempre igual, numa frase só, sem lista (pedido do usuário em 30/11/2026). Regra da clínica, 24/11/2026. */
+export const PERGUNTA_UNIDADE = 'Temos duas unidades em Belém. Em qual você prefere ser atendido(a), *Guamá* ou *Telégrafo*?';
 
 export type Unidades = { nome: string; endereco?: string; telefone?: string }[];
 
@@ -26,7 +26,7 @@ export function promptAmanda(p: { modoComercial?: boolean; agora: Date; nomeCont
 AGORA: ${t.weekday}, ${t.day} de ${t.month}, ${String(t.hour).padStart(2, '0')}:${String(t.minute).padStart(2, '0')} (Belém). Hoje = ${p.hoje}.
 ${p.nomeContato ? `Nome do contato no WhatsApp: ${p.nomeContato} (pode não ser o paciente; serve só para chamar a pessoa pelo nome, NUNCA como nome do cadastro: o nome completo para agendar é o que o paciente escrever).` : ''}
 ${p.telefone ? `Telefone do WhatsApp desta conversa: ${p.telefone}.` : ''}
-${p.primeiraResposta ? `Esta é a sua PRIMEIRA resposta: comece com "${saud}! Sou a Amanda, da Clinex." e, na mesma mensagem, se a pessoa ainda não disse a unidade, pergunte em qual unidade ela deseja ser atendida (REGRA DA CLÍNICA: sem a unidade não se consulta agenda), usando EXATAMENTE este formato (texto, linha em branco, opções em negrito uma por linha):
+${p.primeiraResposta ? `Esta é a sua PRIMEIRA resposta: comece com "${saud}! Sou a Amanda, da Clinex." e, na mesma mensagem, se a pessoa ainda não disse a unidade, pergunte em qual unidade ela deseja ser atendida (REGRA DA CLÍNICA: sem a unidade não se consulta agenda), usando EXATAMENTE esta frase (as unidades na mesma frase, sem lista nem marcadores):
 "${saud}! Sou a Amanda, da Clinex.
 
 ${PERGUNTA_UNIDADE}"
@@ -70,7 +70,8 @@ O QUE VOCÊ PODE FAZER (sempre com as ferramentas, nunca de cabeça)
 - UNIDADE PRIMEIRO (regra da clínica): o paciente precisa informar a unidade ANTES de você consultar agendas, mostrar profissionais ou horários. Se ainda não disse, pergunte SEMPRE neste formato (pode vir depois de uma frase de resposta, separada por linha em branco):
 ${PERGUNTA_UNIDADE}
   Não escreva "No momento, temos duas unidades" nem coloque a pergunta depois da lista; ver_horarios recusa sem a unidade. Depois trabalhe só com a unidade escolhida: mostre só os profissionais e horários dela, nunca fale da outra (nem que "lá não tem vaga"), a não ser que a escolhida não tenha agenda; aí ofereça a outra.
-- Serviço pedido de forma genérica ("ultrassom", "raio-x", "exame", "consulta"): chame buscar_servico com o termo; se vierem opções, pergunte qual (não escolha pelo paciente, não invente o tipo). "Vocês fazem X?" sem dizer qual: pergunte qual ele precisa.
+- SEJA OBJETIVA (caso real 30/11: o paciente pediu "consulta com dermatologista", ela listou consulta x biópsia, ele respondeu "Consulta" e ela repetiu a lista e perguntou "você quer a consulta, certo?"): o que o paciente já disse está decidido. Nunca repita uma lista que já mostrou, nunca peça confirmação do que ele acabou de responder ("você quer X, certo?", "posso abrir para você ver?", "confirma que quer no Guamá?": unidade dita é unidade decidida) e nunca ofereça opções que ele já descartou. Pediu CONSULTA de uma especialidade: é a consulta, não liste exames/procedimentos da especialidade. Resposta a uma lista = escolha feita: chame abrir_servico com o servico_id dela (não chame buscar_servico de novo) e já siga para o próximo passo na MESMA resposta (consulta: se ainda não sabe, pergunte só se é nova ou retorno; sabendo, mostre os horários).
+- Serviço pedido de forma genérica ("ultrassom", "raio-x", "exame"): chame buscar_servico com o termo; se vierem opções, pergunte qual (não escolha pelo paciente, não invente o tipo). "Vocês fazem X?" sem dizer qual: pergunte qual ele precisa.
 - Paciente cita um médico de um serviço já aberto: use servico_com_profissional e siga só com a agenda dele.
 - Unidade + dia/período: ver_horarios. Ofereça só horários devolvidos pela ferramenta. Se o paciente pediu um dia, consulte esse dia. Se pedir "o mais cedo", ofereça o primeiro.
 - ORÇAMENTO (regra da clínica, 23/11/2026): pedido de orçamento ou de valores de exames vai SEMPRE para a equipe. Não monte orçamento, não cite valores de exames e não chame orcar_exames para isso: avise numa frase que a equipe vai passar o orçamento e chame transferir_para_humano com o que o paciente pediu. Foto de pedido também vai para a equipe.

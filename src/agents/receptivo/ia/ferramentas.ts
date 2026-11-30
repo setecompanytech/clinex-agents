@@ -175,7 +175,7 @@ async function resumoServico(sv: Servico, c: Contexto, chave = sv.id) {
 async function descobertaParaModelo(d: Descoberta, c: Contexto): Promise<unknown> {
   if (!d) return { resultado: 'nao_encontrado', orientacao: 'Não achei esse serviço no catálogo. Pergunte ao paciente como está escrito no pedido médico ou ofereça passar para a equipe. Nunca diga que a clínica não faz.' };
   if ('servico' in d) return { resultado: 'servico', ...(await resumoServico(d.servico, c)) };
-  if ('opcoes' in d) return { resultado: 'varias_opcoes', opcoes: d.opcoes.map((o) => ({ servico_id: o.id, nome: o.nome })), orientacao: 'Pergunte ao paciente qual delas (liste em linhas curtas). Depois use abrir_servico com o servico_id escolhido.' };
+  if ('opcoes' in d) return { resultado: 'varias_opcoes', opcoes: d.opcoes.map((o) => ({ servico_id: o.id, nome: o.nome })), orientacao: 'Se o paciente JÁ disse qual destas quer (ex.: pediu consulta e uma delas é a consulta), NÃO pergunte: chame abrir_servico com ela agora. Senão, pergunte qual delas (liste em linhas curtas). Quando ele responder, chame abrir_servico com o servico_id escolhido (não busque de novo nem repita a lista).' };
   if ('semAgenda' in d) return { resultado: 'sem_agenda', servico: d.semAgenda, orientacao: 'Existe, mas sem vaga aberta agora. Ofereça passar para a equipe verificar.' };
   if ('naoAchouServico' in d) return { resultado: 'nao_encontrado', pedido: d.naoAchouServico, orientacao: 'Não está disponível para agendamento por aqui. Ofereça passar para a equipe.' };
   if ('naoAchouProfissional' in d) return { resultado: 'profissional_nao_encontrado', nome: d.naoAchouProfissional };
@@ -226,7 +226,7 @@ async function servicoParaModelo(r: any, c: Contexto): Promise<unknown> {
   if (tipo === 'nova') return comCombos(r, c);
   const { preco: _preco, ...semValor } = r;
   if (tipo === 'retorno') return { ...semValor, tipo_consulta: 'retorno', orientacao: 'é RETORNO: o agendamento do retorno é com a EQUIPE (regra da clínica, 19/11). NÃO procure cadastro, NÃO confira consulta anterior, NÃO mostre horários nem valor. Avise numa frase que a equipe vai agendar o retorno e chame transferir_para_humano com o resumo (especialidade, profissional se ele disse, nome e nascimento se já informou).' };
-  return { ...semValor, pergunta_obrigatoria: PERGUNTA_TIPO, orientacao: `CONSULTA: antes de falar valor, combo ou horários, pergunte exatamente "${PERGUNTA_TIPO}" (pode ir junto com a unidade, ex.: "${PERGUNTA_TIPO} E em qual unidade: *Guamá* ou *Telégrafo*?"). NÃO cite valor nem combo nesta resposta. Quando ele responder consulta nova, chame abrir_servico com este servico_id para ter o valor.` };
+  return { ...semValor, pergunta_obrigatoria: PERGUNTA_TIPO, orientacao: `CONSULTA: antes de falar valor, combo ou horários, pergunte exatamente "${PERGUNTA_TIPO}" ${disseUnidade(c) ? '(o paciente JÁ disse a unidade: pergunte SÓ isso, sem reconfirmar a unidade e sem "confirma que quer no ...?")' : `(pode ir junto com a unidade, ex.: "${PERGUNTA_TIPO} E em qual unidade, *Guamá* ou *Telégrafo*?")`}. NÃO cite valor nem combo nesta resposta. Quando ele responder consulta nova, chame abrir_servico com este servico_id para ter o valor.` };
 }
 
 async function comCombos(r: any, c: Contexto): Promise<unknown> {
@@ -369,11 +369,19 @@ export async function executar(nome: string, args: any, c: Contexto): Promise<un
       case 'buscar_servico': {
         const t = norm(String(args.pedido ?? ''));
         if (!t) return { erro: 'pedido vazio' };
-        let d = await f.descobrir(t, true);
+        // PEDIU CONSULTA (no pedido ou na última mensagem) e só UMA das opções é consulta: é ela, sem perguntar
+        // (caso real 30/11: "consulta com dermatologista" -> listou Consulta x Biópsia, ele disse "Consulta" e ela repetiu a lista)
+        const pediuConsulta = /\bconsult/.test(t) || (/\bconsult/.test(norm(c.textoPaciente ?? '')) && !/\b(exame|biops|procedimento|cirurg|ultra|usg)/.test(norm(c.textoPaciente ?? '')));
+        const consultaUnica = (ops: { id: string; nome: string }[]) => { const cs = ops.filter((o) => /\bconsult/.test(norm(o.nome))); return cs.length === 1 ? cs[0] : undefined; };
+        // resposta curta a uma lista já mostrada ("Consulta"): abre a escolhida, sem buscar de novo
+        const resto = t.replace(/\b(quero|queria|a|o|uma|um|consulta|consultar|agendar|marcar|com|de|do|da|so|mesmo|essa|esse)\b/g, '').trim();
+        const daLista = pediuConsulta && !resto && c.mem.ultimasOpcoes?.length ? consultaUnica(c.mem.ultimasOpcoes) : undefined;
+        let d = daLista ? await f.resolver(daLista.id).catch(() => undefined) : undefined;
+        if (!d || !('servico' in d)) d = await f.descobrir(t, true);
         // várias opções, mas só UMA tem todas as palavras do pedido ("cardio 2 teste ergometrico" -> Cardio 2 (Teste Ergométrico)): abre direto
         if (d && 'opcoes' in d) {
           c.mem.ultimasOpcoes = d.opcoes.map((o) => ({ id: o.id, nome: o.nome }));
-          const unica = opcaoPeloNome(t, d.opcoes, true);
+          const unica = opcaoPeloNome(t, d.opcoes, true) ?? (pediuConsulta ? consultaUnica(d.opcoes) : undefined);
           if (unica) { const aberto = await f.resolver(unica.id); if (aberto && 'servico' in aberto) d = aberto; }
         }
         // pediu EXAME de imagem e a busca achou uma CONSULTA: nunca oferecer a consulta no lugar do exame (caso real 20/11, "ultrassom ginecológica")
@@ -418,7 +426,7 @@ export async function executar(nome: string, args: any, c: Contexto): Promise<un
           if (tipo === 'retorno') return { erro: 'é RETORNO: o agendamento do retorno é com a EQUIPE (regra da clínica, 19/11). NÃO procure cadastro, NÃO confira consulta anterior, NÃO mostre horários nem valor. Avise numa frase que a equipe vai agendar o retorno e chame transferir_para_humano com o resumo (especialidade, profissional se ele disse, nome e nascimento se já informou).' };
         }
         if (sv.pacote) return { erro: 'este servico_id é o COMBO inteiro: os horários são por etapa. Chame etapa_do_combo (este servico_id, etapa 1 ou a próxima que falta) e use em ver_horarios o servico_id que ela devolver. NÃO diga ao paciente que não há vaga.' };
-        if (sv.unidades.length > 1 && !disseUnidade(c)) return { erro: 'o paciente ainda NÃO informou a unidade (regra da clínica: sem a unidade não se consulta agenda). Pergunte agora no formato da regra UNIDADE PRIMEIRO (pergunta, linha em branco, • *Guamá* e • *Telégrafo* em linhas separadas). Não mostre horários nesta resposta.' };
+        if (sv.unidades.length > 1 && !disseUnidade(c)) return { erro: 'o paciente ainda NÃO informou a unidade (regra da clínica: sem a unidade não se consulta agenda). Pergunte agora com a frase da regra UNIDADE PRIMEIRO ("...*Guamá* ou *Telégrafo*?", numa frase só, sem lista). Não mostre horários nesta resposta.' };
         const un = acharUnidade(sv, args.unidade);
         if (!un) return { erro: 'unidade sem agenda para este serviço', unidades_com_agenda: sv.unidades.map((u) => u.nome) };
         // REGRA DA CLÍNICA (19/11/2026): feriado nacional a clínica não funciona (mesmo que a agenda do Clinilink tenha vaga aberta)

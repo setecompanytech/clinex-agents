@@ -19,6 +19,9 @@ const fonte: Fonte = {
 
 const CASOS: Record<string, string[]> = {
   // caso real 18/11: pediu clínico geral e recebeu R$ 90 + combo antes da pergunta "consulta nova ou retorno?"
+  // caso real 30/11: pediu consulta de dermato, ela listou consulta x biópsia e repetiu a lista depois de "Consulta"
+  dermato: ['Olá! Quero agendar uma consulta com dermatologista.', 'Qual endereço no Guamá', 'GUAMA', 'Consulta', 'nova'],
+  dermato2: ['oi, quero agendar dermatologista', 'guamá', 'Consulta', 'nova'],
   clinicoRetorno: ['Bom dia quero fazer uma consulta', 'preciso de clinico geral', 'guama', 'é nova'],
   gineco: ['oi', 'quero agendar ginecologista', 'guamá', 'o primeiro', 'Maria Clara Souza 12/03/1990', 'pode ser esse número mesmo', 'feminino', 'na recepção', 'beleza', 'obrigada, só isso'],
   ultra: ['boa tarde, vocês fazem ultrassom?', 'obstétrica', 'tem pra essa semana?'],
