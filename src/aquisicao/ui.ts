@@ -81,6 +81,21 @@ const css = `
 [data-theme="dark"] .fn-conv.alta b{color:#4ade80}[data-theme="dark"] .fn-conv.baixa b{color:#f87171}
 .fn-seta{width:18px;color:var(--mut);font-size:20px;text-align:center}
 .fn-total td{background:var(--card2)}
+.fn-logo{display:inline-flex;flex:none;border-radius:50%;background:var(--line)}
+.fn-logo svg{width:100%;height:100%;display:block}
+.fn-logo:not(.vazio){background:none}
+.fn-canal{display:inline-flex;align-items:center;gap:6px}
+.fn-orig{display:inline-flex;gap:10px;align-items:center}
+.fn-orig-i{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--ink2)}
+.fn-canais{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:0 0 14px}
+.fn-canal-c{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card2)}
+.fn-canal-c.zero{opacity:.55}
+.fn-canal-t{display:flex;flex-direction:column;gap:1px;min-width:0}
+.fn-canal-n{font-size:12px;font-weight:700;letter-spacing:.02em;color:var(--mut)}
+.fn-canal-v{font-size:13px;color:var(--ink2)}
+.fn-canal-v b{font:800 20px/1.1 "Segoe UI Variable Display","Segoe UI",system-ui;color:var(--ink);margin-right:2px}
+.fn-canal-ag{font-size:12px;font-weight:700;color:#15803d}
+[data-theme="dark"] .fn-canal-ag{color:#4ade80}
 .fn-pessoas td{vertical-align:top;padding-top:14px;padding-bottom:14px}
 .fn-pessoas th.dir,.fn-pessoas td.dir{text-align:right}
 .fn-p{display:flex;flex-direction:column;gap:3px;min-width:0;font-size:13px;line-height:1.35}
@@ -435,6 +450,45 @@ function textoPeriodo(de, ate) { return de === ate ? dBRfull(de) : dBRfull(de) +
 var GER = { d: null };
 var ORIGEM = { facebook: 'Facebook', instagram: 'Instagram', whatsapp: 'WhatsApp (Status)' };
 function cor(cls, txt) { return h('b', { class: cls, text: txt }); }
+/* logo da rede social de origem (SVG fixo, sem dado do usuário) */
+var LOGO_REDE = {
+  facebook: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#1877F2"/><path fill="#fff" d="M13.4 19.5v-6.3h2.1l.32-2.45H13.4V9.2c0-.71.2-1.19 1.22-1.19h1.3V5.82a17 17 0 0 0-1.9-.1c-1.88 0-3.17 1.15-3.17 3.26v1.8H8.73v2.45h2.12v6.27z"/></svg>',
+  instagram: '<svg viewBox="0 0 24 24" aria-hidden="true"><defs><radialGradient id="fn-ig" cx="30%" cy="107%" r="150%"><stop offset="0" stop-color="#fdf497"/><stop offset=".05" stop-color="#fdf497"/><stop offset=".45" stop-color="#fd5949"/><stop offset=".6" stop-color="#d6249f"/><stop offset=".9" stop-color="#285AEB"/></radialGradient></defs><rect width="24" height="24" rx="6.5" fill="url(#fn-ig)"/><rect x="5.6" y="5.6" width="12.8" height="12.8" rx="3.8" fill="none" stroke="#fff" stroke-width="1.7"/><circle cx="12" cy="12" r="3.1" fill="none" stroke="#fff" stroke-width="1.7"/><circle cx="16.1" cy="7.9" r=".95" fill="#fff"/></svg>',
+  whatsapp: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#25D366"/><path fill="#fff" d="M12 5.4a6.6 6.6 0 0 0-5.66 10l-.94 3.3 3.4-.9A6.6 6.6 0 1 0 12 5.4zm3.5 9.05c-.15.42-.86.8-1.2.84-.31.04-.7.06-2.26-.56-1.9-.78-3.12-2.73-3.21-2.85-.1-.13-.77-1.03-.77-1.96s.49-1.4.66-1.59c.17-.19.38-.24.5-.24h.37c.12 0 .28-.04.43.33l.6 1.45c.05.1.08.22.01.36l-.21.34-.32.35c-.1.1-.21.22-.09.43.12.2.54.9 1.17 1.46.8.72 1.48.94 1.69 1.04.2.1.33.09.45-.05l.66-.78c.15-.2.3-.17.49-.1l1.37.66c.2.1.34.15.39.23.05.09.05.5-.1.93z"/></svg>'
+};
+var NOME_REDE = { facebook: 'Facebook', instagram: 'Instagram', whatsapp: 'WhatsApp' };
+function logoRede(o, tam) {
+  var el = h('span', { class: 'fn-logo', style: 'width:' + (tam || 16) + 'px;height:' + (tam || 16) + 'px' });
+  if (LOGO_REDE[o]) el.innerHTML = LOGO_REDE[o]; else el.classList.add('vazio');
+  return el;
+}
+/* linha "logo + nome do canal" usada nas tabelas de pessoas */
+function canal(o) {
+  return h('span', { class: 'fn-canal' }, [logoRede(o, 15), h('span', { text: ORIGEM[o] || o || 'origem não informada' })]);
+}
+/* resumo por canal de origem: logo, nome, quantos mandaram mensagem e quantos agendaram */
+function resumoCanais(leads) {
+  var c = {};
+  leads.forEach(function (l) {
+    var o = l.origem || 'outro';
+    c[o] = c[o] || { msg: 0, ag: 0 };
+    if (!l.noPeriodo || l.noPeriodo.mensagem) c[o].msg++;
+    if (l.noPeriodo && l.noPeriodo.agendou) c[o].ag++;
+  });
+  var ordem = ['facebook', 'instagram', 'whatsapp'].concat(Object.keys(c).filter(function (o) { return !NOME_REDE[o]; }));
+  return h('div', { class: 'fn-canais', role: 'list', 'aria-label': 'Canal de origem' }, ordem.map(function (o) {
+    var v = c[o] || { msg: 0, ag: 0 };
+    if (!NOME_REDE[o] && !v.msg && !v.ag) return null;
+    return h('div', { class: 'fn-canal-c' + (v.msg || v.ag ? '' : ' zero'), role: 'listitem' }, [
+      logoRede(o, 30),
+      h('div', { class: 'fn-canal-t' }, [
+        h('span', { class: 'fn-canal-n', text: NOME_REDE[o] || (o === 'outro' ? 'Sem origem' : o) }),
+        h('span', { class: 'fn-canal-v' }, [h('b', { text: inteiro(v.msg) }), ' ' + (v.msg === 1 ? 'mensagem' : 'mensagens')]),
+        h('small', { class: v.ag ? 'fn-canal-ag' : 'fn-p-mut', text: v.ag ? inteiro(v.ag) + ' agendou' + (v.ag > 1 ? '' : '') + ' · ' + porc(v.ag, v.msg || v.ag) : 'nenhum agendamento' })
+      ])
+    ]);
+  }));
+}
 
 /* ------------------------------------------------------------------ AO VIVO: atualiza sozinho e toca um sininho quando entra agendamento novo */
 var VIVO = { conhecidos: null, chavePeriodo: '', som: true, ctx: null, carregando: false };
@@ -564,12 +618,12 @@ function desenharGeral() {
     return h('div', { class: 'fn-conv ' + tom }, [h('b', { text: N0.format(p) + '%' }), h('span', { class: 'fn-conv-t' }, h('i', { style: 'width:' + Math.min(100, p).toFixed(0) + '%' }))]);
   }
   var linhas = d.anuncios.map(function (a) {
-    var origens = Object.keys(a.origens).map(function (o) { return (ORIGEM[o] || o).replace(' (Status)', '') + ' ' + a.origens[o]; }).join(' · ');
+    var origens = Object.keys(a.origens).length ? h('span', { class: 'fn-orig' }, Object.keys(a.origens).map(function (o) { return h('span', { class: 'fn-orig-i', title: (NOME_REDE[o] || o) + ': ' + a.origens[o] }, [logoRede(o, 14), h('b', { text: String(a.origens[o]) })]); })) : null;
     var abrir = function () { abrirAnuncio(a); };
     return h('tr', { class: 'clic fn-linha', tabindex: '0', onclick: abrir, onkeydown: function (e) { if (e.key === 'Enter') abrir(); } }, [
       h('td', null, h('div', { class: 'fn-anuncio' }, [
         h('b', { text: a.titulo }),
-        h('div', { class: 'fn-anuncio-s' }, [h('span', { class: 'fn-selo', text: a.etiqueta || 'sem etiqueta' }), origens ? h('small', { text: origens }) : null])
+        h('div', { class: 'fn-anuncio-s' }, [h('span', { class: 'fn-selo', text: a.etiqueta || 'sem etiqueta' }), origens])
       ])),
       h('td', { class: 'dir' }, num(a.pessoas, 'azul')),
       h('td', { class: 'dir' }, [num(a.agendaram, 'verde'), a.agendamentos > a.agendaram ? h('small', { class: 'fn-ag-n', text: a.agendamentos + ' ag.' }) : null]),
@@ -646,7 +700,7 @@ function tabelaPessoas(leads) {
     h('tbody', null, leads.map(function (l) {
       return h('tr', null, [
         h('td', null, h('div', { class: 'fn-p' }, [h('b', { class: 'fn-p-nome', text: l.contato || '—' }), h('span', { class: 'fn-p-tel', text: l.telefone }), h('small', { class: 'fn-p-mut', text: 'chegou ' + qDiaHora(l.quando) })])),
-        h('td', null, h('div', { class: 'fn-p' }, [h('span', { text: l.titulo }), h('small', { class: 'fn-p-mut', text: ORIGEM[l.origem] || l.origem || '' })])),
+        h('td', null, h('div', { class: 'fn-p' }, [h('span', { text: l.titulo }), h('small', { class: 'fn-p-mut' }, canal(l.origem))])),
         h('td', null, blocoAgendou(l)),
         h('td', { class: 'num dir' }, l.valorAgendado ? h('b', { text: reais(l.valorAgendado) }) : h('span', { class: 'fn-p-mut', text: '—' })),
         h('td', null, l.pagou ? h('div', { class: 'fn-p' }, [etiquetaSit(true, 'Pago' + (l.pagoEm ? ' ' + qDia(l.pagoEm) : '')), l.valorPago ? h('b', { text: reais(l.valorPago) }) : null, l.operadora ? h('small', { class: 'fn-p-mut', text: 'caixa: ' + nomeCurto(l.operadora) }) : null]) : h('span', { class: 'fn-p-mut', text: '—' })),
@@ -696,7 +750,7 @@ function tabelaNaoAgendou(leads) {
     h('tbody', null, leads.map(function (l) {
       var tr = h('tr', { 'data-cat': categoriaMotivo(l.motivo) }, [
         h('td', null, h('div', { class: 'fn-p' }, [h('b', { class: 'fn-p-nome', text: l.contato || '—' }), h('span', { class: 'fn-p-tel', text: l.telefone }), h('small', { class: 'fn-p-mut', text: 'chegou ' + qDiaHora(l.quando) })])),
-        h('td', null, h('div', { class: 'fn-p' }, [h('span', { text: l.titulo }), h('small', { class: 'fn-p-mut', text: ORIGEM[l.origem] || l.origem || '' })])),
+        h('td', null, h('div', { class: 'fn-p' }, [h('span', { text: l.titulo }), h('small', { class: 'fn-p-mut' }, canal(l.origem))])),
         h('td', null, h('div', { class: 'fn-p' }, [etiquetaSit(false, 'Não agendou'), h('span', { text: l.motivo || '—' })])),
         h('td', null, blocoUltima(l.ultima))
       ]);
@@ -712,7 +766,7 @@ function abrirMetrica(chave, rotulo) {
 }
 function abrirAnuncio(a) {
   var leads = (GER.d.leads || []).filter(function (l) { return l.titulo === a.titulo; });
-  modal({ titulo: a.titulo, sub: inteiro(a.pessoas) + ' mandaram mensagem · ' + inteiro(a.agendaram) + ' agendaram no período · ' + (a.etiqueta || 'sem etiqueta'), largura: 1200, gaveta: true, corpo: tabelaPessoas(leads) });
+  modal({ titulo: a.titulo, sub: inteiro(a.pessoas) + ' mandaram mensagem · ' + inteiro(a.agendaram) + ' agendaram no período · ' + (a.etiqueta || 'sem etiqueta'), largura: 1200, gaveta: true, corpo: [resumoCanais(leads), tabelaPessoas(leads)] });
 }
 
 /* ------------------------------------------------------------------ troca de visão */
