@@ -221,7 +221,9 @@ export async function atenderComIA(p: {
       c.saida.handoff = { motivo: 'RETORNO agendado pela Amanda (sem custo; consulta anterior conferida no Clinilink). Falta: enviar a confirmação ao paciente (a confirmação pronta está na nota interna).' };
     } else {
       texto = `Perfeito${ac.primeiroNome ? `, ${ac.primeiroNome}` : ''}! Qual a sua forma de pagamento?`;
-      c.saida.handoff = { motivo: 'Agendamento feito pela Amanda (horário comercial). Falta: combinar a forma de pagamento e enviar a confirmação ao paciente (a confirmação pronta está na nota interna).' };
+      // lista o que ficou agendado: se o paciente pediu outro serviço que não está aqui, a equipe vê na hora (caso real 30/11: colposcopia ficou de fora)
+      const feitos = c.mem.agendados.map((a) => a.resumo);
+      c.saida.handoff = { motivo: `Agendamento feito pela Amanda (horário comercial)${feitos.length ? `: ${feitos.join('; ')}` : ''}. Falta: combinar a forma de pagamento e enviar a confirmação ao paciente (a confirmação pronta está na nota interna). Confira se o paciente pediu algum outro serviço que não está nesta lista.` };
     }
   }
   // depois de agendar, a confirmação oficial já traz tudo (inclusive a próxima etapa do combo); do texto do modelo só fica o do pix
