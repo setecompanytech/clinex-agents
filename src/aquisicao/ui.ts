@@ -596,15 +596,16 @@ function desenharGeral() {
       h('span', { class: 'fn-rec-barra', 'aria-hidden': 'true' }, h('i', { style: 'width:' + efetivo.toFixed(1) + '%' }))
     ])
   ]));
+  // etapa 2 mostra os AGENDAMENTOS (uma conversa pode agendar 2 serviços: consulta + exame), como o card; a conversão segue por conversa
+  var nAg = t.agendamentos || t.agendaram;
   var passos = [
     ['1. Vieram do anúncio e mandaram mensagem', t.pessoas, 'pessoas'],
-    ['2. Agendaram', t.agendaram, 'agendaram'],
-    ['3. Pagaram na clínica', t.pagaram, 'pagaram'],
-    ['4. Atendidos pelo médico', t.atendidos, 'atendidos']
+    ['2. Agendamentos (' + inteiro(t.agendaram) + (t.agendaram === 1 ? ' conversa)' : ' conversas)'), nAg, nAg === 1 ? 'agendamento' : 'agendamentos', porc(t.agendaram, t.pessoas), [{ valor: inteiro(t.agendaram), rotulo: t.agendaram === 1 ? 'conversa agendou' : 'conversas agendaram' }, { valor: porc(t.agendaram, t.pessoas), rotulo: 'das conversas agendaram' }]],
+    ['3. Pagaram na clínica', t.pagaram, 'pagaram', (t.agendaram ? porc(t.pagaram, t.agendaram) : ''), [{ valor: porc(t.pagaram, t.agendaram), rotulo: 'das conversas que agendaram' }]],
+    ['4. Atendidos pelo médico', t.atendidos, 'atendidos', (t.pagaram ? porc(t.atendidos, t.pagaram) : ''), [{ valor: porc(t.atendidos, t.pagaram), rotulo: 'de quem pagou' }]]
   ];
-  var linhasFunil = passos.map(function (p, i) {
-    var ant = i ? passos[i - 1][1] : null;
-    return { rotulo: p[0], valor: p[1], texto: inteiro(p[1]), extra: i ? porc(p[1], ant) : '', dica: { titulo: p[0], linhas: [{ valor: inteiro(p[1]), rotulo: p[2] }].concat(i ? [{ valor: porc(p[1], ant), rotulo: 'da etapa anterior' }] : []) } };
+  var linhasFunil = passos.map(function (p) {
+    return { rotulo: p[0], valor: p[1], texto: inteiro(p[1]), extra: p[3] || '', dica: { titulo: p[0], linhas: [{ valor: inteiro(p[1]), rotulo: p[2] }].concat(p[4] || []) } };
   });
   app.appendChild(h('div', { class: 'g12' }, blocoCartao('Funil geral dos anúncios', 'Cada etapa conta no dia em que aconteceu no período escolhido (quem agendou hoje pode ter escrito antes). Não agendaram: ' + inteiro(t.naoAgendaram) + ' das conversas do período.',
     h('div', { class: 'fn-barras' }, barras(linhasFunil, { alta: true, cor: 'var(--g1)' })), 12)));
