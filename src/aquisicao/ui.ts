@@ -43,6 +43,31 @@ const css = `
 .fn-quem.amanda{color:#1d4ed8}.fn-quem.equipe{color:#7c3aed}
 [data-theme="dark"] .fn-quem.paciente{color:#fbbf24}[data-theme="dark"] .fn-quem.amanda{color:#93c5fd}[data-theme="dark"] .fn-quem.equipe{color:#c4b5fd}
 .fn-ult{font-size:12.5px;color:var(--ink2);font-style:italic}
+.fn-tab-anuncios th{font-size:11px}
+.fn-tab-anuncios th.dir,.fn-tab-anuncios td.dir{text-align:right}
+.fn-tab-anuncios td{padding-top:13px;padding-bottom:13px}
+.fn-linha:hover td{background:color-mix(in srgb,var(--acc) 4%,transparent)}
+.fn-anuncio{display:flex;flex-direction:column;gap:5px;min-width:270px}
+.fn-anuncio>b{font-size:14px}
+.fn-anuncio-s{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.fn-anuncio-s small{font-size:12px;color:var(--mut);white-space:nowrap}
+.fn-selo{padding:1px 8px;border-radius:6px;font-size:10.5px;font-weight:800;letter-spacing:.03em;color:#fff;background:#1e3a8a;white-space:nowrap}
+[data-theme="dark"] .fn-selo{background:#3b5bdb}
+.fn-n{font:800 15px/1 "Segoe UI Variable Display","Segoe UI",system-ui;font-variant-numeric:tabular-nums}
+.fn-n.azul{color:#1d4ed8}.fn-n.verde{color:#15803d}.fn-n.verm{color:#b91c1c}
+[data-theme="dark"] .fn-n.azul{color:#60a5fa}[data-theme="dark"] .fn-n.verde{color:#4ade80}[data-theme="dark"] .fn-n.verm{color:#f87171}
+.fn-zero{color:color-mix(in srgb,var(--mut) 60%,transparent);font-variant-numeric:tabular-nums}
+.fn-ag-n{display:block;font-size:11px;color:var(--mut);margin-top:2px}
+.fn-rs{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.fn-conv{display:flex;align-items:center;gap:8px;min-width:110px}
+.fn-conv b{min-width:34px;font-variant-numeric:tabular-nums}
+.fn-conv-t{flex:1;height:6px;border-radius:99px;background:color-mix(in srgb,var(--ink) 8%,transparent);overflow:hidden}
+.fn-conv-t i{display:block;height:100%;border-radius:99px}
+.fn-conv.alta i{background:#16a34a}.fn-conv.media i{background:#f59e0b}.fn-conv.baixa i{background:#dc2626}
+.fn-conv.alta b{color:#15803d}.fn-conv.baixa b{color:#b91c1c}
+[data-theme="dark"] .fn-conv.alta b{color:#4ade80}[data-theme="dark"] .fn-conv.baixa b{color:#f87171}
+.fn-seta{width:18px;color:var(--mut);font-size:20px;text-align:center}
+.fn-total td{background:var(--card2)}
 .fn-pessoas td{vertical-align:top;padding-top:14px;padding-bottom:14px}
 .fn-pessoas th.dir,.fn-pessoas td.dir{text-align:right}
 .fn-p{display:flex;flex-direction:column;gap:3px;min-width:0;font-size:13px;line-height:1.35}
@@ -460,33 +485,48 @@ function desenharGeral() {
   app.appendChild(h('div', { class: 'g12' }, blocoCartao('Funil geral dos anúncios', 'Cada etapa conta no dia em que aconteceu no período escolhido (quem agendou hoje pode ter escrito antes). Não agendaram: ' + inteiro(t.naoAgendaram) + ' das conversas do período.',
     h('div', { class: 'fn-barras' }, barras(linhasFunil, { alta: true, cor: 'var(--g1)' })), 12)));
 
+  // TABELA POR ANÚNCIO: anúncio com selo da etiqueta; números de destaque coloridos; conversão com barrinha; zeros apagados
+  function num(v, cls) { return v ? h('b', { class: 'fn-n ' + (cls || ''), text: inteiro(v) }) : h('span', { class: 'fn-zero', text: '0' }); }
+  function dinheiro(v) { return v ? h('b', { class: 'fn-rs', text: reais(v) }) : h('span', { class: 'fn-zero', text: '—' }); }
+  function conv(p) {
+    if (p === null || p === undefined) return h('span', { class: 'fn-zero', text: '—' });
+    var tom = p >= 20 ? 'alta' : p >= 10 ? 'media' : 'baixa';
+    return h('div', { class: 'fn-conv ' + tom }, [h('b', { text: N0.format(p) + '%' }), h('span', { class: 'fn-conv-t' }, h('i', { style: 'width:' + Math.min(100, p).toFixed(0) + '%' }))]);
+  }
   var linhas = d.anuncios.map(function (a) {
-    var origens = Object.keys(a.origens).map(function (o) { return (ORIGEM[o] || o) + ' ' + a.origens[o]; }).join(' · ');
-    return h('tr', { class: 'clic', tabindex: '0', onclick: function () { abrirAnuncio(a); }, onkeydown: function (e) { if (e.key === 'Enter') abrirAnuncio(a); } }, [
-      h('td', null, h('div', { class: 'fn-nome' }, [h('b', { text: a.titulo }), h('small', { text: (a.etiqueta || 'sem etiqueta') + (origens ? ' · ' + origens : '') })])),
-      h('td', { class: 'num' }, cor('c-azul', inteiro(a.pessoas))),
-      h('td', { class: 'num' }, cor('c-verde', inteiro(a.agendaram) + (a.agendamentos > a.agendaram ? ' (' + a.agendamentos + ' ag.)' : ''))),
-      h('td', { class: 'num' }, cor('c-verm', inteiro(a.naoAgendaram))),
-      h('td', { class: 'num' }, h('b', { text: a.conversao === null ? '–' : N0.format(a.conversao) + '%' })),
-      h('td', { class: 'num', text: inteiro(a.pagaram) }),
-      h('td', { class: 'num', text: inteiro(a.atendidos) }),
-      h('td', { class: 'num', text: a.projecao ? reais(a.projecao) : '–' }),
-      h('td', { class: 'num', text: a.receita ? reais(a.receita) : '–' })
+    var origens = Object.keys(a.origens).map(function (o) { return (ORIGEM[o] || o).replace(' (Status)', '') + ' ' + a.origens[o]; }).join(' · ');
+    var abrir = function () { abrirAnuncio(a); };
+    return h('tr', { class: 'clic fn-linha', tabindex: '0', onclick: abrir, onkeydown: function (e) { if (e.key === 'Enter') abrir(); } }, [
+      h('td', null, h('div', { class: 'fn-anuncio' }, [
+        h('b', { text: a.titulo }),
+        h('div', { class: 'fn-anuncio-s' }, [h('span', { class: 'fn-selo', text: a.etiqueta || 'sem etiqueta' }), origens ? h('small', { text: origens }) : null])
+      ])),
+      h('td', { class: 'dir' }, num(a.pessoas, 'azul')),
+      h('td', { class: 'dir' }, [num(a.agendaram, 'verde'), a.agendamentos > a.agendaram ? h('small', { class: 'fn-ag-n', text: a.agendamentos + ' ag.' }) : null]),
+      h('td', { class: 'dir' }, num(a.naoAgendaram, 'verm')),
+      h('td', null, conv(a.conversao)),
+      h('td', { class: 'dir' }, num(a.pagaram)),
+      h('td', { class: 'dir' }, num(a.atendidos)),
+      h('td', { class: 'dir' }, dinheiro(a.projecao)),
+      h('td', { class: 'dir' }, dinheiro(a.receita)),
+      h('td', { class: 'fn-seta', 'aria-hidden': 'true', text: '›' })
     ]);
   });
   linhas.push(h('tr', { class: 'fn-total' }, [
     h('td', null, h('b', { text: 'Total' })),
-    h('td', { class: 'num' }, cor('c-azul', inteiro(t.pessoas))),
-    h('td', { class: 'num' }, cor('c-verde', inteiro(t.agendaram))),
-    h('td', { class: 'num' }, cor('c-verm', inteiro(t.naoAgendaram))),
-    h('td', { class: 'num' }, h('b', { text: porc(t.agendaram, t.pessoas) })),
-    h('td', { class: 'num', text: inteiro(t.pagaram) }),
-    h('td', { class: 'num', text: inteiro(t.atendidos) }),
-    h('td', { class: 'num', text: t.projecao ? reais(t.projecao) : '–' }),
-    h('td', { class: 'num', text: t.receita ? reais(t.receita) : '–' })
+    h('td', { class: 'dir' }, num(t.pessoas, 'azul')),
+    h('td', { class: 'dir' }, [num(t.agendaram, 'verde'), t.agendamentos > t.agendaram ? h('small', { class: 'fn-ag-n', text: t.agendamentos + ' ag.' }) : null]),
+    h('td', { class: 'dir' }, num(t.naoAgendaram, 'verm')),
+    h('td', null, conv(t.pessoas ? t.agendaram / t.pessoas * 100 : null)),
+    h('td', { class: 'dir' }, num(t.pagaram)),
+    h('td', { class: 'dir' }, num(t.atendidos)),
+    h('td', { class: 'dir' }, dinheiro(t.projecao)),
+    h('td', { class: 'dir' }, dinheiro(t.receita)),
+    h('td', null)
   ]));
-  var tabela = h('div', { class: 'tbl-w' }, h('table', { class: 'tbl' }, [
-    h('thead', null, h('tr', null, ['Anúncio', 'Mensagens', 'Agendaram', 'Não agend.', 'Conversão', 'Pagaram', 'Atendidos', 'Projeção', 'Efetivada'].map(function (x) { return h('th', { scope: 'col', text: x }); }))),
+  var cab = [['Anúncio'], ['Mensagens', 'dir'], ['Agendaram', 'dir'], ['Não agend.', 'dir'], ['Conversão'], ['Pagaram', 'dir'], ['Atendidos', 'dir'], ['Projeção', 'dir'], ['Efetivada', 'dir'], ['']];
+  var tabela = h('div', { class: 'tbl-w' }, h('table', { class: 'tbl fn-tab-anuncios' }, [
+    h('thead', null, h('tr', null, cab.map(function (x) { return h('th', { scope: 'col', class: x[1] || null, text: x[0] }); }))),
     h('tbody', null, linhas)
   ]));
   app.appendChild(h('div', { class: 'g12' }, blocoCartao('Por anúncio', 'Mesma regra: mensagens pelo dia em que chegaram, agendamentos pelo dia do agendamento. Clique num anúncio para ver cada pessoa.', tabela, 12)));
