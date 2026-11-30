@@ -7,6 +7,9 @@ const css = `
 #app,#app-geral{display:flex;flex-direction:column;gap:18px;transition:opacity .25s}
 #app.carregando,#app-geral.carregando{opacity:.55;pointer-events:none}
 .fn-visoes{align-self:flex-start}
+.fn-kpi-btn{all:unset;display:block;cursor:pointer;border-radius:16px;min-width:0}
+.fn-kpi-btn:hover .kpi2,.fn-kpi-btn:focus-visible .kpi2{border-color:var(--line2);box-shadow:var(--shadow)}
+.fn-kpi-btn:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .fn-periodo{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
 .fn-data{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--ink2)}
 .fn-data .in{width:auto;padding:7px 10px}
@@ -356,17 +359,19 @@ function carregarGeral() {
 function desenharGeral() {
   var d = GER.d, app = limpar(document.getElementById('app-geral')), meta = document.getElementById('meta');
   if (d.aviso) { app.appendChild(h('div', { class: 'faixa' }, [ico('alert', 16), h('span', { text: 'O painel está sem o Supabase configurado.' })])); meta.textContent = ''; return; }
-  meta.textContent = 'Conversas que chegaram de ' + textoPeriodo(d.desde, d.ate) + ' · atualizado às ' + qHora(d.geradoEm) + ' · conta como agendado quem recebeu a mensagem de confirmação no WhatsApp ou tem agendamento no Clinilink com o mesmo telefone';
+  meta.textContent = 'Período de ' + textoPeriodo(d.desde, d.ate) + ' · cada etapa conta no dia em que aconteceu (mensagem no dia em que chegou, agendamento no dia em que foi agendado, pagamento no dia do pagamento, consulta no dia da consulta) · atualizado às ' + qHora(d.geradoEm);
   if (d.avisoClinilink) app.appendChild(h('div', { class: 'faixa' }, [ico('alert', 16), h('span', { text: d.avisoClinilink })]));
   var t = d.total;
-  if (!t.pessoas) { app.appendChild(h('section', { class: 'cartao' }, vazio('Nenhuma conversa de anúncio neste período.', 'Toda conversa que chega pelo anúncio da Meta (Facebook, Instagram, Status) aparece aqui com a etiqueta AD da Inovstar.'))); return; }
+  if (!t.pessoas && !t.agendaram && !t.pagaram && !t.atendidos) { app.appendChild(h('section', { class: 'cartao' }, vazio('Nenhuma conversa de anúncio neste período.', 'Toda conversa que chega pelo anúncio da Meta (Facebook, Instagram, Status) aparece aqui com a etiqueta AD da Inovstar.'))); return; }
+  // cada card abre a lista de quem entra nele (nome, número, anúncio e o que agendou)
+  function card(o, chave) { return h('button', { type: 'button', class: 'fn-kpi-btn', title: 'Ver as pessoas', onclick: function () { abrirMetrica(chave, o.rotulo); } }, kpi2(o)); }
   app.appendChild(h('div', { class: 'kpis fn-kpis' }, [
-    kpi2({ rotulo: 'Vieram de anúncio e mandaram mensagem', valor: inteiro(t.pessoas), sub: d.anuncios.length + ' anúncio(s)' }),
-    kpi2({ rotulo: 'Agendaram', valor: inteiro(t.agendaram), sub: porc(t.agendaram, t.pessoas) + ' de conversão' }),
-    kpi2({ rotulo: 'Não agendaram', valor: inteiro(t.naoAgendaram), sub: porc(t.naoAgendaram, t.pessoas) + ' das conversas' }),
-    kpi2({ rotulo: 'Pagaram na clínica', valor: inteiro(t.pagaram), sub: porc(t.pagaram, t.agendaram) + ' de quem agendou' }),
-    kpi2({ rotulo: 'Atendidos pelo médico', valor: inteiro(t.atendidos), sub: porc(t.atendidos, t.agendaram) + ' de quem agendou' }),
-    kpi2({ rotulo: 'Receita', valor: reais(t.receita), sub: 'O.S. pagas no Clinilink' })
+    card({ rotulo: 'Vieram de anúncio e mandaram mensagem', valor: inteiro(t.pessoas), sub: 'no dia em que chegaram · ver quem' }, 'mensagem'),
+    card({ rotulo: 'Agendaram', valor: inteiro(t.agendaram), sub: 'no dia do agendamento · ver quem' }, 'agendou'),
+    card({ rotulo: 'Não agendaram', valor: inteiro(t.naoAgendaram), sub: porc(t.naoAgendaram, t.pessoas) + ' das conversas do período' }, 'naoAgendou'),
+    card({ rotulo: 'Pagaram na clínica', valor: inteiro(t.pagaram), sub: 'no dia do pagamento · ver quem' }, 'pagou'),
+    card({ rotulo: 'Atendidos pelo médico', valor: inteiro(t.atendidos), sub: 'no dia da consulta · ver quem' }, 'atendido'),
+    card({ rotulo: 'Receita', valor: reais(t.receita), sub: 'pagamentos do período' }, 'pagou')
   ]));
   var passos = [
     ['1. Vieram do anúncio e mandaram mensagem', t.pessoas, 'pessoas'],
@@ -378,7 +383,7 @@ function desenharGeral() {
     var ant = i ? passos[i - 1][1] : null;
     return { rotulo: p[0], valor: p[1], texto: inteiro(p[1]), extra: i ? porc(p[1], ant) : '', dica: { titulo: p[0], linhas: [{ valor: inteiro(p[1]), rotulo: p[2] }].concat(i ? [{ valor: porc(p[1], ant), rotulo: 'da etapa anterior' }] : []) } };
   });
-  app.appendChild(h('div', { class: 'g12' }, blocoCartao('Funil geral dos anúncios', 'Quem veio do anúncio até a consulta. Não agendaram: ' + inteiro(t.naoAgendaram) + ' (' + porc(t.naoAgendaram, t.pessoas) + ').',
+  app.appendChild(h('div', { class: 'g12' }, blocoCartao('Funil geral dos anúncios', 'Cada etapa conta no dia em que aconteceu no período escolhido (quem agendou hoje pode ter escrito antes). Não agendaram: ' + inteiro(t.naoAgendaram) + ' das conversas do período.',
     h('div', { class: 'fn-barras' }, barras(linhasFunil, { alta: true, cor: 'var(--g1)' })), 12)));
 
   var linhas = d.anuncios.map(function (a) {
@@ -408,27 +413,41 @@ function desenharGeral() {
     h('thead', null, h('tr', null, ['Anúncio', 'Mandaram mensagem', 'Agendaram', 'Não agendaram', 'Conversão', 'Pagaram', 'Atendidos', 'Receita'].map(function (x) { return h('th', { scope: 'col', text: x }); }))),
     h('tbody', null, linhas)
   ]));
-  app.appendChild(h('div', { class: 'g12' }, blocoCartao('Por anúncio', 'Clique num anúncio para ver cada pessoa: quando chegou, se agendou, pagou e foi atendida.', tabela, 12)));
+  app.appendChild(h('div', { class: 'g12' }, blocoCartao('Por anúncio', 'Mesma regra: mensagens pelo dia em que chegaram, agendamentos pelo dia do agendamento. Clique num anúncio para ver cada pessoa.', tabela, 12)));
 }
-function abrirAnuncio(a) {
-  var leads = (GER.d.leads || []).filter(function (l) { return l.titulo === a.titulo; });
-  var corpo = h('div', { class: 'tbl-w' }, h('table', { class: 'tbl peq' }, [
-    h('thead', null, h('tr', null, ['Chegou', 'Contato', 'Telefone', 'Veio por', 'Agendou?', 'Pagou', 'Atendido'].map(function (x) { return h('th', { scope: 'col', text: x }); }))),
+var METRICA = { mensagem: 'mandaram mensagem', agendou: 'agendaram', naoAgendou: 'não agendaram', pagou: 'pagaram', atendido: 'foram atendidos' };
+function textoAgendou(l) {
+  if (!l.agendou) return 'Não';
+  var oque = l.confirmacao ? ((l.confirmacao.servico || '').slice(0, 60) + (l.confirmacao.data ? ' · consulta ' + l.confirmacao.data : ''))
+    : l.agendamento ? ((l.agendamento.servico || '').slice(0, 60) + ' · consulta ' + qDia(l.agendamento.data)) : '';
+  var quem = l.confirmacao ? ' (confirmado por ' + l.confirmacao.quem + ')' : ' (Clinilink)';
+  return 'Sim · ' + oque + quem;
+}
+function tabelaPessoas(leads) {
+  if (!leads.length) return vazio('Ninguém nesta lista no período.');
+  return h('div', { class: 'tbl-w' }, h('table', { class: 'tbl peq' }, [
+    h('thead', null, h('tr', null, ['Contato', 'Telefone', 'Anúncio', 'Chegou', 'O que agendou', 'Agendado em', 'Pagou', 'Atendido'].map(function (x) { return h('th', { scope: 'col', text: x }); }))),
     h('tbody', null, leads.map(function (l) {
-      var ag = l.confirmacao ? 'Sim · ' + (l.confirmacao.data || '') + ' ' + (l.confirmacao.servico || '').slice(0, 40) + ' (confirmado por ' + l.confirmacao.quem + ')'
-        : l.agendamento ? 'Sim · ' + qDia(l.agendamento.data) + ' ' + (l.agendamento.servico || '').slice(0, 40) + ' (Clinilink)' : 'Não';
       return h('tr', null, [
-        h('td', { class: 'num', text: qDiaHora(l.quando) }),
-        h('td', { text: l.contato || '—' }),
+        h('td', null, h('b', { text: l.contato || '—' })),
         h('td', { class: 'num', text: l.telefone }),
-        h('td', { text: ORIGEM[l.origem] || l.origem || '—' }),
-        h('td', null, cor(l.agendou ? 'c-verde' : 'c-verm', ag)),
-        h('td', { text: l.pagou ? 'Sim' + (l.valorPago ? ' · ' + reais(l.valorPago) : '') + (l.operadora ? ' · ' + l.operadora : '') : '—' }),
-        h('td', { text: l.atendido ? 'Sim' + (l.agendamento && l.agendamento.profissional ? ' · ' + l.agendamento.profissional + (l.agendamento.especialidade ? ' - ' + l.agendamento.especialidade : '') : '') : '—' })
+        h('td', null, h('div', { class: 'fn-nome' }, [h('span', { text: l.titulo }), h('small', { text: ORIGEM[l.origem] || l.origem || '' })])),
+        h('td', { class: 'num', text: qDiaHora(l.quando) }),
+        h('td', null, cor(l.agendou ? 'c-verde' : 'c-verm', textoAgendou(l))),
+        h('td', { class: 'num', text: l.agendadoEm ? qDiaHora(l.agendadoEm) + (l.agendadoEmAprox ? ' (aprox.)' : '') : '—' }),
+        h('td', { text: l.pagou ? 'Sim' + (l.pagoEm ? ' · ' + qDia(l.pagoEm) : '') + (l.valorPago ? ' · ' + reais(l.valorPago) : '') + (l.operadora ? ' · ' + l.operadora : '') : '—' }),
+        h('td', { text: l.atendido ? 'Sim' + (l.atendidoEm ? ' · ' + qDia(l.atendidoEm) : '') + (l.agendamento && l.agendamento.profissional ? ' · ' + l.agendamento.profissional : '') : '—' })
       ]);
     }))
   ]));
-  modal({ titulo: a.titulo, sub: inteiro(a.pessoas) + ' mandaram mensagem · ' + inteiro(a.agendaram) + ' agendaram (' + (a.conversao === null ? '–' : N0.format(a.conversao) + '%') + ') · ' + (a.etiqueta || 'sem etiqueta'), largura: 1100, gaveta: true, corpo: corpo });
+}
+function abrirMetrica(chave, rotulo) {
+  var leads = (GER.d.leads || []).filter(function (l) { return l.noPeriodo && l.noPeriodo[chave]; });
+  modal({ titulo: rotulo, sub: inteiro(leads.length) + ' pessoa(s) que ' + METRICA[chave] + ' em ' + textoPeriodo(GER.d.desde, GER.d.ate), largura: 1200, gaveta: true, corpo: tabelaPessoas(leads) });
+}
+function abrirAnuncio(a) {
+  var leads = (GER.d.leads || []).filter(function (l) { return l.titulo === a.titulo; });
+  modal({ titulo: a.titulo, sub: inteiro(a.pessoas) + ' mandaram mensagem · ' + inteiro(a.agendaram) + ' agendaram no período · ' + (a.etiqueta || 'sem etiqueta'), largura: 1200, gaveta: true, corpo: tabelaPessoas(leads) });
 }
 
 /* ------------------------------------------------------------------ troca de visão */

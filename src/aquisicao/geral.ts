@@ -97,10 +97,21 @@ export async function importarConversasDeAnuncio(ids: string[]): Promise<{ grava
 }
 
 // ------------------------------------------------------------------------------------------------ o funil
+/**
+ * REGRA (pedido do usuário em 30/11/2026): cada etapa conta NO DIA EM QUE ACONTECEU.
+ *   mandou mensagem -> dia em que a conversa de anúncio chegou
+ *   agendou         -> dia do agendamento (a mensagem de confirmação; sem ela, quando o agendamento foi criado no Clinilink)
+ *   pagou           -> dia do pagamento da O.S. (sem a consulta completa do Clinilink: o dia do agendamento quitado)
+ *   atendido        -> dia da consulta
+ * Ex.: escreveu em 29/11 e foi agendada em 30/11 -> mensagem no dia 29, agendamento no dia 30.
+ */
 export type LeadGeral = {
   quando: string; contato: string | null; telefone: string; origem: string | null; titulo: string; anuncio: string; etiqueta: string | null; atendimento: string | null;
-  agendou: boolean; confirmacao?: Confirmacao; agendamento?: { data: string; servico: string; profissional?: string; especialidade?: string | null; unidade?: string | null; status: string };
-  pagou: boolean; atendido: boolean; valorPago: number; operadora?: string | null;
+  agendou: boolean; agendadoEm?: string; agendadoEmAprox?: boolean; confirmacao?: Confirmacao;
+  agendamento?: { data: string; servico: string; profissional?: string; especialidade?: string | null; unidade?: string | null; status: string };
+  pagou: boolean; pagoEm?: string; atendido: boolean; atendidoEm?: string; valorPago: number; operadora?: string | null;
+  /** em quais métricas do período escolhido esta pessoa entra */
+  noPeriodo: { mensagem: boolean; agendou: boolean; naoAgendou: boolean; pagou: boolean; atendido: boolean };
 };
 export type LinhaAnuncio = { titulo: string; anuncio: string; etiqueta: string | null; origens: Record<string, number>; pessoas: number; agendaram: number; naoAgendaram: number; pagaram: number; atendidos: number; receita: number; conversao: number | null };
 export type FunilGeral = { desde: string; ate: string; geradoEm: string; fonteClinilink: 'funil' | 'lista' | 'indisponivel'; avisoClinilink?: string; total: { pessoas: number; agendaram: number; naoAgendaram: number; pagaram: number; atendidos: number; receita: number }; anuncios: LinhaAnuncio[]; leads: LeadGeral[] };
@@ -109,14 +120,16 @@ export type FunilGeral = { desde: string; ate: string; geradoEm: string; fonteCl
 const mascarar = (t: string) => (t.length >= 10 ? `(${t.slice(0, 2)}) ${t.slice(2, -4)}-${t.slice(-4)}` : t || '—');
 const diaBelem = (iso: string) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Belem' }).format(new Date(iso));
 const somaDias = (ymd: string, n: number) => { const d = new Date(`${ymd}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+/** quem escreveu até 60 dias antes do período pode ter agendado, pago ou sido atendido dentro dele */
+const JANELA_ANTES = 60;
 
-type AgNorm = { telefone: string; quando: string; status: string; servico: string; profissional?: string; especialidade?: string | null; unidade?: string | null; pago: number; operadora?: string | null; temOsPaga: boolean };
+type AgNorm = { telefone: string; quando: string; criadoEm?: string; status: string; servico: string; profissional?: string; especialidade?: string | null; unidade?: string | null; pago: number; pagoEm?: string | null; operadora?: string | null; temOsPaga: boolean };
 let cache: { chave: string; em: number; dados: FunilGeral } | null = null;
 
-/** Agendamentos do Clinilink para os telefones: rota do funil (com O.S. e operadora); se não responder, a lista das unidades (sem O.S.). */
 /** A consulta completa do Clinilink estourou o tempo há pouco: não insiste por 30 min (a tela abria em ~1 min esperando ela falhar). */
 let rotaFunilFalhouEm = 0;
-async function agendamentosDoClinilink(telefones: string[], desde: string): Promise<{ ags: AgNorm[]; fonte: FunilGeral['fonteClinilink']; aviso?: string }> {
+/** Agendamentos do Clinilink para os telefones: rota do funil (com O.S., pagamento e data de criação); se não responder, a lista das unidades. */
+async function agendamentosDoClinilink(telefones: string[], desde: string, ate: string): Promise<{ ags: AgNorm[]; fonte: FunilGeral['fonteClinilink']; aviso?: string }> {
   if (!telefones.length) return { ags: [], fonte: 'funil' };
   try {
     if (Date.now() - rotaFunilFalhouEm < 30 * 60_000) throw new Error('a consulta completa estourou o tempo há pouco');
@@ -125,19 +138,26 @@ async function agendamentosDoClinilink(telefones: string[], desde: string): Prom
       fonte: 'funil',
       ags: r.map((a) => {
         const pagas = (a.os ?? []).filter((o) => o.status === 'paga' || o.valorPago > 0);
-        return { telefone: chaveTel(a.telefone), quando: a.dataHora, status: a.status, servico: (a.procedimentos ?? []).join(' + '), profissional: a.profissional?.nome, especialidade: a.profissional?.especialidade, unidade: a.unidade, pago: pagas.reduce((s, o) => s + (Number(o.valorPago) || 0), 0), operadora: pagas[0]?.operadora ?? null, temOsPaga: pagas.length > 0 };
+        const pagoEm = pagas.map((o) => o.pagaEm).filter(Boolean).sort()[0] ?? null;
+        return { telefone: chaveTel(a.telefone), quando: a.dataHora, criadoEm: a.criadoEm, status: a.status, servico: (a.procedimentos ?? []).join(' + '), profissional: a.profissional?.nome, especialidade: a.profissional?.especialidade, unidade: a.unidade, pago: pagas.reduce((s, o) => s + (Number(o.valorPago) || 0), 0), pagoEm, operadora: pagas[0]?.operadora ?? null, temOsPaga: pagas.length > 0 };
       }),
     };
   } catch (e) {
-    const aviso = `A consulta completa do Clinilink não respondeu (${(e as Error).message.slice(0, 80)}): pagou/atendido vêm do status do agendamento, sem O.S. e sem operadora.`;
+    const aviso = `A consulta completa do Clinilink não respondeu (${(e as Error).message.slice(0, 80)}): pagou/atendido vêm do status do agendamento (sem O.S. e sem operadora) e, sem a mensagem de confirmação, a data do agendamento é aproximada.`;
     try {
       const alvo = new Set(telefones.map(chaveTel));
       const ags: AgNorm[] = [];
+      const fimLista = somaDias(ate, 60);
       for (const u of await listClinicas()) {
-        for (const a of await listAgendamentosPeriodo(u.id, desde, somaDias(desde, 59))) {
-          const t = chaveTel(a.paciente?.telefone);
-          if (!alvo.has(t)) continue;
-          ags.push({ telefone: t, quando: a.dataHora, status: a.status, servico: (a.procedimentos ?? []).map((p) => p.nome).join(' + '), profissional: a.profissional?.nome, especialidade: null, unidade: a.unidade?.nome ?? u.nome, pago: ['quitado', 'checkin', 'atendido'].includes(a.status) ? Number(a.valorTotal) || 0 : 0, operadora: null, temOsPaga: ['quitado', 'checkin', 'atendido'].includes(a.status) });
+        // a lista vai por data da consulta, em janelas de até 60 dias
+        for (let ini = desde; ini <= fimLista; ini = somaDias(ini, 60)) {
+          const fim = somaDias(ini, 59) < fimLista ? somaDias(ini, 59) : fimLista;
+          for (const a of await listAgendamentosPeriodo(u.id, ini, fim)) {
+            const t = chaveTel(a.paciente?.telefone);
+            if (!alvo.has(t)) continue;
+            const pago = ['quitado', 'checkin', 'atendido'].includes(a.status);
+            ags.push({ telefone: t, quando: a.dataHora, status: a.status, servico: (a.procedimentos ?? []).map((p) => p.nome).join(' + '), profissional: a.profissional?.nome, especialidade: null, unidade: a.unidade?.nome ?? u.nome, pago: pago ? Number(a.valorTotal) || 0 : 0, pagoEm: pago ? a.dataHora : null, operadora: null, temOsPaga: pago });
+          }
         }
       }
       return { ags, fonte: 'lista', aviso };
@@ -148,37 +168,51 @@ async function agendamentosDoClinilink(telefones: string[], desde: string): Prom
 export async function montarFunilGeral(desde: string, ate: string): Promise<FunilGeral> {
   const chave = `${desde}|${ate}`;
   if (cache && cache.chave === chave && Date.now() - cache.em < 3 * 60_000) return cache.dados;
-  // conversas que CHEGARAM no período (o agendamento, o pagamento e a consulta podem ser depois)
+  const noPer = (iso?: string | null) => Boolean(iso) && diaBelem(iso!) >= desde && diaBelem(iso!) <= ate;
   const fim = new Date(Date.parse(`${ate}T00:00:00-03:00`) + 86_400_000).toISOString();
-  const leads = (await sbLer<EventoAq>(T_EVENTOS, { filtro: { campanha: `like.${PREFIXO}*`, etapa: 'eq.lead', t: `gte.${desde}T00:00:00-03:00` }, ordem: 'id' })).filter((l) => l.t < fim);
-  const { ags, fonte, aviso } = await agendamentosDoClinilink([...new Set(leads.map((l) => l.telefone!).filter(Boolean))], desde);
+  const leads = (await sbLer<EventoAq>(T_EVENTOS, { filtro: { campanha: `like.${PREFIXO}*`, etapa: 'eq.lead', t: `gte.${somaDias(desde, -JANELA_ANTES)}T00:00:00-03:00` }, ordem: 'id' })).filter((l) => l.t < fim);
+  const primeiroDia = leads.length ? diaBelem(leads.map((l) => l.t).sort()[0]) : desde;
+  const { ags, fonte, aviso } = await agendamentosDoClinilink([...new Set(leads.map((l) => l.telefone!).filter(Boolean))], primeiroDia, ate);
   const porTel = new Map<string, AgNorm[]>();
   for (const a of ags) porTel.set(a.telefone, [...(porTel.get(a.telefone) ?? []), a]);
 
-  const lista: LeadGeral[] = leads.map((l) => {
+  const todos: LeadGeral[] = leads.map((l) => {
     const d = l.dados as { titulo?: string; origem?: string; etiqueta?: string; confirmacao?: Confirmacao };
-    // agendamento marcado para o dia do contato ou depois, que não foi cancelado (o mais próximo)
+    // agendamentos da pessoa marcados para o dia do contato ou depois
     const meus = (porTel.get(chaveTel(l.telefone)) ?? []).filter((a) => a.quando >= diaBelem(l.t)).sort((a, b) => a.quando.localeCompare(b.quando));
     const valido = meus.find((a) => a.status !== 'cancelado');
     const pagos = meus.filter((a) => a.temOsPaga);
-    return {
+    const atendido = meus.find((a) => a.status === 'atendido');
+    // data do agendamento: a confirmação enviada; sem ela, a criação no Clinilink; sem nenhuma das duas, o dia do contato (aproximado)
+    const agendadoEm = d.confirmacao?.em ?? valido?.criadoEm ?? (valido ? l.t : undefined);
+    const agendou = Boolean(d.confirmacao || valido);
+    const pagoEm = pagos.map((a) => a.pagoEm).filter(Boolean).sort()[0] ?? undefined;
+    const lead: LeadGeral = {
       quando: l.t, contato: l.contato, telefone: mascarar(chaveTel(l.telefone)), origem: d.origem ?? null, titulo: d.titulo ?? '(sem título)', anuncio: l.campanha.slice(PREFIXO.length), etiqueta: d.etiqueta ?? null, atendimento: l.atendimento,
-      agendou: Boolean(d.confirmacao || valido), confirmacao: d.confirmacao,
+      agendou, agendadoEm, agendadoEmAprox: Boolean(agendou && !d.confirmacao && !valido?.criadoEm), confirmacao: d.confirmacao,
       agendamento: valido ? { data: valido.quando, servico: valido.servico, profissional: valido.profissional, especialidade: valido.especialidade, unidade: valido.unidade, status: valido.status } : undefined,
-      pagou: pagos.length > 0, atendido: meus.some((a) => a.status === 'atendido'), valorPago: pagos.reduce((s, a) => s + a.pago, 0), operadora: pagos[0]?.operadora ?? null,
+      pagou: pagos.length > 0, pagoEm, atendido: Boolean(atendido), atendidoEm: atendido?.quando, valorPago: pagos.reduce((s, a) => s + a.pago, 0), operadora: pagos[0]?.operadora ?? null,
+      noPeriodo: { mensagem: noPer(l.t), agendou: agendou && noPer(agendadoEm), naoAgendou: noPer(l.t) && !agendou, pagou: noPer(pagoEm), atendido: noPer(atendido?.quando) },
     };
-  }).sort((a, b) => b.quando.localeCompare(a.quando));
+    return lead;
+  });
+  // só quem entra em alguma métrica do período
+  const lista = todos.filter((l) => Object.values(l.noPeriodo).some(Boolean)).sort((a, b) => b.quando.localeCompare(a.quando));
 
   const mapa = new Map<string, LinhaAnuncio>();
   for (const l of lista) {
     const k = l.titulo;
     const v = mapa.get(k) ?? { titulo: k, anuncio: l.anuncio, etiqueta: l.etiqueta, origens: {}, pessoas: 0, agendaram: 0, naoAgendaram: 0, pagaram: 0, atendidos: 0, receita: 0, conversao: null };
-    v.pessoas++; if (l.agendou) v.agendaram++; else v.naoAgendaram++; if (l.pagou) v.pagaram++; if (l.atendido) v.atendidos++; v.receita += l.valorPago;
-    if (l.origem) v.origens[l.origem] = (v.origens[l.origem] ?? 0) + 1;
+    const p = l.noPeriodo;
+    if (p.mensagem) { v.pessoas++; if (l.origem) v.origens[l.origem] = (v.origens[l.origem] ?? 0) + 1; }
+    if (p.agendou) v.agendaram++;
+    if (p.naoAgendou) v.naoAgendaram++;
+    if (p.pagou) { v.pagaram++; v.receita += l.valorPago; }
+    if (p.atendido) v.atendidos++;
     if (!v.etiqueta && l.etiqueta) v.etiqueta = l.etiqueta;
     mapa.set(k, v);
   }
-  const anuncios = [...mapa.values()].map((v) => ({ ...v, conversao: v.pessoas ? (v.agendaram / v.pessoas) * 100 : null })).sort((a, b) => b.pessoas - a.pessoas);
+  const anuncios = [...mapa.values()].map((v) => ({ ...v, conversao: v.pessoas ? (v.agendaram / v.pessoas) * 100 : null })).sort((a, b) => b.pessoas - a.pessoas || b.agendaram - a.agendaram);
   const soma = (f: (a: LinhaAnuncio) => number) => anuncios.reduce((s, a) => s + f(a), 0);
   const dados: FunilGeral = {
     desde, ate, geradoEm: new Date().toISOString(), fonteClinilink: fonte, avisoClinilink: aviso,
