@@ -199,7 +199,29 @@ export async function atenderComIA(p: {
   // recalculado a cada conferência: a 2ª tentativa pode ter acabado de consultar o combo
   const temCombo = () => Object.values(mem.servicos).some((x) => x.pacote || x.combo) || Boolean(mem.combosOferecidos?.length) || Boolean(Object.keys(mem.etapas ?? {}).length) || Boolean(mem.ultimasOpcoes?.some((o) => o.id.startsWith('combo'))) || (c.saida.dados ?? []).some((d) => /combo/i.test(d)) || /\bcombos?\b/i.test(doPaciente);
   const comboEscolhido = Object.keys(mem.etapas ?? {}).length > 0;
+  /**
+   * TRAVA DE UNIDADE (caso real 30/11, gravíssimo: "temos endocrinologista no Telégrafo", que só tem no Guamá). Regra da clínica: onde
+   * cada serviço é atendido vem SEMPRE do Clinilink. Frase afirmativa que cita a unidade + o serviço, e o Clinilink não tem o serviço
+   * nessa unidade = resposta refeita (e bloqueada se insistir).
+   */
+  const unidadeInventada = (t: string): string[] => {
+    const vistos = [...(c.unidadesVistas ?? []), ...Object.values(mem.servicos).map((s) => ({ nome: s.nome, unidades: s.unidades.map((u) => u.nome) }))].filter((s) => s.unidades.length);
+    if (!vistos.length) return [];
+    const GENERICAS = new Set(['consulta', 'consultas', 'procedimento', 'avaliacao', 'atendimento', 'especialista']);
+    const frases = semAcento(t).split(/[.!?\n]+/);
+    const erros: string[] = [];
+    for (const [k, nomeUn] of [['telegraf', 'Telégrafo'], ['guama', 'Guamá']] as const) {
+      const afirmativas = frases.filter((f) => f.includes(k) && !/\bnao\b|\bso (no|na|em)\b|\bsomente\b|\bapenas\b/.test(f));
+      for (const s of vistos) {
+        if (s.unidades.some((u) => semAcento(u).includes(k))) continue;
+        const chaves = semAcento(s.nome).split(/[^a-z]+/).filter((w) => w.length >= 8 && !GENERICAS.has(w)).map((w) => w.slice(0, 8));
+        if (chaves.length && afirmativas.some((f) => chaves.some((w) => f.includes(w)))) erros.push(`disse que ${s.nome} é atendido no ${nomeUn}, mas no Clinilink só tem em ${s.unidades.join(', ')}: diga que no ${nomeUn} não tem e ofereça ${s.unidades.join(' ou ')}`);
+      }
+    }
+    return [...new Set(erros)];
+  };
   const regrasDeServico = (t: string) => [
+    ...unidadeInventada(t),
     // REGRA DA CLÍNICA (27/11/2026): nunca dizer até que horas ainda tem vaga (atendimento por ordem de chegada)
     ...(/vagas? at[eé]|tem vaga at[eé]|h[aá] vaga at[eé]|vaga ainda at[eé]/i.test(t) ? ['disse até que horas tem vaga: tire isso. Diga só o dia e "a partir das Xh, por ordem de chegada"'] : []),
     // "vou cadastrar" sem ter procurado o cadastro (caso real 24/11: a data veio "08071999", a busca falhou e ela já ia cadastrar o Renato, que existe)

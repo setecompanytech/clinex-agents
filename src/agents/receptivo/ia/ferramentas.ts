@@ -44,6 +44,8 @@ export const memoriaNova = (): MemoriaIA => ({ v: 1, servicos: {}, slots: {}, pr
 export type Contexto = {
   fonte: Fonte;
   mem: MemoriaIA;
+  /** unidades REAIS (Clinilink) de cada serviço visto nesta resposta: a trava de unidade confere o texto contra isto */
+  unidadesVistas?: { nome: string; unidades: string[] }[];
   telefone: string; // WhatsApp do paciente
   agora: Date;
   lerComprovante?: () => Promise<Comprovante | null>; // a última imagem da conversa, lida como comprovante
@@ -192,12 +194,13 @@ function avisoDeUnidade(unidades: string[] | undefined, c: Contexto): string | u
 
 async function descobertaParaModelo(d: Descoberta, c: Contexto): Promise<unknown> {
   if (!d) return { resultado: 'nao_encontrado', orientacao: 'Não achei esse serviço no catálogo. Pergunte ao paciente como está escrito no pedido médico ou ofereça passar para a equipe. Nunca diga que a clínica não faz.' };
-  if ('servico' in d) { const aviso = avisoDeUnidade(d.servico.unidades.map((u) => u.nome), c); return { resultado: 'servico', ...(await resumoServico(d.servico, c)), ...(aviso ? { aviso_unidade: aviso } : {}) }; }
+  if ('servico' in d) { (c.unidadesVistas ??= []).push({ nome: d.servico.nome, unidades: d.servico.unidades.map((u) => u.nome) }); const aviso = avisoDeUnidade(d.servico.unidades.map((u) => u.nome), c); return { resultado: 'servico', ...(await resumoServico(d.servico, c)), ...(aviso ? { aviso_unidade: aviso } : {}) }; }
   if ('opcoes' in d) {
     // cada opção com as UNIDADES onde é atendida (antes só ia o nome e o modelo presumia a unidade escolhida pelo paciente)
     const ops = await Promise.all(d.opcoes.map(async (o, i) => {
       const r = i < 8 ? await c.fonte.resolver(o.id).catch(() => undefined) : undefined;
       const unidades = r && 'servico' in r ? r.servico.unidades.map((u) => u.nome) : undefined;
+      if (unidades) (c.unidadesVistas ??= []).push({ nome: o.nome, unidades });
       return { servico_id: o.id, nome: o.nome, ...(unidades ? { unidades } : {}) };
     }));
     const esc = unidadeEscolhida(c);
