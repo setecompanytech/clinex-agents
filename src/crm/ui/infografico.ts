@@ -264,7 +264,7 @@ I(['Evolução da receita', 'Receita convertida', 'Receita convertida por dia'],
 I(['Carteira de agora', 'Carteira por etapa', 'Carteira ativa por etapa'],
   'Os leads ativos de cada pessoa, ou da pessoa por etapa.',
   'Mostra a carga de trabalho. Muitos leads com passo atrasado indicam sobrecarga.',
-  INFO_ORIGEM_LEADS + ' Só leads ativos, hoje. A carteira da IA CRM (em vermelho) são os leads ativos cujo último contato, de qualquer pessoa, foi dela; quando a equipe contata o paciente depois, ele sai da carteira da IA. Atrasados são os que têm passo vencido: a IA não age em passo atrasado, então esses precisam de uma pessoa.',
+  INFO_ORIGEM_LEADS + ' Só leads ativos, hoje. A carteira da IA CRM (em vermelho) são os leads ativos cujo último contato, de qualquer pessoa, foi dela; quando a equipe contata o paciente depois, ele sai da carteira da IA. Atrasados são os que têm passo vencido: a IA só age em passo atrasado no primeiro contato da base antiga, então os demais precisam de uma pessoa.',
   'É uma foto de hoje, não depende do período.');
 I(['Posição na equipe'],
   'Onde a pessoa fica entre os responsáveis em quatro indicadores do período: receita convertida, convertidos, contatos feitos e conversão.',
@@ -351,7 +351,7 @@ I(['Fila de agora'],
   'Quem a IA enviaria agora, e quem ficou de fora e por quê.',
   'Os prontos são os que a próxima rodada envia. Os de fora trazem o motivo.',
   INFO_ORIGEM_LEADS + ' A fila aplica todas as regras do guia e do IA Manager: passo que vence hoje, horário do gatilho, janela, limites e telefone.',
-  'A IA só age em passo que vence hoje; passo atrasado fica para a equipe.');
+  'A IA age em passo que vence hoje e no primeiro contato da base antiga; os demais atrasados ficam para a equipe.');
 I(['Respostas dos pacientes'],
   'Tudo o que os pacientes responderam depois de um disparo.',
   'Da mais recente para a mais antiga, com a intenção de cada resposta.',

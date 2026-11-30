@@ -35,7 +35,7 @@ export type GatilhoCfg = {
 };
 
 /** Orçamentos antigos parados em Em aberto sem contato: a IA manda só a primeira mensagem, com cota própria (seg. a sex.). */
-export type AntigosCfg = { ativo: boolean; porDia: number; dias: number; inicio: number; fim: number };
+export type AntigosCfg = { porDia: number; dias: number; inicio: number; fim: number };
 
 export type PausaCfg = { id: string; de: string; ate: string; motivo: string };
 

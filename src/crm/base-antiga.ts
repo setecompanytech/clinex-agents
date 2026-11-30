@@ -8,11 +8,11 @@ import { chaveFone } from './whatsapp.js';
 
 /**
  * Base antiga: orçamentos que ficaram em Em aberto sem nenhum contato e cujo dia do primeiro contato já passou. Por padrão a IA
- * não toca neles (passo atrasado é decisão de pessoa). Com a opção LIGADA no IA Manager (pedido da clínica), ela manda SÓ a
+ * não age em passo atrasado, mas esta é a exceção: com a IA ligada (sem botão à parte, pedido de 30/11), ela manda SÓ a
  * primeira mensagem, em quantidade limitada por dia, dos mais recentes para os mais antigos. Os passos seguintes (nova tentativa,
  * desconto, encerramento) ficam com a equipe: como os prazos já venceram, a IA mandaria tudo quase de uma vez.
  */
-export const antigosPadrao = (): AntigosCfg => ({ ativo: false, porDia: 30, dias: 30, inicio: 9, fim: 16 });
+export const antigosPadrao = (): AntigosCfg => ({ porDia: 30, dias: 30, inicio: 9, fim: 16 });
 /** Blocos pequenos: a cota do dia sai aos poucos, para a equipe conseguir responder. */
 export const ANTIGOS_POR_RODADA = 5;
 

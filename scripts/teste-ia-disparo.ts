@@ -92,8 +92,8 @@ await teste('espera o horário do passo (08:30) e a janela de contato (8h às 19
   assert.equal(r2.enviados, 0, 'à noite não envia');
   assert.equal(envios().length, 0);
 });
-await teste('passo atrasado NÃO é enviado sozinho (a cadência já passou)', async () => {
-  pedidos.length = 0; const e = novo(); lead(e, 'ANTIGO', '91988880000', {}, somaDias(HOJE, -5)); definirModoDisparoAuto(e, 'ligado', 'Ana', MANHA);
+await teste('passo atrasado fora da base antiga (mais de 30 dias) NÃO é enviado sozinho', async () => {
+  pedidos.length = 0; const e = novo(); lead(e, 'ANTIGO', '91988880000', {}, somaDias(HOJE, -40)); definirModoDisparoAuto(e, 'ligado', 'Ana', MANHA);
   const r = await rodarDisparoAuto(e, MANHA);
   assert.equal(r.enviados, 0); assert.ok(Object.keys(r.pulados).some((m) => /atrasado/i.test(m)));
 });
@@ -411,15 +411,17 @@ void hojeDe;
 console.log('Base antiga');
 const { montarConferidor } = await import('../src/crm/base-antiga.js');
 const LIVRE = () => null;
-const ligarBase = (e: Estado, extra: Record<string, unknown> = {}) => { definirModoDisparoAuto(e, 'ligado', 'Ana', MANHA); salvarConfigAuto(e, validarConfigAuto({ antigos: { ativo: true, ...extra } }, configAuto(e)), 'Ana', MANHA); };
+const ligarBase = (e: Estado, extra: Record<string, unknown> = {}) => { definirModoDisparoAuto(e, 'ligado', 'Ana', MANHA); salvarConfigAuto(e, validarConfigAuto({ antigos: extra }, configAuto(e)), 'Ana', MANHA); };
 const antigo = (e: Estado, nome: string, tel: string, dias: number, extra: Record<string, unknown> = {}) => lead(e, nome, tel, extra, somaDias(HOJE, -dias));
-await teste('base antiga nasce desligada: orçamento atrasado continua só com a equipe', async () => {
-  pedidos.length = 0; const e = novo(); antigo(e, 'ANTIGO', '91988880001', 5); definirModoDisparoAuto(e, 'ligado', 'Ana', MANHA);
-  assert.deepEqual(configAuto(e).antigos, { ativo: false, porDia: 30, dias: 30, inicio: 9, fim: 16 });
-  const r = await rodarDisparoAuto(e, MANHA, { conferirAntigo: LIVRE });
-  assert.equal(r.enviados, 0); assert.equal(envios().length, 0);
+await teste('base antiga não tem botão: com a IA ligada já funciona (mesmo com um "desligada" antigo guardado); com a IA desligada, nada', async () => {
+  pedidos.length = 0; const e = novo(); antigo(e, 'ANTIGO', '91988880001', 5);
+  assert.deepEqual(configAuto(e).antigos, { porDia: 30, dias: 30, inicio: 9, fim: 16 });
+  assert.equal((await rodarDisparoAuto(e, MANHA, { conferirAntigo: LIVRE })).enviados, 0, 'IA desligada');
+  definirModoDisparoAuto(e, 'ligado', 'Ana', MANHA);
+  e.disparoAuto!.config = { ...configAuto(e), antigos: { ativo: false, porDia: 30, dias: 30, inicio: 9, fim: 16 } } as never;
+  assert.equal((await rodarDisparoAuto(e, MANHA, { conferirAntigo: LIVRE })).enviados, 1);
 });
-await teste('base antiga ligada: novos primeiro, depois os antigos do mais recente ao mais velho, só até o limite de dias', async () => {
+await teste('base antiga: novos primeiro, depois os antigos do mais recente ao mais velho, só até o limite de dias', async () => {
   pedidos.length = 0; const e = novo(); ligarBase(e, { porDia: 3 });
   antigo(e, 'VELHO DEMAIS', '91988880002', 31); antigo(e, 'DEZ', '91988880003', 10); antigo(e, 'TRES', '91988880004', 3); antigo(e, 'VINTE', '91988880005', 20); antigo(e, 'TRINTA', '91988880006', 30); lead(e, 'NOVO', '91988880007');
   const r = await rodarDisparoAuto(e, MANHA, { conferirAntigo: LIVRE });

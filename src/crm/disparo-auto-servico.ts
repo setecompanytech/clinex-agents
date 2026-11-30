@@ -37,7 +37,7 @@ export async function rodarAgora(): Promise<{ rodada?: Rodada; pulou?: string }>
     if (leadsDosNoShow(estado, new Date()).criados) { salvar(); await gravarAntesDeResponder(); }
     // base antiga: só consulta o Clinilink quando há alguém dela pronto para receber agora
     const cfg = configAuto(estado), antes = new Date();
-    const temAntigo = cfg.antigos.ativo && modoDisparoAuto(estado) === 'ligado' && fila(estado, antes, {}, cfg).some((x) => x.av.antigo && x.av.tipo === 'pronto');
+    const temAntigo = modoDisparoAuto(estado) === 'ligado' && fila(estado, antes, {}, cfg).some((x) => x.av.antigo && x.av.tipo === 'pronto');
     const conferirAntigo = temAntigo ? await conferidorDaBaseAntiga(cfg.antigos.dias, antes) : undefined;
     if (temAntigo) await atualizarLeadsDoBanco(); // a conferência demora: decide sobre o que o banco tem agora
     const rodada = await rodarDisparoAuto(estado, new Date(), { conferirAntigo, gravar: async () => { salvar(); await gravarAntesDeResponder(); } });

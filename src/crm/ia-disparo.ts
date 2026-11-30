@@ -12,7 +12,7 @@ import { DisparoError, MODELOS, checarEnvio, disparoAtivo, ehEnvio, enviarModelo
  *
  * O que ela envia: só passos com mensagem pronta e todas as variáveis conhecidas (1º contato, nova tentativa, desconto,
  * encerramento e no-show), no DIA em que vencem e a partir do horário do gatilho. Passo atrasado não é enviado sozinho: a
- * cadência já passou e a decisão é de uma pessoa (exceção, se ligada: a base antiga, ver base-antiga.ts). Cada envio passa pelas MESMAS travas do envio manual (checarEnvio:
+ * cadência já passou e a decisão é de uma pessoa (exceção: o primeiro contato da base antiga, ver base-antiga.ts). Cada envio passa pelas MESMAS travas do envio manual (checarEnvio:
  * janela 8h às 19h, 2 contatos por dia, já foi à recepção, mesmo modelo 24 h, limite do dia, lista de teste).
  *
  * Tudo que o gerente ajusta (IA Manager) fica em ConfigAuto: liga/desliga de cada gatilho, horário, condições (valor, unidades),
@@ -62,7 +62,7 @@ export function configAuto(estado: Estado): ConfigAuto {
   }
   const j = g.janela;
   const a = (g.antigos ?? {}) as Partial<ConfigAuto['antigos']>, inicio = num(a.inicio, 8, 18) ?? p.antigos.inicio, fim = num(a.fim, 9, 19) ?? p.antigos.fim;
-  const antigos = { ativo: a.ativo === true, porDia: num(a.porDia, 1, 200) ?? p.antigos.porDia, dias: num(a.dias, 2, 60) ?? p.antigos.dias, ...(inicio < fim ? { inicio, fim } : { inicio: p.antigos.inicio, fim: p.antigos.fim }) };
+  const antigos = { porDia: num(a.porDia, 1, 200) ?? p.antigos.porDia, dias: num(a.dias, 2, 60) ?? p.antigos.dias, ...(inicio < fim ? { inicio, fim } : { inicio: p.antigos.inicio, fim: p.antigos.fim }) };
   return {
     antigos,
     janela: j && num(j.inicio, p.janela.inicio, 18) !== undefined && num(j.fim, 9, p.janela.fim) !== undefined && j.inicio < j.fim ? { inicio: j.inicio, fim: j.fim } : p.janela,
@@ -105,7 +105,6 @@ export function validarConfigAuto(entrada: unknown, atual: ConfigAuto): ConfigAu
   }
   if (e.antigos) {
     const x = e.antigos, o = out.antigos;
-    if (x.ativo !== undefined) o.ativo = !!x.ativo;
     if (x.porDia !== undefined) { const v = num(x.porDia, 1, 200); if (v === undefined) throw erroConfig('Base antiga: de 1 a 200 envios por dia.'); o.porDia = v; }
     if (x.dias !== undefined) { const v = num(x.dias, 2, 60); if (v === undefined) throw erroConfig('Base antiga: orçamentos de 2 a 60 dias atrás.'); o.dias = v; }
     if (x.inicio !== undefined) o.inicio = x.inicio;
@@ -156,7 +155,7 @@ export function resumoDaMudanca(antes: ConfigAuto, depois: ConfigAuto): string {
   if (JSON.stringify(antes.diasSemana) !== JSON.stringify(depois.diasSemana)) m.push('dias da semana alterados');
   if (antes.limites.porRodada !== depois.limites.porRodada || antes.limites.porDia !== depois.limites.porDia) m.push(`limites: ${depois.limites.porRodada} por rodada, ${depois.limites.porDia} por dia`);
   if (JSON.stringify(antes.pausas) !== JSON.stringify(depois.pausas)) m.push(`pausas: ${depois.pausas.length}`);
-  if (JSON.stringify(antes.antigos) !== JSON.stringify(depois.antigos)) m.push(depois.antigos.ativo ? `base antiga ligada: ${depois.antigos.porDia} por dia, orçamentos de até ${depois.antigos.dias} dias, ${depois.antigos.inicio}h–${depois.antigos.fim}h` : 'base antiga desligada');
+  if (JSON.stringify(antes.antigos) !== JSON.stringify(depois.antigos)) m.push(`base antiga: ${depois.antigos.porDia} por dia, orçamentos de até ${depois.antigos.dias} dias, ${depois.antigos.inicio}h–${depois.antigos.fim}h`);
   if (JSON.stringify(antes.disjuntor) !== JSON.stringify(depois.disjuntor)) m.push(`disjuntor ${depois.disjuntor.ativo ? `em ${depois.disjuntor.erros} erros` : 'desligado'}`);
   return m.join(' · ');
 }
@@ -224,7 +223,7 @@ export function checagens(estado: Estado, l: Lead, agora: Date, cfg: ConfigAuto,
   add('optout', 'Aceita receber mensagens', !l.semDisparoAuto, l.semDisparoAuto ? 'Pediu para não receber mensagens' : 'Não pediu para parar');
   add('gatilho', 'Gatilho ligado', g.ativo, g.ativo ? `${passo.rotulo} está ligado` : `${passo.rotulo} está desligado no IA Manager`);
   if (px.situacao === 'futura') { add('vence', 'Passo vence hoje', false, `Só vence em ${px.vence}`, 'espera'); return { checks, aplicavel: false as const, passo, modelo: modelo.id, msg }; }
-  const atrasadoAberto = px.situacao === 'atrasada' && passo.id === 'primeiro' && cfg.antigos.ativo;
+  const atrasadoAberto = px.situacao === 'atrasada' && passo.id === 'primeiro';
   const foraDaBase = atrasadoAberto ? motivoForaDaBase(estado, l, hoje, cfg.antigos) : null;
   const antigo = atrasadoAberto && !foraDaBase;
   if (passo.id !== 'noshow' && recebeuPelaBaseAntiga(l)) add('vence', 'Passo vence hoje', false, 'Base antiga: a IA manda só a primeira mensagem, a equipe acompanha');
