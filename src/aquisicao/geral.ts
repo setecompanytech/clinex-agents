@@ -6,6 +6,44 @@ import { evt } from '../lib/log.js';
 import { gravarEvento, T_EVENTOS, type EventoAq } from './campanhas.js';
 import { chaveTel } from './funil.js';
 import type { AdReferral } from './anuncios.js';
+import { montarMonitor } from '../bi/fonte.js';
+import { ETAPAS_FUNIL } from '../bi/analise.js';
+
+/** Conversa da Amanda no BI (situação final, etapa e motivo da transferência) */
+type ConvBI = { id: string; status: string; estagio?: number; etapa?: string; motivo?: string };
+/**
+ * MOTIVO DO NÃO AGENDAMENTO (pedido do usuário em 30/11/2026), a partir do que o BI registrou da conversa da Amanda:
+ * transferida (e por quê), parou de responder (em que etapa), encerrou, urgência, em andamento; sem conversa no BI = equipe direto.
+ */
+export function motivoNaoAgendou(c: ConvBI | undefined): string {
+  if (!c) return 'Atendida direto pela equipe (a Amanda não conversou)';
+  const etapa = typeof c.estagio === 'number' ? ETAPAS_FUNIL[c.estagio] : c.etapa;
+  const onde: Record<string, string> = { 'Iniciou a conversa': 'logo no início', 'Serviço identificado': 'depois de saber o serviço e o valor', 'Horários oferecidos': 'depois de ver os horários', 'Dados do paciente': 'na hora de passar os dados', 'Agendamento confirmado': 'depois de agendar' };
+  const m = String(c.motivo ?? '');
+  if (c.status === 'transferida') {
+    const pq = /falha da amanda|cr[eé]dito|quota|timeout|indispon/i.test(m) ? 'falha técnica da IA'
+      : /or[çc]amento/i.test(m) ? 'pedido de orçamento'
+      : /retorno/i.test(m) ? 'retorno (a equipe agenda)'
+      : /pedido|imagem|foto/i.test(m) ? 'enviou foto do pedido médico'
+      : /link de cr[eé]dito/i.test(m) ? 'pagamento por link de crédito'
+      : /j[aá] pag/i.test(m) ? 'disse que já pagou'
+      : /conv[eê]nio|plano/i.test(m) ? 'convênio'
+      : /n[aã]o conseguiu entender|[aá]udio/i.test(m) ? 'a Amanda não entendeu (áudio/foto)'
+      : /veracidade/i.test(m) ? 'resposta bloqueada pela trava da IA'
+      : /sem agenda|n[aã]o tem vaga|sem vaga/i.test(m) ? 'sem vaga na agenda'
+      : /reagend|cancel/i.test(m) ? 'reagendar/cancelar'
+      : /agendamento feito pela amanda/i.test(m) ? 'Amanda reservou, falta a equipe confirmar'
+      : /atendente|humano|pessoa|equipe/i.test(m) ? 'pediu para falar com a equipe'
+      : m ? m.replace(/\s+/g, ' ').slice(0, 60) : 'motivo não registrado';
+    return `Passou para a equipe: ${pq}`;
+  }
+  if (c.status === 'abandonada') return `Parou de responder ${onde[etapa ?? ''] ?? (etapa ? `em "${etapa}"` : '')}`.trim();
+  if (c.status === 'finalizada') return 'Encerrou a conversa sem agendar';
+  if (c.status === 'emergencia') return 'Urgência: orientado a procurar atendimento de emergência';
+  if (c.status === 'andamento') return `Conversa em andamento (${onde[etapa ?? ''] ?? etapa ?? 'sem etapa'})`;
+  return 'Não agendou';
+}
+
 
 /**
  * FUNIL GERAL DE AQUISIÇÃO (pedido do usuário em 27/11/2026): todas as conversas que vieram de ANÚNCIO da Meta (as etiquetas "AD - ..."
@@ -129,6 +167,8 @@ export type LeadGeral = {
   agendou: boolean; agendadoEm?: string; agendadoEmAprox?: boolean; confirmacao?: Confirmacao;
   /** todas as confirmações da conversa (uma por paciente/agendamento) e quantos agendamentos a pessoa fez */
   confirmacoes: Confirmacao[]; agendamentos: number;
+  /** quem não agendou: o motivo, pelo que o BI registrou da conversa da Amanda */
+  motivo?: string;
   agendamento?: { data: string; servico: string; profissional?: string; especialidade?: string | null; unidade?: string | null; status: string; valor?: number };
   /** valor do que foi agendado (Clinilink; sem ele, o valor da mensagem de confirmação) */
   valorAgendado: number;
@@ -198,6 +238,9 @@ export async function montarFunilGeral(desde: string, ate: string): Promise<Funi
   const { ags, fonte, aviso } = await agendamentosDoClinilink([...new Set(leads.map((l) => l.telefone!).filter(Boolean))], primeiroDia, ate);
   const porTel = new Map<string, AgNorm[]>();
   for (const a of ags) porTel.set(a.telefone, [...(porTel.get(a.telefone) ?? []), a]);
+  // conversas da Amanda no BI (para o motivo de quem não agendou)
+  const convs = new Map<string, ConvBI>();
+  try { for (const c of ((await montarMonitor('30d')) as { conversas?: ConvBI[] }).conversas ?? []) convs.set(c.id, c); } catch { /* sem BI: o motivo fica genérico */ }
 
   const todos: LeadGeral[] = leads.map((l) => {
     const d = l.dados as { titulo?: string; origem?: string; etiqueta?: string; confirmacao?: Confirmacao; confirmacoes?: Confirmacao[] };
@@ -221,6 +264,7 @@ export async function montarFunilGeral(desde: string, ate: string): Promise<Funi
       // valor: soma das confirmações que têm valor; sem isso, a soma dos agendamentos do Clinilink
       valorAgendado: agendou ? (confs.some((c) => c.valor) ? confs.reduce((s2, c) => s2 + (c.valor ?? 0), 0) : meus.filter((a) => a.status !== 'cancelado').reduce((s2, a) => s2 + a.valor, 0) || d.confirmacao?.valor || 0) : 0,
       pagou: pagos.length > 0, pagoEm, atendido: Boolean(atendido), atendidoEm: atendido?.quando, valorPago: pagos.reduce((s, a) => s + a.pago, 0), operadora: pagos[0]?.operadora ?? null,
+      motivo: agendou ? undefined : motivoNaoAgendou(l.atendimento ? convs.get(l.atendimento) : undefined),
       noPeriodo: { mensagem: noPer(l.t), agendou: agendou && noPer(agendadoEm), naoAgendou: noPer(l.t) && !agendou, pagou: noPer(pagoEm), atendido: noPer(atendido?.quando) },
     };
     return lead;

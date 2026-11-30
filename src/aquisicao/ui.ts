@@ -33,6 +33,11 @@ const css = `
 @media (max-width:1180px){.fn-metricas{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:700px){.fn-metricas,.fn-receitas{grid-template-columns:repeat(2,minmax(0,1fr))}.fn-m-v{font-size:26px}.fn-rec-v{font-size:26px}}
 @media (max-width:460px){.fn-receitas{grid-template-columns:1fr}}
+.fn-motivos{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:2px 0 14px;font-size:12.5px}
+.fn-motivos>b{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin-right:4px}
+.fn-motivo{display:inline-flex;align-items:baseline;gap:4px;padding:5px 11px;border-radius:999px;border:1px solid var(--line);background:var(--card2);color:var(--ink2)}
+.fn-motivo b{color:#b91c1c}[data-theme="dark"] .fn-motivo b{color:#f87171}
+.fn-motivo em{font-style:normal;color:var(--mut)}
 .fn-pessoas td{vertical-align:top;padding-top:14px;padding-bottom:14px}
 .fn-pessoas th.dir,.fn-pessoas td.dir{text-align:right}
 .fn-p{display:flex;flex-direction:column;gap:3px;min-width:0;font-size:13px;line-height:1.35}
@@ -503,7 +508,7 @@ function capitaliza(t) {
 function nomeCurto(n) { var p = String(n || '').trim().split(/\s+/); return capitaliza(p.length > 2 ? p[0] + ' ' + p[1] : p.join(' ')); }
 function etiquetaSit(ok, texto) { return h('span', { class: 'fn-sit ' + (ok ? 'ok' : 'nao'), text: texto }); }
 function blocoAgendou(l) {
-  if (!l.agendou) return h('div', { class: 'fn-p' }, [etiquetaSit(false, 'Não agendou')]);
+  if (!l.agendou) return h('div', { class: 'fn-p' }, [etiquetaSit(false, 'Não agendou'), l.motivo ? h('small', { class: 'fn-p-mut', text: l.motivo }) : null]);
   var lista = l.confirmacoes && l.confirmacoes.length ? l.confirmacoes : l.agendamento ? [{ servico: l.agendamento.servico, data: l.agendamento.data ? qDia(l.agendamento.data) : '', quem: 'Clinilink', paciente: '' }] : [];
   var quem = l.confirmacoes && l.confirmacoes.length ? 'confirmado por ' + capitaliza(l.confirmacoes[0].quem) : 'achado no Clinilink';
   return h('div', { class: 'fn-p' }, [
@@ -535,8 +540,29 @@ function tabelaPessoas(leads) {
     }))
   ]));
 }
+/* quem não agendou: Pessoa | Anúncio | Motivo, com o resumo dos motivos no topo */
+function tabelaNaoAgendou(leads) {
+  if (!leads.length) return vazio('Ninguém nesta lista no período.');
+  var cont = {};
+  leads.forEach(function (l) { var m = l.motivo || 'Não agendou'; cont[m] = (cont[m] || 0) + 1; });
+  var resumo = h('div', { class: 'fn-motivos' }, [h('b', { text: 'Motivos' })].concat(Object.keys(cont).sort(function (a, b) { return cont[b] - cont[a]; }).map(function (m) {
+    return h('span', { class: 'fn-motivo' }, [h('b', { text: String(cont[m]) }), ' ' + m, h('em', { text: ' · ' + porc(cont[m], leads.length) })]);
+  })));
+  var tabela = h('div', { class: 'tbl-w' }, h('table', { class: 'tbl fn-pessoas' }, [
+    h('thead', null, h('tr', null, ['Pessoa', 'Anúncio', 'Motivo'].map(function (x) { return h('th', { scope: 'col', text: x }); }))),
+    h('tbody', null, leads.map(function (l) {
+      return h('tr', null, [
+        h('td', null, h('div', { class: 'fn-p' }, [h('b', { class: 'fn-p-nome', text: l.contato || '—' }), h('span', { class: 'fn-p-tel', text: l.telefone }), h('small', { class: 'fn-p-mut', text: 'chegou ' + qDiaHora(l.quando) })])),
+        h('td', null, h('div', { class: 'fn-p' }, [h('span', { text: l.titulo }), h('small', { class: 'fn-p-mut', text: ORIGEM[l.origem] || l.origem || '' })])),
+        h('td', null, h('div', { class: 'fn-p' }, [etiquetaSit(false, 'Não agendou'), h('span', { text: l.motivo || '—' })]))
+      ]);
+    }))
+  ]));
+  return [resumo, tabela];
+}
 function abrirMetrica(chave, rotulo) {
   var leads = (GER.d.leads || []).filter(function (l) { return l.noPeriodo && l.noPeriodo[chave]; });
+  if (chave === 'naoAgendou') { modal({ titulo: rotulo, sub: inteiro(leads.length) + ' pessoa(s) que escreveram em ' + textoPeriodo(GER.d.desde, GER.d.ate) + ' e não agendaram', largura: 1000, gaveta: true, corpo: tabelaNaoAgendou(leads) }); return; }
   modal({ titulo: rotulo, sub: inteiro(leads.length) + ' pessoa(s) que ' + METRICA[chave] + ' em ' + textoPeriodo(GER.d.desde, GER.d.ate), largura: 1200, gaveta: true, corpo: tabelaPessoas(leads) });
 }
 function abrirAnuncio(a) {
