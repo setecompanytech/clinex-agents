@@ -475,5 +475,16 @@ await teste('conferência no Clinilink: orçamento fechado ou paciente com agend
   assert.equal(montarConferidor(['orc1'], [{ telefone: '91988880016', quando: somaDias(HOJE, -40) + 'T10:00:00-03:00' }])(l), null, 'agendamento anterior ao orçamento não conta');
 });
 
+const { precisaSincronizar } = await import('../src/crm/pipeline/ingestao.js');
+await teste('antes da primeira rodada do dia o CRM sincroniza de novo com o Clinilink; depois não repete, salvo erro', () => {
+  const as = (h: string) => new Date(`2026-11-30T${h}:00-03:00`), iso = (h: string) => as(h).toISOString();
+  assert.equal(precisaSincronizar({ ultimaExecucao: iso('03:00') }, as('08:00')), true, 'só a rotina das 03:00 rodou');
+  assert.equal(precisaSincronizar({}, as('08:00')), true);
+  assert.equal(precisaSincronizar({ ultimaExecucao: iso('08:00') }, as('08:10')), false);
+  assert.equal(precisaSincronizar({ ultimaExecucao: iso('03:00') }, as('06:00')), false, 'antes das 7h não');
+  assert.equal(precisaSincronizar({ ultimaExecucao: iso('08:00'), erro: 'x' }, as('08:10')), false);
+  assert.equal(precisaSincronizar({ ultimaExecucao: iso('08:00'), erro: 'x' }, as('08:30')), true, 'com erro tenta de novo em 30 min');
+});
+
 console.log(`\n${ok} testes passaram${process.exitCode ? ', COM FALHAS' : ''}.`);
 servidor.close(); process.exit(process.exitCode ?? 0);

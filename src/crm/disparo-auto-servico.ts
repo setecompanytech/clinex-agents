@@ -6,6 +6,9 @@ import type { Janela } from './periodo.js';
 import type { Rodada } from './disparo-auto-tipos.js';
 import { GATILHOS_AUTO, NOMES_DIA, configAuto, enviadosPelaIAHoje, fila, modoDisparoAuto, rodarDisparoAuto } from './ia-disparo.js';
 import { conferidorDaBaseAntiga, enviadosAntigosHoje } from './base-antiga.js';
+import { clinilinkConfigurado } from './clinilink.js';
+import { precisaSincronizar } from './pipeline/ingestao.js';
+import { rodarSincronizacao } from './pipeline/api.js';
 import { registrarResposta, ROTULO_INTENCAO, type RespostaRecebida } from './rastreio.js';
 import { alinharCardsELeads } from './sincroniaCardLead.js';
 import { leadsDosNoShow } from './leadsNoShow.js';
@@ -25,6 +28,11 @@ export async function rodarAgora(): Promise<{ rodada?: Rodada; pulou?: string }>
   try {
     if (estadoAtivo() && !(await travaCurta('crm:disparo-auto:trava', 4 * 60_000))) return { pulou: 'Já há uma rodada em andamento.' };
     await atualizarLeadsDoBanco(); // parte do que o banco tem agora: outra instância pode ter enviado ou pausado
+    // antes da primeira rodada do dia, traz do Clinilink o que a rotina das 03:00 não tiver trazido (falha não impede os envios)
+    if (clinilinkConfigurado() && precisaSincronizar(estado.pipelines.rotina, new Date())) {
+      try { await rodarSincronizacao(); await gravarAntesDeResponder(); }
+      catch (e) { console.error('[disparo-auto] a sincronização antes da rodada falhou:', (e as Error).message); }
+    }
     // quem faltou ontem ou hoje (cards do No-show) vira lead, para a IA convidar a reagendar no dia certo
     if (leadsDosNoShow(estado, new Date()).criados) { salvar(); await gravarAntesDeResponder(); }
     // base antiga: só consulta o Clinilink quando há alguém dela pronto para receber agora
