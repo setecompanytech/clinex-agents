@@ -465,6 +465,18 @@ await teste('base antiga: depois da primeira mensagem a IA não manda nova tenta
   }
   assert.equal(envios().length, 1); assert.notEqual(l.status, 'descarte');
 });
+await teste('no-show que chegou um dia depois ainda recebe o convite; com 2 dias, remarcado ou sem conferência, não', async () => {
+  const falta = (e: Estado, tel: string, dias: number) => { const l = lead(e, 'FALTOU', tel, {}, somaDias(HOJE, -dias)); l.fonte = 'noshow'; l.status = 'negociacao'; l.noShow = true; l.statusDesde = somaDias(HOJE, 1 - dias); l.faseId = `negociacao:${l.statusDesde}:1`; l.pulados = ['orcamento']; l.cardId = 'ns1';
+    const fn = e.pipelines.funis.find((x) => x.dimensao === 'agendamento')!, snap = { id: 'ns1', paciente: 'FALTOU', contato: tel, subtitulo: '', valor: 300, itens: [], criadoEm: `${somaDias(HOJE, -dias)}T10:00:00-03:00` };
+    e.pipelines.atribuicoes.push({ funilId: fn.id, cardId: 'ns1', stageId: [...fn.stages].sort((a, b) => a.order - b.order)[0].id, enteredAt: MANHA.toISOString(), manual: false, historico: [], originSnapshot: snap, ultimoSnapshot: snap, originStatus: 'faltou', caseStatus: 'aberto' }); return l; };
+  const rodar = async (dias: number, conferir?: ReturnType<typeof montarConferidor>) => { pedidos.length = 0; const e = novo(); falta(e, '91988880021', dias); definirModoDisparoAuto(e, 'ligado', 'Ana', MANHA); return (await rodarDisparoAuto(e, MANHA, { conferirAntigo: conferir })).enviados; };
+  const marcado = (dias: number) => montarConferidor([], [{ telefone: '91988880021', quando: somaDias(HOJE, dias) + 'T10:00:00-03:00' }]);
+  assert.equal(await rodar(2, montarConferidor([], [])), 1, 'um dia depois');
+  assert.equal(await rodar(2, marcado(-2)), 1, 'o próprio agendamento que ele faltou não conta');
+  assert.equal(await rodar(2, marcado(3)), 0, 'já remarcou');
+  assert.equal(await rodar(2), 0, 'sem conferência');
+  assert.equal(await rodar(3, montarConferidor([], [])), 0, 'dois dias depois');
+});
 await teste('base antiga: a tela só aceita valores dentro das regras', () => {
   const e = novo(); const erro = (a: Record<string, unknown>) => { try { validarConfigAuto({ antigos: a }, configAuto(e)); return ''; } catch (x) { return (x as Error).message; } };
   assert.match(erro({ porDia: 500 }), /1 a 200/); assert.match(erro({ dias: 90 }), /2 a 60/); assert.match(erro({ inicio: 7 }), /entre 8h e 19h/); assert.match(erro({ inicio: 12, fim: 11 }), /início antes do fim/);

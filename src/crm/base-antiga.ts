@@ -79,7 +79,10 @@ export function montarConferidor(orcamentosAbertos: string[], marcados: { telefo
   }
   return (l) => {
     if (l.fonte === 'clinilink' && l.cardId && !abertos.has(l.cardId)) return 'Base antiga: o orçamento não está mais em aberto no Clinilink';
-    if ((ultimo.get(chaveFone(l.telefone)) ?? '') >= l.d0) return 'Base antiga: o paciente já tem agendamento no Clinilink';
+    // no no-show o d0 é o dia da própria falta: só um agendamento depois dele quer dizer que já remarcou
+    const marcado = ultimo.get(chaveFone(l.telefone)) ?? '';
+    if (l.fonte === 'noshow') return marcado > l.d0 ? 'No-show: o paciente já remarcou no Clinilink' : null;
+    if (marcado >= l.d0) return 'Base antiga: o paciente já tem agendamento no Clinilink';
     return null;
   };
 }

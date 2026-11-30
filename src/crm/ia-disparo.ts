@@ -3,6 +3,7 @@ import { aplicar, diaDoInstante, diffDias, hojeDe, horaDe, proximoPasso, type Le
 import { LIMITES, PASSOS, type PassoDef } from './modelo.js';
 import type { Estado } from './banco.js';
 import { ANTIGOS_POR_RODADA, antigosPadrao, enviadosAntigosHoje, motivoForaDaBase, recebeuPelaBaseAntiga, type Conferidor } from './base-antiga.js';
+import { topo } from './pipeline/regras.js';
 import type { ConfigAuto, DetalheRodada, DisparoAutoCfg, GatilhoCfg, ModoAuto, PausaCfg, Rodada } from './disparo-auto-tipos.js';
 import { DisparoError, MODELOS, checarEnvio, disparoAtivo, ehEnvio, enviarModelo, modelosParaLead } from './whatsapp.js';
 
@@ -191,7 +192,7 @@ export function definirModoDisparoAuto(estado: Estado, modo: ModoAuto, quem: str
 
 export type Check = { id: string; rotulo: string; ok: boolean; detalhe: string; falha?: 'espera' | 'pulado' };
 export type Avaliacao =
-  | { tipo: 'pronto'; passo: PassoDef; modelo: string; parametros: string[]; msg: number; antigo?: boolean }
+  | { tipo: 'pronto'; passo: PassoDef; modelo: string; parametros: string[]; msg: number; antigo?: boolean; atrasado?: boolean }
   | { tipo: 'espera'; motivo: string; passo: PassoDef; antigo?: boolean }
   | { tipo: 'pulado'; motivo: string; passo: PassoDef; antigo?: boolean };
 
@@ -209,7 +210,7 @@ export function checagens(estado: Estado, l: Lead, agora: Date, cfg: ConfigAuto,
   const checks: Check[] = [];
   const add = (id: string, rotulo: string, ok: boolean, detalhe: string, falha?: 'espera' | 'pulado') => { checks.push({ id, rotulo, ok, detalhe, ...(ok ? {} : { falha: falha ?? 'pulado' }) }); return ok; };
   const hoje = hojeDe(agora), t = horaDe(agora);
-  const sai = (extra: Partial<{ passo: PassoDef; modelo: string; parametros: string[]; msg: number; aplicavel: boolean; antigo: boolean }> = {}) => ({ checks, aplicavel: true, ...extra });
+  const sai = (extra: Partial<{ passo: PassoDef; modelo: string; parametros: string[]; msg: number; aplicavel: boolean; antigo: boolean; atrasado: boolean }> = {}) => ({ checks, aplicavel: true, ...extra });
   if (l.demo) { add('lead', 'Lead real', false, 'Lead de exemplo: a IA nunca envia'); return { checks, aplicavel: false as const }; }
   // contato que veio do popup do WhatsApp do site: a pessoa já está indo para o WhatsApp; o primeiro contato é da equipe, nunca da IA de disparo
   if (l.fonte === 'site') { add('lead', 'Lead real', false, 'Lead do site (popup do WhatsApp): a equipe faz o primeiro contato, a IA não envia'); return { checks, aplicavel: false as const }; }
@@ -226,7 +227,14 @@ export function checagens(estado: Estado, l: Lead, agora: Date, cfg: ConfigAuto,
   const atrasadoAberto = px.situacao === 'atrasada' && passo.id === 'primeiro';
   const foraDaBase = atrasadoAberto ? motivoForaDaBase(estado, l, hoje, cfg.antigos) : null;
   const antigo = atrasadoAberto && !foraDaBase;
+  // no-show que o Clinilink entregou um dia depois: o convite ainda vale, se ninguém tocou no paciente nem no card
+  const card = l.cardId ? estado.pipelines.atribuicoes.find((a) => a.cardId === l.cardId) : undefined;
+  const funil = card && estado.pipelines.funis.find((f) => f.id === card.funilId);
+  const noShowDeOntem = passo.id === 'noshow' && px.situacao === 'atrasada' && diffDias(px.vence, hoje) === 1
+    && !l.eventos.some((e) => e.tipo === 'contato' || e.tipo === 'resposta')
+    && !(card && funil && (card.caseStatus !== 'aberto' || card.stageId !== topo(funil).id));
   if (passo.id !== 'noshow' && recebeuPelaBaseAntiga(l)) add('vence', 'Passo vence hoje', false, 'Base antiga: a IA manda só a primeira mensagem, a equipe acompanha');
+  else if (noShowDeOntem) add('vence', 'Passo vence hoje (ou no-show de ontem)', true, 'No-show de ontem: o convite sai um dia depois');
   else if (antigo) add('vence', 'Passo vence hoje (ou base antiga)', true, `Base antiga: orçamento de ${diffDias(l.d0, hoje)} dias atrás`);
   else add('vence', 'Passo vence hoje', px.situacao === 'hoje', px.situacao === 'hoje' ? 'Vence hoje' : foraDaBase ?? 'Passo atrasado: só uma pessoa decide');
   const jaEnviado = l.eventos.some((e) => e.tipo === 'contato' && e.passo === passo.id && e.fase === l.faseId && e.canal === 'whatsapp');
@@ -263,7 +271,7 @@ export function checagens(estado: Estado, l: Lead, agora: Date, cfg: ConfigAuto,
   add('dados', 'Dados da mensagem completos', !faltam.length, faltam.length ? `Faltam dados: ${faltam.join(', ')}` : 'Todas as variáveis preenchidas');
   const bloqueio = checarEnvio(estado, l, modelo.id, agora, { ignorarLista: opcoes.ignorarLista });
   add('travas', 'Travas do envio (guia e limites)', !bloqueio, bloqueio ? bloqueio.message : 'Passa nas travas do guia');
-  return sai({ passo, modelo: modelo.id, parametros, msg, antigo });
+  return sai({ passo, modelo: modelo.id, parametros, msg, antigo, atrasado: noShowDeOntem });
 }
 
 /** O que fazer com este lead agora. null = não tem passo automático (nada a dizer sobre ele). */
@@ -273,7 +281,7 @@ export function avaliarLead(estado: Estado, l: Lead, agora: Date, opcoes: { igno
   const falhou = r.checks.find((c) => !c.ok);
   const antigo = 'antigo' in r && r.antigo === true ? true : undefined;
   if (falhou) return { tipo: falhou.falha === 'espera' ? 'espera' : 'pulado', motivo: falhou.detalhe, passo: r.passo, antigo };
-  return { tipo: 'pronto', passo: r.passo, modelo: r.modelo!, parametros: r.parametros!, msg: r.msg!, antigo };
+  return { tipo: 'pronto', passo: r.passo, modelo: r.modelo!, parametros: r.parametros!, msg: r.msg!, antigo, atrasado: 'atrasado' in r && r.atrasado === true ? true : undefined };
 }
 
 /** Quem a IA enviaria agora, na ordem do guia (no show primeiro, depois leads novos, depois o maior valor), mais quem ficou de fora e por quê. */
@@ -298,7 +306,7 @@ export type OpcoesRodada = {
   max?: number;
   /** chamado depois de cada envio: o chamador grava no banco antes do próximo (outra instância não pode ver o lead sem o envio) */
   gravar?: () => Promise<void>;
-  /** base antiga: diz por que NÃO enviar a este lead (conferência no Clinilink). Sem ele, nada da base antiga é enviado de verdade. */
+  /** passo atrasado (base antiga e no-show de ontem): diz por que NÃO enviar (conferência no Clinilink). Sem ele, nada disso é enviado de verdade. */
   conferirAntigo?: Conferidor;
 };
 
@@ -332,7 +340,9 @@ export async function rodarDisparoAuto(estado: Estado, agora: Date, opcoes: Opco
     if (av.antigo) {
       if (antigosNaRodada >= ANTIGOS_POR_RODADA) { conta(`Base antiga: fica para a próxima rodada (${ANTIGOS_POR_RODADA} por vez)`); continue; }
       if (antigosHoje + antigosNaRodada >= cfg.antigos.porDia) { conta(`Base antiga: os ${cfg.antigos.porDia} de hoje já saíram`); continue; }
-      const motivo = modo !== 'ligado' ? null : opcoes.conferirAntigo ? opcoes.conferirAntigo(lead) : 'Base antiga: não foi possível conferir no Clinilink, nada enviado';
+    }
+    if (av.antigo || av.atrasado) {
+      const motivo = modo !== 'ligado' ? null : opcoes.conferirAntigo ? opcoes.conferirAntigo(lead) : 'Passo atrasado: não foi possível conferir no Clinilink, nada enviado';
       if (motivo) { conta(motivo); if (r.detalhes.length < 60) r.detalhes.push({ ...base, resultado: 'pulado', motivo }); continue; }
     }
     const det: DetalheRodada = { ...base, modelo: av.modelo, variaveis: av.parametros, resultado: 'sombra' };
