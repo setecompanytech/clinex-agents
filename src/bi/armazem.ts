@@ -141,11 +141,21 @@ function guardar(e: Record<string, unknown>) {
   if (PERSISTIR) gravarArquivo(e as Evento);
 }
 
+/** Na Vercel não há arquivo: se a carga inicial do banco falhar, o BI CONTINUA gravando no banco e tenta carregar de novo depois
+ *  (antes ele desistia do banco para sempre naquela instância e os eventos novos se perdiam: caso real 30/11/2026). */
+let carregouBanco = false;
+let tentouCarregarEm = 0;
+async function tentarCarregarBanco() {
+  tentouCarregarEm = Date.now();
+  await carregarDoBanco(); atualizadoEm = Date.now(); carregouBanco = true; erroBanco = null;
+}
+
 async function carregar() {
   if (USA_BANCO) {
-    try { await carregarDoBanco(); atualizadoEm = Date.now(); }
+    try { await tentarCarregarBanco(); }
     catch (err) {
       erroBanco = (err as Error).message;
+      if (!PODE_ARQUIVO) { console.error(`[bi] Supabase lento na subida (${erroBanco}): continuo gravando no banco e tento carregar de novo.`); return; }
       console.error(`[bi] Supabase indisponível (${erroBanco}). Usando o arquivo local.`);
       USA_BANCO = false; PERSISTIR = PODE_ARQUIVO;
       if (PERSISTIR) memoria = [...(await lerArquivo()).slice(-MAX_MEMORIA), ...memoria];
@@ -164,7 +174,8 @@ if (USA_BANCO) setInterval(() => { if (!USA_BANCO) return; sbApagar(TABELA, { t:
 
 export async function eventosDaMemoria(desdeMs: number): Promise<Evento[]> {
   await carregado;
-  if (USA_BANCO) await atualizar(); else await recarregarSeMudou();
+  if (USA_BANCO && !carregouBanco && Date.now() - tentouCarregarEm > 30_000) await tentarCarregarBanco().catch((err) => { erroBanco = (err as Error).message; });
+  if (USA_BANCO && carregouBanco) await atualizar(); else if (!USA_BANCO) await recarregarSeMudou();
   const base = memoria.filter((e) => Date.parse(e.t) >= desdeMs);
   // eventos ainda a caminho do banco também contam (senão sumiriam por alguns segundos)
   return USA_BANCO ? [...base, ...pendentes.filter((e) => Date.parse(e.t) >= desdeMs)] : base;
