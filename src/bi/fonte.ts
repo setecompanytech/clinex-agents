@@ -55,6 +55,13 @@ export async function montarBI(periodo: Periodo, fonte: Fonte, agora = Date.now(
  * Monitor de conversas: TODAS as conversas do período (até 500, as mais recentes primeiro), só com o resumo de cada uma.
  * Com `id`, devolve a conversa inteira (as mensagens dos dois lados) para o detalhe.
  */
+/** TODAS as conversas do período (sem o corte de 500 do monitor), só com a situação final: usado pelo motivo do não agendamento do funil. */
+export async function conversasDoPeriodo(periodo: Periodo, agora = Date.now()) {
+  const janela = PERIODOS[periodo];
+  const r = await eventosReais(agora, janela);
+  return construirConversas(r.todos, agora).filter((c) => c.fim >= agora - janela).map((c) => ({ id: c.id, status: c.status as string, estagio: c.estagio, etapa: c.etapaFinal, motivo: c.motivo }));
+}
+
 export async function montarMonitor(periodo: Periodo, id?: string, agora = Date.now()) {
   const janela = PERIODOS[periodo];
   const r = await eventosReais(agora, janela);

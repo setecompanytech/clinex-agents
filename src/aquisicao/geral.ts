@@ -6,7 +6,7 @@ import { evt } from '../lib/log.js';
 import { gravarEvento, T_EVENTOS, type EventoAq } from './campanhas.js';
 import { chaveTel } from './funil.js';
 import type { AdReferral } from './anuncios.js';
-import { montarMonitor } from '../bi/fonte.js';
+import { conversasDoPeriodo } from '../bi/fonte.js';
 import { ETAPAS_FUNIL } from '../bi/analise.js';
 
 /** Conversa da Amanda no BI (situação final, etapa e motivo da transferência) */
@@ -240,7 +240,7 @@ export async function montarFunilGeral(desde: string, ate: string): Promise<Funi
   for (const a of ags) porTel.set(a.telefone, [...(porTel.get(a.telefone) ?? []), a]);
   // conversas da Amanda no BI (para o motivo de quem não agendou)
   const convs = new Map<string, ConvBI>();
-  try { for (const c of ((await montarMonitor('30d')) as { conversas?: ConvBI[] }).conversas ?? []) convs.set(c.id, c); } catch { /* sem BI: o motivo fica genérico */ }
+  try { for (const c of await conversasDoPeriodo('30d')) convs.set(c.id, c); } catch { /* sem BI: o motivo fica genérico */ }
 
   const todos: LeadGeral[] = leads.map((l) => {
     const d = l.dados as { titulo?: string; origem?: string; etiqueta?: string; confirmacao?: Confirmacao; confirmacoes?: Confirmacao[] };
