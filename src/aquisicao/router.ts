@@ -15,6 +15,16 @@ import { funilClienteJs, paginaFunil } from './ui.js';
 const router = Router();
 router.use(painelAuth, exigirModulo('agente'), exigirEscrita);
 
+/** ?desde=AAAA-MM-DD&ate=AAAA-MM-DD (padrão: últimos 7 dias; no máximo 1 ano; nunca no futuro) */
+function periodoDaQuery(q: Record<string, unknown>, hoje: string): { desde: string; ate: string } {
+  const dia = (v: unknown) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '');
+  let ate = dia(q.ate) || hoje; if (ate > hoje) ate = hoje;
+  const menos = (ymd: string, n: number) => { const d = new Date(`${ymd}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); };
+  let desde = dia(q.desde) || menos(ate, 6);
+  if (desde > ate) desde = ate;
+  if (desde < menos(ate, 366)) desde = menos(ate, 366);
+  return { desde, ate };
+}
 const base = (req: Request) => `${String(req.headers['x-forwarded-proto'] ?? req.protocol).split(',')[0]}://${req.headers['x-forwarded-host'] ?? req.get('host')}`;
 
 router.get('/', (_req, res) => {
@@ -29,7 +39,7 @@ router.get('/dados.json', async (req, res) => {
   try {
     const faltam = await sbFaltantes([T_CAMPANHAS, T_EVENTOS]);
     if (faltam.length) return res.json({ config, aviso: 'semTabelas', faltam, campanhas: [] });
-    const r = await montarFunil();
+    const r = await montarFunil(req.query.desde ? periodoDaQuery(req.query, new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Belem' }).format(new Date())) : undefined);
     res.json({
       config, clinilink: r.clinilink,
       campanhas: r.campanhas.map((x) => ({ ...x, links: {
@@ -47,10 +57,9 @@ router.get('/dados.json', async (req, res) => {
 // funil GERAL: todas as conversas que vieram de anúncio da Meta (etiquetas AD da Inovstar), separado das campanhas
 router.get('/geral.json', async (req, res) => {
   const hoje = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Belem' }).format(new Date());
-  const q = String(req.query.desde ?? '');
-  const desde = /^\d{4}-\d{2}-\d{2}$/.test(q) && q <= hoje ? q : new Date(Date.now() - 6 * 86_400_000).toISOString().slice(0, 10);
+  const { desde, ate } = periodoDaQuery(req.query, hoje);
   if (!supabaseConfigurado()) return res.json({ aviso: 'semBanco' });
-  try { res.json(await montarFunilGeral(desde)); }
+  try { res.json(await montarFunilGeral(desde, ate)); }
   catch (e) { console.error('[aquisicao] funil geral falhou:', (e as Error).message); res.status(500).json({ erro: 'funil', mensagem: `Não consegui montar o funil geral: ${(e as Error).message}` }); }
 });
 

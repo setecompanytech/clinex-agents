@@ -50,12 +50,14 @@ async function doClinilink(telefones: string[], desde: string): Promise<Agendame
 const div = (a: number, b: number) => (b > 0 ? a / b : null);
 const ordemEtapa: Etapa[] = ['conversa', 'cancelou', 'agendou', 'pagou', 'atendido'];
 
-export async function montarFunil(): Promise<Resultado> {
+export async function montarFunil(periodo?: { desde: string; ate: string }): Promise<Resultado> {
   const campanhas = await listarCampanhas(true);
   if (!campanhas.length) return { campanhas: [], clinilink: { ok: true, atualizadoEm: new Date().toISOString() } };
   const desdeCampanhas = campanhas.map((c) => c.inicio).sort()[0];
   // as conversas de anúncio do funil GERAL (campanha 'ads:...') ficam fora das campanhas
-  const eventos = (await lerEventos({ t: `gte.${desdeCampanhas}T00:00:00-03:00` })).filter((e) => !e.campanha.startsWith('ads:'));
+  const inicio = periodo && periodo.desde > desdeCampanhas ? periodo.desde : desdeCampanhas;
+  const fim = periodo ? new Date(Date.parse(`${periodo.ate}T00:00:00-03:00`) + 86_400_000).toISOString() : '9999';
+  const eventos = (await lerEventos({ t: `gte.${inicio}T00:00:00-03:00` })).filter((e) => !e.campanha.startsWith('ads:') && e.t < fim);
   const leadsEv = eventos.filter((e) => e.etapa === 'lead' && e.telefone);
 
   // Clinilink: um pedido só, com todos os telefones, desde o lead mais antigo

@@ -7,6 +7,9 @@ const css = `
 #app,#app-geral{display:flex;flex-direction:column;gap:18px;transition:opacity .25s}
 #app.carregando,#app-geral.carregando{opacity:.55;pointer-events:none}
 .fn-visoes{align-self:flex-start}
+.fn-periodo{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+.fn-data{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--ink2)}
+.fn-data .in{width:auto;padding:7px 10px}
 .fn-barra{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .c-azul{color:#1d4ed8}.c-verde{color:#15803d}.c-verm{color:#b91c1c}
 [data-theme="dark"] .c-azul{color:#60a5fa}[data-theme="dark"] .c-verde{color:#4ade80}[data-theme="dark"] .c-verm{color:#f87171}
@@ -51,6 +54,18 @@ const main = `
     <button type="button" data-visao="geral" aria-pressed="true">Visão geral (anúncios)</button>
     <button type="button" data-visao="campanhas" aria-pressed="false">Por campanha</button>
   </div>
+  <div class="fn-periodo" role="group" aria-label="Período analisado">
+    <div class="seg" id="per-atalhos">
+      <button type="button" data-per="hoje">Hoje</button>
+      <button type="button" data-per="7">7 dias</button>
+      <button type="button" data-per="30">30 dias</button>
+      <button type="button" data-per="mes">Este mês</button>
+      <button type="button" data-per="mesant">Mês passado</button>
+    </div>
+    <label class="fn-data">De <input class="in" type="date" id="per-de"></label>
+    <label class="fn-data">Até <input class="in" type="date" id="per-ate"></label>
+    <button class="btn" type="button" id="per-aplicar">Aplicar</button>
+  </div>
   <div class="meta" id="meta" aria-live="polite">Carregando…</div>
   <div id="avisos"></div>
   <div id="app-geral"></div>
@@ -89,7 +104,7 @@ function acharCampanha(id) { return (FN.d && FN.d.campanhas || []).filter(functi
 function carregar() {
   var meta = document.getElementById('meta'), app = document.getElementById('app');
   meta.textContent = 'Carregando…'; app.classList.add('carregando');
-  return api('GET', '/painel/receptivo/funil/dados.json')
+  return api('GET', '/painel/receptivo/funil/dados.json?' + qsPeriodo())
     .then(function (d) { FN.d = d; desenhar(); })
     .catch(function (e) { meta.textContent = 'Não consegui carregar: ' + e.message; })
     .then(function () { app.classList.remove('carregando'); });
@@ -112,7 +127,7 @@ function desenhar() {
   var d = FN.d, app = limpar(document.getElementById('app')), avisos = limpar(document.getElementById('avisos')), meta = document.getElementById('meta');
   if (d.aviso) { avisos.appendChild(faixaSql(d)); meta.textContent = ''; return; }
   if (d.clinilink && !d.clinilink.ok) avisos.appendChild(h('div', { class: 'faixa' }, [ico('alert', 16), h('span', { text: 'O Clinilink não respondeu agora (' + (d.clinilink.erro || 'erro') + '): agendou, pagou e atendido aparecem zerados até ele voltar.' })]));
-  meta.textContent = d.campanhas.length + ' ' + plural(d.campanhas.length, 'campanha', 'campanhas') + ' · atualizado às ' + qHora(d.clinilink ? d.clinilink.atualizadoEm : new Date().toISOString());
+  meta.textContent = d.campanhas.length + ' ' + plural(d.campanhas.length, 'campanha', 'campanhas') + ' · resultados das conversas de ' + textoPeriodo(PER.de, PER.ate) + ' · atualizado às ' + qHora(d.clinilink ? d.clinilink.atualizadoEm : new Date().toISOString());
   if (!d.campanhas.length) {
     app.appendChild(h('section', { class: 'cartao' }, vazio('Nenhuma campanha ainda.', 'Crie a primeira em "+ Nova campanha": o painel gera o link do anúncio e a mensagem com o código da campanha.')));
     return;
@@ -292,17 +307,48 @@ function formCampanha(c) {
   });
 }
 
+/* ------------------------------------------------------------------ PERÍODO analisado (vale para as duas visões) */
+function ymdBelem(d) { return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Belem' }).format(d); }
+function menosDias(ymd, n) { var d = new Date(ymd + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); }
+function periodoDoAtalho(a) {
+  var hoje = ymdBelem(new Date()), y = Number(hoje.slice(0, 4)), m = Number(hoje.slice(5, 7));
+  if (a === 'hoje') return { de: hoje, ate: hoje };
+  if (a === '7') return { de: menosDias(hoje, 6), ate: hoje };
+  if (a === '30') return { de: menosDias(hoje, 29), ate: hoje };
+  if (a === 'mes') return { de: hoje.slice(0, 8) + '01', ate: hoje };
+  var ym = m === 1 ? (y - 1) + '-12' : y + '-' + String(m - 1).padStart(2, '0');
+  return { de: ym + '-01', ate: menosDias(hoje.slice(0, 8) + '01', 1) };
+}
+var PER = { atalho: '7', de: '', ate: '' };
+try { var salvo = JSON.parse(localStorage.getItem('fn-periodo') || 'null'); if (salvo && salvo.de) PER = salvo; } catch (e) {}
+if (PER.atalho && PER.atalho !== 'custom') { var pa = periodoDoAtalho(PER.atalho); PER.de = pa.de; PER.ate = pa.ate; }
+if (!PER.de) { var p7 = periodoDoAtalho('7'); PER = { atalho: '7', de: p7.de, ate: p7.ate }; }
+function qsPeriodo() { return 'desde=' + PER.de + '&ate=' + PER.ate; }
+function marcarPeriodo() {
+  document.querySelectorAll('[data-per]').forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-per') === PER.atalho ? 'true' : 'false'); });
+  document.getElementById('per-de').value = PER.de; document.getElementById('per-ate').value = PER.ate;
+  document.getElementById('per-ate').max = ymdBelem(new Date()); document.getElementById('per-de').max = ymdBelem(new Date());
+}
+function usarPeriodo(p) {
+  if (!p.de || !p.ate) { aviso('Escolha as duas datas.', 'erro'); return; }
+  if (p.de > p.ate) { aviso('A data inicial precisa ser antes da final.', 'erro'); return; }
+  PER = p; try { localStorage.setItem('fn-periodo', JSON.stringify(PER)); } catch (e) {}
+  marcarPeriodo();
+  return VISAO === 'geral' ? carregarGeral() : carregar();
+}
+document.querySelectorAll('[data-per]').forEach(function (b) { b.addEventListener('click', function () { var a = b.getAttribute('data-per'), p = periodoDoAtalho(a); usarPeriodo({ atalho: a, de: p.de, ate: p.ate }); }); });
+document.getElementById('per-aplicar').addEventListener('click', function () { usarPeriodo({ atalho: 'custom', de: document.getElementById('per-de').value, ate: document.getElementById('per-ate').value }); });
+function textoPeriodo(de, ate) { return de === ate ? dBRfull(de) : dBRfull(de) + ' a ' + dBRfull(ate); }
+
 /* ------------------------------------------------------------------ VISÃO GERAL: todas as conversas que vieram de anúncio da Meta */
-var GER = { d: null, dias: 7 };
-try { GER.dias = Number(localStorage.getItem('fn-geral-dias')) || 7; } catch (e) {}
-function desdeDias(n) { var d = new Date(Date.now() - (n - 1) * 864e5); return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Belem' }).format(d); }
+var GER = { d: null };
 var ORIGEM = { facebook: 'Facebook', instagram: 'Instagram', whatsapp: 'WhatsApp (Status)' };
 function cor(cls, txt) { return h('b', { class: cls, text: txt }); }
 
 function carregarGeral() {
   var meta = document.getElementById('meta'), app = document.getElementById('app-geral');
-  meta.textContent = 'Carregando…'; app.classList.add('carregando');
-  return api('GET', '/painel/receptivo/funil/geral.json?desde=' + desdeDias(GER.dias))
+  meta.textContent = 'Carregando… a primeira consulta do período ao Clinilink pode levar até 1 minuto'; app.classList.add('carregando');
+  return api('GET', '/painel/receptivo/funil/geral.json?' + qsPeriodo())
     .then(function (d) { GER.d = d; desenharGeral(); })
     .catch(function (e) { meta.textContent = 'Não consegui carregar: ' + e.message; })
     .then(function () { app.classList.remove('carregando'); });
@@ -310,11 +356,7 @@ function carregarGeral() {
 function desenharGeral() {
   var d = GER.d, app = limpar(document.getElementById('app-geral')), meta = document.getElementById('meta');
   if (d.aviso) { app.appendChild(h('div', { class: 'faixa' }, [ico('alert', 16), h('span', { text: 'O painel está sem o Supabase configurado.' })])); meta.textContent = ''; return; }
-  meta.textContent = 'Desde ' + dBRfull(d.desde) + ' · atualizado às ' + qHora(d.geradoEm) + ' · conta como agendado quem recebeu a mensagem de confirmação no WhatsApp ou tem agendamento no Clinilink com o mesmo telefone';
-  var periodo = h('div', { class: 'seg', role: 'group', 'aria-label': 'Período' }, [7, 30, 90].map(function (n) {
-    return h('button', { type: 'button', 'aria-pressed': GER.dias === n ? 'true' : 'false', text: n + ' dias', onclick: function () { GER.dias = n; try { localStorage.setItem('fn-geral-dias', String(n)); } catch (e) {} carregarGeral(); } });
-  }));
-  app.appendChild(h('div', { class: 'fn-barra' }, [periodo]));
+  meta.textContent = 'Conversas que chegaram de ' + textoPeriodo(d.desde, d.ate) + ' · atualizado às ' + qHora(d.geradoEm) + ' · conta como agendado quem recebeu a mensagem de confirmação no WhatsApp ou tem agendamento no Clinilink com o mesmo telefone';
   if (d.avisoClinilink) app.appendChild(h('div', { class: 'faixa' }, [ico('alert', 16), h('span', { text: d.avisoClinilink })]));
   var t = d.total;
   if (!t.pessoas) { app.appendChild(h('section', { class: 'cartao' }, vazio('Nenhuma conversa de anúncio neste período.', 'Toda conversa que chega pelo anúncio da Meta (Facebook, Instagram, Status) aparece aqui com a etiqueta AD da Inovstar.'))); return; }
@@ -404,6 +446,7 @@ function mostrarVisao(v) {
 document.querySelectorAll('[data-visao]').forEach(function (b) { b.addEventListener('click', function () { mostrarVisao(b.getAttribute('data-visao')); }); });
 document.getElementById('btn-atualizar').addEventListener('click', function () { return VISAO === 'geral' ? carregarGeral() : carregar(); });
 document.getElementById('btn-nova').addEventListener('click', function () { if (FN.d && FN.d.aviso) { aviso('Antes, crie as tabelas do funil no Supabase (veja o aviso).', 'erro'); return; } formCampanha(null); });
+marcarPeriodo();
 mostrarVisao(VISAO);
 })();
 `;
