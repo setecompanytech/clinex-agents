@@ -13,7 +13,9 @@ const css = `
 .fn-m:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .fn-m-r{font-size:12.5px;font-weight:700;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fn-m-v{font:800 32px/1.1 "Segoe UI Variable Display","Segoe UI",system-ui;letter-spacing:-.03em;font-variant-numeric:tabular-nums;color:var(--ink);margin-top:2px}
-.fn-m-s{font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fn-m-s{font-size:12px;color:var(--mut);line-height:1.35}
+.fn-m-dest{font-weight:700;color:var(--tom)}
+.fn-m-u{font:700 14px/1 "Segoe UI",system-ui;letter-spacing:0;color:var(--mut)}
 .fn-m-ver{margin-top:6px;font-size:12px;font-weight:700;color:var(--tom)}
 .t-azul{--tom:#2563eb}.t-verde{--tom:#16a34a}.t-verm{--tom:#dc2626}.t-roxo{--tom:#7c3aed}.t-teal{--tom:#0d9488}
 [data-theme="dark"] .t-azul{--tom:#60a5fa}[data-theme="dark"] .t-verde{--tom:#4ade80}[data-theme="dark"] .t-verm{--tom:#f87171}[data-theme="dark"] .t-roxo{--tom:#a78bfa}[data-theme="dark"] .t-teal{--tom:#2dd4bf}
@@ -393,14 +395,16 @@ function desenharGeral() {
   function metrica(o) {
     return h('button', { type: 'button', class: 'fn-m ' + o.tom, onclick: function () { abrirMetrica(o.chave, o.rotulo); } }, [
       h('span', { class: 'fn-m-r', text: o.rotulo }),
-      h('b', { class: 'fn-m-v', text: o.valor }),
+      h('b', { class: 'fn-m-v' }, [o.valor, o.unidade ? h('small', { class: 'fn-m-u', text: ' ' + o.unidade }) : null]),
       h('span', { class: 'fn-m-s', text: o.sub }),
+      o.sub2 ? h('span', { class: 'fn-m-s fn-m-dest', text: o.sub2 }) : null,
       h('span', { class: 'fn-m-ver', text: 'Ver quem →' })
     ]);
   }
   app.appendChild(h('div', { class: 'fn-metricas' }, [
     metrica({ tom: 't-azul', rotulo: 'Mandaram mensagem', valor: inteiro(t.pessoas), sub: 'vieram do anúncio', chave: 'mensagem' }),
-    metrica({ tom: 't-verde', rotulo: 'Agendaram', valor: inteiro(t.agendaram), sub: (t.agendamentos > t.agendaram ? inteiro(t.agendamentos) + ' agendamentos · ' : '') + (t.pessoas ? porc(t.agendaram, t.pessoas) + ' de conversão' : 'no dia do agendamento'), chave: 'agendou' }),
+    // o número grande é o de AGENDAMENTOS (uma conversa pode agendar mais de um paciente); embaixo, as conversas e a conversão
+    metrica({ tom: 't-verde', rotulo: 'Agendaram', valor: inteiro(t.agendamentos || t.agendaram), unidade: (t.agendamentos || t.agendaram) === 1 ? 'agendamento' : 'agendamentos', sub: inteiro(t.agendaram) + ' ' + (t.agendaram === 1 ? 'conversa agendou' : 'conversas agendaram'), sub2: t.pessoas ? porc(t.agendaram, t.pessoas) + ' de conversão (' + inteiro(t.agendaram) + ' de ' + inteiro(t.pessoas) + ')' : '', chave: 'agendou' }),
     metrica({ tom: 't-verm', rotulo: 'Não agendaram', valor: inteiro(t.naoAgendaram), sub: t.pessoas ? porc(t.naoAgendaram, t.pessoas) + ' das conversas' : 'das conversas do período', chave: 'naoAgendou' }),
     metrica({ tom: 't-roxo', rotulo: 'Pagaram na clínica', valor: inteiro(t.pagaram), sub: 'no dia do pagamento', chave: 'pagou' }),
     metrica({ tom: 't-teal', rotulo: 'Atendidos pelo médico', valor: inteiro(t.atendidos), sub: 'no dia da consulta', chave: 'atendido' })
