@@ -38,6 +38,11 @@ const css = `
 .fn-motivo{display:inline-flex;align-items:baseline;gap:4px;padding:5px 11px;border-radius:999px;border:1px solid var(--line);background:var(--card2);color:var(--ink2)}
 .fn-motivo b{color:#b91c1c}[data-theme="dark"] .fn-motivo b{color:#f87171}
 .fn-motivo em{font-style:normal;color:var(--mut)}
+.fn-quem{align-self:flex-start;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:700;background:var(--card2);border:1px solid var(--line)}
+.fn-quem.paciente{color:#b45309;border-color:color-mix(in srgb,#f59e0b 40%,transparent);background:color-mix(in srgb,#f59e0b 10%,transparent)}
+.fn-quem.amanda{color:#1d4ed8}.fn-quem.equipe{color:#7c3aed}
+[data-theme="dark"] .fn-quem.paciente{color:#fbbf24}[data-theme="dark"] .fn-quem.amanda{color:#93c5fd}[data-theme="dark"] .fn-quem.equipe{color:#c4b5fd}
+.fn-ult{font-size:12.5px;color:var(--ink2);font-style:italic}
 .fn-pessoas td{vertical-align:top;padding-top:14px;padding-bottom:14px}
 .fn-pessoas th.dir,.fn-pessoas td.dir{text-align:right}
 .fn-p{display:flex;flex-direction:column;gap:3px;min-width:0;font-size:13px;line-height:1.35}
@@ -540,7 +545,17 @@ function tabelaPessoas(leads) {
     }))
   ]));
 }
-/* quem não agendou: Pessoa | Anúncio | Motivo, com o resumo dos motivos no topo */
+/* última mensagem da conversa: quem falou (Paciente / Amanda / Equipe: nome), o trecho e a hora */
+function blocoUltima(u) {
+  if (!u) return h('span', { class: 'fn-p-mut', text: 'ainda não conferida (até 10 min)' });
+  var quem = u.de === 'paciente' ? 'Paciente' : u.de === 'amanda' ? 'Amanda (IA)' : 'Equipe' + (u.nome ? ': ' + u.nome : '');
+  return h('div', { class: 'fn-p' }, [
+    h('span', { class: 'fn-quem ' + u.de, text: quem }),
+    h('span', { class: 'fn-ult', text: '“' + u.texto.replace(/\s+/g, ' ').slice(0, 110) + (u.texto.length > 110 ? '…' : '') + '”' }),
+    h('small', { class: 'fn-p-mut', text: qDiaHora(u.em) })
+  ]);
+}
+/* quem não agendou: Pessoa | Anúncio | Motivo | Última mensagem, com o resumo dos motivos no topo */
 function tabelaNaoAgendou(leads) {
   if (!leads.length) return vazio('Ninguém nesta lista no período.');
   var cont = {};
@@ -549,12 +564,13 @@ function tabelaNaoAgendou(leads) {
     return h('span', { class: 'fn-motivo' }, [h('b', { text: String(cont[m]) }), ' ' + m, h('em', { text: ' · ' + porc(cont[m], leads.length) })]);
   })));
   var tabela = h('div', { class: 'tbl-w' }, h('table', { class: 'tbl fn-pessoas' }, [
-    h('thead', null, h('tr', null, ['Pessoa', 'Anúncio', 'Motivo'].map(function (x) { return h('th', { scope: 'col', text: x }); }))),
+    h('thead', null, h('tr', null, ['Pessoa', 'Anúncio', 'Motivo', 'Última mensagem'].map(function (x) { return h('th', { scope: 'col', text: x }); }))),
     h('tbody', null, leads.map(function (l) {
       return h('tr', null, [
         h('td', null, h('div', { class: 'fn-p' }, [h('b', { class: 'fn-p-nome', text: l.contato || '—' }), h('span', { class: 'fn-p-tel', text: l.telefone }), h('small', { class: 'fn-p-mut', text: 'chegou ' + qDiaHora(l.quando) })])),
         h('td', null, h('div', { class: 'fn-p' }, [h('span', { text: l.titulo }), h('small', { class: 'fn-p-mut', text: ORIGEM[l.origem] || l.origem || '' })])),
-        h('td', null, h('div', { class: 'fn-p' }, [etiquetaSit(false, 'Não agendou'), h('span', { text: l.motivo || '—' })]))
+        h('td', null, h('div', { class: 'fn-p' }, [etiquetaSit(false, 'Não agendou'), h('span', { text: l.motivo || '—' })])),
+        h('td', null, blocoUltima(l.ultima))
       ]);
     }))
   ]));

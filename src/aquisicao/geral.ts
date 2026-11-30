@@ -1,5 +1,5 @@
 import { funilPorTelefones, listAgendamentosPeriodo, listClinicas, type AgendamentoFunil } from '../integrations/clinilink.js';
-import { getHistory, type InovstarMessage } from '../integrations/inovstar.js';
+import { ehReacao, getHistory, usuarioDaIntegracao, type InovstarMessage } from '../integrations/inovstar.js';
 import { sbAtualizar, sbLer, supabaseConfigurado } from '../lib/supabase.js';
 import { travaCurta } from '../lib/estado.js';
 import { evt } from '../lib/log.js';
@@ -9,13 +9,54 @@ import type { AdReferral } from './anuncios.js';
 import { conversasDoPeriodo } from '../bi/fonte.js';
 import { ETAPAS_FUNIL } from '../bi/analise.js';
 
+/**
+ * ÚLTIMA MENSAGEM da conversa (pedido do usuário em 30/11/2026: "parou logo no início" é vago; saber quem falou por último e o quê).
+ * de: paciente | amanda | equipe (com o nome do atendente). Nota interna, sistema e reação não contam.
+ */
+export type Ultima = { de: 'paciente' | 'amanda' | 'equipe'; nome?: string; texto: string; em: string };
+export function ultimaMensagem(msgs: InovstarMessage[]): Ultima | undefined {
+  const apiUser = usuarioDaIntegracao(msgs);
+  for (let i = msgs.length - 1; i >= 0; i--) {
+    const m = msgs[i] as InovstarMessage & { user?: { userId?: string; name?: string }; clientMessageId?: string; isPrivate?: boolean };
+    if (m.type === 'system' || m.isWhisper || m.isPrivate || ehReacao(m)) continue;
+    const t = texto(m).trim() || (m.type ? `[${m.type}]` : '');
+    if (m.direction === 'in') return { de: 'paciente', texto: t.slice(0, 160), em: String(m.createdAt) };
+    const daAmanda = /^agente-/.test(String(m.clientMessageId ?? '')) || /^\*?_?Amanda/i.test(t) || (apiUser && m.user?.userId === apiUser && !/^\*_/.test(t));
+    if (daAmanda) return { de: 'amanda', texto: t.replace(/^\*?_?Amanda[^:\n]*:\*?_?\s*/i, '').slice(0, 160), em: String(m.createdAt) };
+    const nome = t.match(/^\*_?([^*:_\n]+):_?\*/)?.[1]?.trim() ?? m.user?.name?.split(' ')[0];
+    return { de: 'equipe', nome, texto: t.replace(/^\*_?[^*:_\n]+:_?\*\s*/, '').slice(0, 160), em: String(m.createdAt) };
+  }
+  return undefined;
+}
+/** O que a Amanda fez na última mensagem dela (para "parou depois que a Amanda ..."). */
+function acaoDaAmanda(t: string): string {
+  if (/unidade/i.test(t) && /(guam|tel[eé]graf)/i.test(t)) return 'perguntou a unidade';
+  if (/consulta nova ou (um )?retorno/i.test(t)) return 'perguntou se é consulta nova ou retorno';
+  if (/nome completo|data de nascimento/i.test(t)) return 'pediu os dados do paciente';
+  if (/forma de pagamento/i.test(t)) return 'perguntou a forma de pagamento';
+  if (/ainda quer seguir/i.test(t)) return 'mandou o lembrete (15 min)';
+  if (/\b[1-3]\.\s.*(a partir das|\d{1,2}h)/is.test(t) || /hor[aá]rios?/i.test(t)) return 'mostrou os horários';
+  if (/R\$\s?\d/.test(t)) return 'informou o valor';
+  if (/equipe/i.test(t)) return 'avisou que a equipe ia continuar';
+  if (/qual servi[çc]o|o que (voc[eê] )?(deseja|gostaria|precisa)/i.test(t)) return 'perguntou o que a pessoa precisa';
+  return 'respondeu';
+}
+/** Motivo a partir da última mensagem (mais preciso que a etapa do BI) */
+function motivoPelaUltima(u: Ultima): string {
+  if (u.de === 'paciente') return 'Paciente escreveu por último e ficou SEM RESPOSTA nossa';
+  if (u.de === 'amanda') return `Parou de responder depois que a Amanda ${acaoDaAmanda(u.texto)}`;
+  return `Parou de responder depois da equipe${u.nome ? ` (${u.nome})` : ''}`;
+}
+
 /** Conversa da Amanda no BI (situação final, etapa e motivo da transferência) */
 type ConvBI = { id: string; status: string; estagio?: number; etapa?: string; motivo?: string };
 /**
  * MOTIVO DO NÃO AGENDAMENTO (pedido do usuário em 30/11/2026), a partir do que o BI registrou da conversa da Amanda:
  * transferida (e por quê), parou de responder (em que etapa), encerrou, urgência, em andamento; sem conversa no BI = equipe direto.
  */
-export function motivoNaoAgendou(c: ConvBI | undefined): string {
+export function motivoNaoAgendou(c: ConvBI | undefined, u?: Ultima): string {
+  // parou de responder / sem conversa no BI: a última mensagem diz exatamente onde parou e quem falou por último
+  if (u && (!c || c.status !== 'transferida')) return motivoPelaUltima(u);
   if (!c) return 'Atendida direto pela equipe (a Amanda não conversou)';
   const etapa = typeof c.estagio === 'number' ? ETAPAS_FUNIL[c.estagio] : c.etapa;
   const onde: Record<string, string> = { 'Iniciou a conversa': 'logo no início', 'Serviço identificado': 'depois de saber o serviço e o valor', 'Horários oferecidos': 'depois de ver os horários', 'Dados do paciente': 'na hora de passar os dados', 'Agendamento confirmado': 'depois de agendar' };
@@ -111,8 +152,8 @@ export async function sincronizarConfirmacoes(max = 25, forcar = false): Promise
   const leads = (await sbLer<EventoAq>(T_EVENTOS, { filtro: { campanha: `like.${PREFIXO}*`, etapa: 'eq.lead', t: `gte.${desde}` }, ordem: 'id' }))
     .filter((l) => { const d = l.dados as { confirmacao?: unknown; confirmacoes?: unknown }; return l.atendimento && (!d.confirmacao || !d.confirmacoes || Date.parse(l.t) >= recente); })
     // quem foi conferido há menos de 1 h espera a vez; os mais antigos sem conferência primeiro
-    .filter((l) => !(l.dados as { conferidoEm?: string }).conferidoEm || Date.now() - Date.parse(String((l.dados as { conferidoEm?: string }).conferidoEm)) > 3_600_000)
-    .sort((a, b) => String((a.dados as { conferidoEm?: string }).conferidoEm ?? '').localeCompare(String((b.dados as { conferidoEm?: string }).conferidoEm ?? '')))
+    .filter((l) => forcar || !(l.dados as { conferidoEm?: string }).conferidoEm || Date.now() - Date.parse(String((l.dados as { conferidoEm?: string }).conferidoEm)) > 3_600_000)
+    .sort((a, b) => Number(Boolean((a.dados as { ultima?: unknown }).ultima)) - Number(Boolean((b.dados as { ultima?: unknown }).ultima)) || String((a.dados as { conferidoEm?: string }).conferidoEm ?? '').localeCompare(String((b.dados as { conferidoEm?: string }).conferidoEm ?? '')))
     .slice(0, max);
   let achou = 0;
   for (const l of leads) {
@@ -120,7 +161,8 @@ export async function sincronizarConfirmacoes(max = 25, forcar = false): Promise
       const { messages } = await getHistory(l.atendimento!, 50, true);
       const confs = confirmacoesNasMensagens(messages, l.t);
       if (confs.length) achou++;
-      await sbAtualizar(T_EVENTOS, { id: `eq.${l.id}` }, { dados: { ...l.dados, conferidoEm: new Date().toISOString(), ...(confs.length ? { confirmacao: confs[0], confirmacoes: confs } : {}) } });
+      const ultima = ultimaMensagem(messages);
+      await sbAtualizar(T_EVENTOS, { id: `eq.${l.id}` }, { dados: { ...l.dados, conferidoEm: new Date().toISOString(), ...(confs.length ? { confirmacao: confs[0], confirmacoes: confs } : {}), ...(ultima ? { ultima } : {}) } });
     } catch { /* tenta de novo na próxima rodada */ }
   }
   if (leads.length) evt('aquisicao', { sync: 'confirmacoes', conferidas: leads.length, achou });
@@ -167,8 +209,9 @@ export type LeadGeral = {
   agendou: boolean; agendadoEm?: string; agendadoEmAprox?: boolean; confirmacao?: Confirmacao;
   /** todas as confirmações da conversa (uma por paciente/agendamento) e quantos agendamentos a pessoa fez */
   confirmacoes: Confirmacao[]; agendamentos: number;
-  /** quem não agendou: o motivo, pelo que o BI registrou da conversa da Amanda */
+  /** quem não agendou: o motivo (última mensagem + o que o BI registrou) */
   motivo?: string;
+  ultima?: Ultima;
   agendamento?: { data: string; servico: string; profissional?: string; especialidade?: string | null; unidade?: string | null; status: string; valor?: number };
   /** valor do que foi agendado (Clinilink; sem ele, o valor da mensagem de confirmação) */
   valorAgendado: number;
@@ -243,7 +286,7 @@ export async function montarFunilGeral(desde: string, ate: string): Promise<Funi
   try { for (const c of await conversasDoPeriodo('30d')) convs.set(c.id, c); } catch { /* sem BI: o motivo fica genérico */ }
 
   const todos: LeadGeral[] = leads.map((l) => {
-    const d = l.dados as { titulo?: string; origem?: string; etiqueta?: string; confirmacao?: Confirmacao; confirmacoes?: Confirmacao[] };
+    const d = l.dados as { titulo?: string; origem?: string; etiqueta?: string; confirmacao?: Confirmacao; confirmacoes?: Confirmacao[]; ultima?: Ultima };
     const confs = d.confirmacoes?.length ? d.confirmacoes : d.confirmacao ? [d.confirmacao] : [];
     // agendamentos da pessoa marcados para o dia do contato ou depois
     const meus = (porTel.get(chaveTel(l.telefone)) ?? []).filter((a) => a.quando >= diaBelem(l.t)).sort((a, b) => a.quando.localeCompare(b.quando));
@@ -264,7 +307,8 @@ export async function montarFunilGeral(desde: string, ate: string): Promise<Funi
       // valor: soma das confirmações que têm valor; sem isso, a soma dos agendamentos do Clinilink
       valorAgendado: agendou ? (confs.some((c) => c.valor) ? confs.reduce((s2, c) => s2 + (c.valor ?? 0), 0) : meus.filter((a) => a.status !== 'cancelado').reduce((s2, a) => s2 + a.valor, 0) || d.confirmacao?.valor || 0) : 0,
       pagou: pagos.length > 0, pagoEm, atendido: Boolean(atendido), atendidoEm: atendido?.quando, valorPago: pagos.reduce((s, a) => s + a.pago, 0), operadora: pagos[0]?.operadora ?? null,
-      motivo: agendou ? undefined : motivoNaoAgendou(l.atendimento ? convs.get(l.atendimento) : undefined),
+      motivo: agendou ? undefined : motivoNaoAgendou(l.atendimento ? convs.get(l.atendimento) : undefined, d.ultima),
+      ultima: d.ultima,
       noPeriodo: { mensagem: noPer(l.t), agendou: agendou && noPer(agendadoEm), naoAgendou: noPer(l.t) && !agendou, pagou: noPer(pagoEm), atendido: noPer(atendido?.quando) },
     };
     return lead;
