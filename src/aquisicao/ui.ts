@@ -7,6 +7,30 @@ const css = `
 #app,#app-geral{display:flex;flex-direction:column;gap:18px;transition:opacity .25s}
 #app.carregando,#app-geral.carregando{opacity:.55;pointer-events:none}
 .fn-visoes{align-self:flex-start}
+.fn-metricas{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+.fn-m{all:unset;box-sizing:border-box;display:flex;flex-direction:column;gap:4px;min-width:0;cursor:pointer;padding:16px 18px 14px;border:1px solid var(--line);border-top:3px solid var(--tom);border-radius:16px;background:var(--card);box-shadow:var(--shadow);transition:transform .15s,border-color .15s}
+.fn-m:hover,.fn-m:focus-visible{transform:translateY(-2px);border-color:var(--line2);border-top-color:var(--tom)}
+.fn-m:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.fn-m-r{font-size:12.5px;font-weight:700;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fn-m-v{font:800 32px/1.1 "Segoe UI Variable Display","Segoe UI",system-ui;letter-spacing:-.03em;font-variant-numeric:tabular-nums;color:var(--ink);margin-top:2px}
+.fn-m-s{font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fn-m-ver{margin-top:6px;font-size:12px;font-weight:700;color:var(--tom)}
+.t-azul{--tom:#2563eb}.t-verde{--tom:#16a34a}.t-verm{--tom:#dc2626}.t-roxo{--tom:#7c3aed}.t-teal{--tom:#0d9488}
+[data-theme="dark"] .t-azul{--tom:#60a5fa}[data-theme="dark"] .t-verde{--tom:#4ade80}[data-theme="dark"] .t-verm{--tom:#f87171}[data-theme="dark"] .t-roxo{--tom:#a78bfa}[data-theme="dark"] .t-teal{--tom:#2dd4bf}
+.fn-receitas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.fn-rec{all:unset;box-sizing:border-box;display:flex;flex-direction:column;gap:4px;cursor:pointer;padding:18px 22px;border:1px solid var(--line);border-radius:18px;background:linear-gradient(135deg,color-mix(in srgb,#2563eb 7%,var(--card)),var(--card) 70%);box-shadow:var(--shadow);transition:transform .15s}
+.fn-rec.efetivada{background:linear-gradient(135deg,color-mix(in srgb,#16a34a 9%,var(--card)),var(--card) 70%)}
+.fn-rec:hover,.fn-rec:focus-visible{transform:translateY(-2px)}
+.fn-rec:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.fn-rec-r{font-size:13px;font-weight:700;color:var(--ink2)}
+.fn-rec-v{font:800 34px/1.1 "Segoe UI Variable Display","Segoe UI",system-ui;letter-spacing:-.03em;font-variant-numeric:tabular-nums;color:var(--ink)}
+.fn-rec-s{font-size:12.5px;color:var(--mut)}
+.fn-rec-barra{display:block;height:6px;margin-top:8px;border-radius:99px;background:color-mix(in srgb,var(--ink) 8%,transparent);overflow:hidden}
+.fn-rec-barra i{display:block;height:100%;border-radius:99px;background:#16a34a}
+[data-theme="dark"] .fn-rec-barra i{background:#4ade80}
+@media (max-width:1180px){.fn-metricas{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:700px){.fn-metricas,.fn-receitas{grid-template-columns:repeat(2,minmax(0,1fr))}.fn-m-v{font-size:26px}.fn-rec-v{font-size:26px}}
+@media (max-width:460px){.fn-receitas{grid-template-columns:1fr}}
 .fn-kpi-btn{all:unset;display:block;cursor:pointer;border-radius:16px;min-width:0}
 .fn-kpi-btn:hover .kpi2,.fn-kpi-btn:focus-visible .kpi2{border-color:var(--line2);box-shadow:var(--shadow)}
 .fn-kpi-btn:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
@@ -359,20 +383,41 @@ function carregarGeral() {
 function desenharGeral() {
   var d = GER.d, app = limpar(document.getElementById('app-geral')), meta = document.getElementById('meta');
   if (d.aviso) { app.appendChild(h('div', { class: 'faixa' }, [ico('alert', 16), h('span', { text: 'O painel está sem o Supabase configurado.' })])); meta.textContent = ''; return; }
-  meta.textContent = 'Período de ' + textoPeriodo(d.desde, d.ate) + ' · cada etapa conta no dia em que aconteceu (mensagem no dia em que chegou, agendamento no dia em que foi agendado, pagamento no dia do pagamento, consulta no dia da consulta) · atualizado às ' + qHora(d.geradoEm);
+  meta.textContent = textoPeriodo(d.desde, d.ate) + ' · cada etapa conta no dia em que aconteceu · atualizado às ' + qHora(d.geradoEm);
+  meta.title = 'Mensagem no dia em que chegou, agendamento no dia em que foi agendado, pagamento no dia do pagamento, consulta no dia da consulta.';
   if (d.avisoClinilink) app.appendChild(h('div', { class: 'faixa' }, [ico('alert', 16), h('span', { text: d.avisoClinilink })]));
   var t = d.total;
   if (!t.pessoas && !t.agendaram && !t.pagaram && !t.atendidos) { app.appendChild(h('section', { class: 'cartao' }, vazio('Nenhuma conversa de anúncio neste período.', 'Toda conversa que chega pelo anúncio da Meta (Facebook, Instagram, Status) aparece aqui com a etiqueta AD da Inovstar.'))); return; }
   // cada card abre a lista de quem entra nele (nome, número, anúncio e o que agendou)
-  function card(o, chave) { return h('button', { type: 'button', class: 'fn-kpi-btn', title: 'Ver as pessoas', onclick: function () { abrirMetrica(chave, o.rotulo); } }, kpi2(o)); }
-  app.appendChild(h('div', { class: 'kpis fn-kpis' }, [
-    card({ rotulo: 'Vieram de anúncio e mandaram mensagem', valor: inteiro(t.pessoas), sub: 'no dia em que chegaram · ver quem' }, 'mensagem'),
-    card({ rotulo: 'Agendaram', valor: inteiro(t.agendaram), sub: 'no dia do agendamento · ver quem' }, 'agendou'),
-    card({ rotulo: 'Não agendaram', valor: inteiro(t.naoAgendaram), sub: porc(t.naoAgendaram, t.pessoas) + ' das conversas do período' }, 'naoAgendou'),
-    card({ rotulo: 'Pagaram na clínica', valor: inteiro(t.pagaram), sub: 'no dia do pagamento · ver quem' }, 'pagou'),
-    card({ rotulo: 'Atendidos pelo médico', valor: inteiro(t.atendidos), sub: 'no dia da consulta · ver quem' }, 'atendido'),
-    card({ rotulo: 'Projeção de receita', valor: reais(t.projecao), sub: 'valor do que foi agendado no período' }, 'agendou'),
-    card({ rotulo: 'Receita efetivada', valor: reais(t.receita), sub: 'faturado no Clinilink no período' }, 'pagou')
+  // MÉTRICAS: 5 etapas do funil numa linha (cor no topo, "Ver quem" abre a lista) + 2 cards largos de receita
+  function metrica(o) {
+    return h('button', { type: 'button', class: 'fn-m ' + o.tom, onclick: function () { abrirMetrica(o.chave, o.rotulo); } }, [
+      h('span', { class: 'fn-m-r', text: o.rotulo }),
+      h('b', { class: 'fn-m-v', text: o.valor }),
+      h('span', { class: 'fn-m-s', text: o.sub }),
+      h('span', { class: 'fn-m-ver', text: 'Ver quem →' })
+    ]);
+  }
+  app.appendChild(h('div', { class: 'fn-metricas' }, [
+    metrica({ tom: 't-azul', rotulo: 'Mandaram mensagem', valor: inteiro(t.pessoas), sub: 'vieram do anúncio', chave: 'mensagem' }),
+    metrica({ tom: 't-verde', rotulo: 'Agendaram', valor: inteiro(t.agendaram), sub: t.pessoas ? porc(t.agendaram, t.pessoas) + ' de conversão' : 'no dia do agendamento', chave: 'agendou' }),
+    metrica({ tom: 't-verm', rotulo: 'Não agendaram', valor: inteiro(t.naoAgendaram), sub: t.pessoas ? porc(t.naoAgendaram, t.pessoas) + ' das conversas' : 'das conversas do período', chave: 'naoAgendou' }),
+    metrica({ tom: 't-roxo', rotulo: 'Pagaram na clínica', valor: inteiro(t.pagaram), sub: 'no dia do pagamento', chave: 'pagou' }),
+    metrica({ tom: 't-teal', rotulo: 'Atendidos pelo médico', valor: inteiro(t.atendidos), sub: 'no dia da consulta', chave: 'atendido' })
+  ]));
+  var efetivo = t.projecao > 0 ? Math.min(100, t.receita / t.projecao * 100) : 0;
+  app.appendChild(h('div', { class: 'fn-receitas' }, [
+    h('button', { type: 'button', class: 'fn-rec', onclick: function () { abrirMetrica('agendou', 'Projeção de receita'); } }, [
+      h('span', { class: 'fn-rec-r', text: 'Projeção de receita' }),
+      h('b', { class: 'fn-rec-v', text: reais(t.projecao) }),
+      h('span', { class: 'fn-rec-s', text: 'valor do que foi agendado no período · ' + inteiro(t.agendaram) + ' agendamento(s)' })
+    ]),
+    h('button', { type: 'button', class: 'fn-rec efetivada', onclick: function () { abrirMetrica('pagou', 'Receita efetivada'); } }, [
+      h('span', { class: 'fn-rec-r', text: 'Receita efetivada' }),
+      h('b', { class: 'fn-rec-v', text: reais(t.receita) }),
+      h('span', { class: 'fn-rec-s', text: 'faturado no Clinilink no período · ' + (t.projecao > 0 ? N0.format(efetivo) + '% da projeção' : 'sem projeção no período') }),
+      h('span', { class: 'fn-rec-barra', 'aria-hidden': 'true' }, h('i', { style: 'width:' + efetivo.toFixed(1) + '%' }))
+    ])
   ]));
   var passos = [
     ['1. Vieram do anúncio e mandaram mensagem', t.pessoas, 'pessoas'],
@@ -413,7 +458,7 @@ function desenharGeral() {
     h('td', { class: 'num', text: t.receita ? reais(t.receita) : '–' })
   ]));
   var tabela = h('div', { class: 'tbl-w' }, h('table', { class: 'tbl' }, [
-    h('thead', null, h('tr', null, ['Anúncio', 'Mandaram mensagem', 'Agendaram', 'Não agendaram', 'Conversão', 'Pagaram', 'Atendidos', 'Projeção', 'Receita efetivada'].map(function (x) { return h('th', { scope: 'col', text: x }); }))),
+    h('thead', null, h('tr', null, ['Anúncio', 'Mensagens', 'Agendaram', 'Não agend.', 'Conversão', 'Pagaram', 'Atendidos', 'Projeção', 'Efetivada'].map(function (x) { return h('th', { scope: 'col', text: x }); }))),
     h('tbody', null, linhas)
   ]));
   app.appendChild(h('div', { class: 'g12' }, blocoCartao('Por anúncio', 'Mesma regra: mensagens pelo dia em que chegaram, agendamentos pelo dia do agendamento. Clique num anúncio para ver cada pessoa.', tabela, 12)));
