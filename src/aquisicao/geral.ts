@@ -13,18 +13,23 @@ import { ETAPAS_FUNIL } from '../bi/analise.js';
  * ÚLTIMA MENSAGEM da conversa (pedido do usuário em 30/11/2026: "parou logo no início" é vago; saber quem falou por último e o quê).
  * de: paciente | amanda | equipe (com o nome do atendente). Nota interna, sistema e reação não contam.
  */
-export type Ultima = { de: 'paciente' | 'amanda' | 'equipe'; nome?: string; texto: string; em: string };
+export type Ultima = { de: 'paciente' | 'amanda' | 'equipe'; nome?: string; texto: string; em: string; encerradaSemRetorno?: boolean };
+/** Mensagens AUTOMÁTICAS de encerramento/pesquisa (saem no nome do atendente): não dizem onde a conversa parou, são puladas. */
+const AUTOMATICA = /espero ter ajudado|falta de retorno|notamos que voc[eê] n[aã]o respondeu|obrigad[oa](\(a\))? por escolher|atendimento foi finalizado|mensagem autom[aá]tica|nosso hor[aá]rio de atendimento [eé]|participa[çc][aã]o na pesquisa|avalie (o|nosso) atendimento|^\[interactive\]$/i;
+const FECHOU_SEM_RETORNO = /falta de retorno|notamos que voc[eê] n[aã]o respondeu/i;
 export function ultimaMensagem(msgs: InovstarMessage[]): Ultima | undefined {
   const apiUser = usuarioDaIntegracao(msgs);
+  let encerradaSemRetorno = false;
   for (let i = msgs.length - 1; i >= 0; i--) {
     const m = msgs[i] as InovstarMessage & { user?: { userId?: string; name?: string }; clientMessageId?: string; isPrivate?: boolean };
     if (m.type === 'system' || m.isWhisper || m.isPrivate || ehReacao(m)) continue;
     const t = texto(m).trim() || (m.type ? `[${m.type}]` : '');
-    if (m.direction === 'in') return { de: 'paciente', texto: t.slice(0, 160), em: String(m.createdAt) };
+    if (m.direction === 'out' && AUTOMATICA.test(t.replace(/^\*_?[^*:_\n]+:_?\*\s*/, ''))) { if (FECHOU_SEM_RETORNO.test(t)) encerradaSemRetorno = true; continue; }
+    if (m.direction === 'in') return { de: 'paciente', texto: t.slice(0, 160), em: String(m.createdAt), encerradaSemRetorno };
     const daAmanda = /^agente-/.test(String(m.clientMessageId ?? '')) || /^\*?_?Amanda/i.test(t) || (apiUser && m.user?.userId === apiUser && !/^\*_/.test(t));
-    if (daAmanda) return { de: 'amanda', texto: t.replace(/^\*?_?Amanda[^:\n]*:\*?_?\s*/i, '').slice(0, 160), em: String(m.createdAt) };
+    if (daAmanda) return { de: 'amanda', texto: t.replace(/^\*?_?Amanda[^:\n]*:\*?_?\s*/i, '').slice(0, 160), em: String(m.createdAt), encerradaSemRetorno };
     const nome = t.match(/^\*_?([^*:_\n]+):_?\*/)?.[1]?.trim() ?? m.user?.name?.split(' ')[0];
-    return { de: 'equipe', nome, texto: t.replace(/^\*_?[^*:_\n]+:_?\*\s*/, '').slice(0, 160), em: String(m.createdAt) };
+    return { de: 'equipe', nome, texto: t.replace(/^\*_?[^*:_\n]+:_?\*\s*/, '').slice(0, 160), em: String(m.createdAt), encerradaSemRetorno };
   }
   return undefined;
 }
@@ -35,6 +40,7 @@ function acaoDaAmanda(t: string): string {
   if (/nome completo|data de nascimento/i.test(t)) return 'pediu os dados do paciente';
   if (/forma de pagamento/i.test(t)) return 'perguntou a forma de pagamento';
   if (/ainda quer seguir/i.test(t)) return 'mandou o lembrete (15 min)';
+  if (/^(de nada|obrigad|que bom|tudo bem|se precisar|qualquer coisa)|tenha (um|uma) [oó]tim|at[eé] mais|estou (por aqui|[aà] disposi)/i.test(t)) return 'se despediu';
   if (/\b[1-3]\.\s.*(a partir das|\d{1,2}h)/is.test(t) || /hor[aá]rios?/i.test(t)) return 'mostrou os horários';
   if (/R\$\s?\d/.test(t)) return 'informou o valor';
   if (/equipe/i.test(t)) return 'avisou que a equipe ia continuar';
@@ -43,9 +49,10 @@ function acaoDaAmanda(t: string): string {
 }
 /** Motivo a partir da última mensagem (mais preciso que a etapa do BI) */
 function motivoPelaUltima(u: Ultima): string {
-  if (u.de === 'paciente') return 'Paciente escreveu por último e ficou SEM RESPOSTA nossa';
-  if (u.de === 'amanda') return `Parou de responder depois que a Amanda ${acaoDaAmanda(u.texto)}`;
-  return `Parou de responder depois da equipe${u.nome ? ` (${u.nome})` : ''}`;
+  const fim = u.encerradaSemRetorno ? ' (encerrado por falta de retorno)' : '';
+  if (u.de === 'paciente') return u.encerradaSemRetorno ? 'Paciente escreveu por último e o atendimento foi encerrado sem resposta' : 'Paciente escreveu por último e ficou SEM RESPOSTA nossa';
+  if (u.de === 'amanda') { const a = acaoDaAmanda(u.texto); return a === 'se despediu' ? 'Encerrou a conversa sem agendar (a Amanda se despediu)' : `Parou de responder depois que a Amanda ${a}${fim}`; }
+  return `Parou de responder depois da equipe${u.nome ? ` (${u.nome})` : ''}${fim}`;
 }
 
 /** Conversa da Amanda no BI (situação final, etapa e motivo da transferência) */
