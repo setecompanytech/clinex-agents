@@ -172,10 +172,42 @@ async function resumoServico(sv: Servico, c: Contexto, chave = sv.id) {
   };
 }
 
+/** Unidade que o paciente escolheu (a última citada por ele), em forma normalizada: 'guama' | 'telegraf'. */
+function unidadeEscolhida(c: Contexto): 'guama' | 'telegraf' | undefined {
+  const t = c.textoPaciente ?? '';
+  const g = t.lastIndexOf('guama'), tg = t.lastIndexOf('telegraf');
+  if (g < 0 && tg < 0) return undefined;
+  return g > tg ? 'guama' : 'telegraf';
+}
+const NOME_UNIDADE = { guama: 'Guamá', telegraf: 'Telégrafo' } as const;
+/**
+ * O serviço NÃO é atendido na unidade que o paciente escolheu: aviso explícito para o modelo
+ * (caso real 30/11: escolheu Telégrafo, endocrinologia só tem no Guamá, e ela disse "temos endocrinologista no Telégrafo").
+ */
+function avisoDeUnidade(unidades: string[] | undefined, c: Contexto): string | undefined {
+  const esc = unidadeEscolhida(c);
+  if (!esc || !unidades?.length || unidades.some((u) => norm(u).includes(esc))) return undefined;
+  return `ATENÇÃO: este serviço NÃO é atendido no ${NOME_UNIDADE[esc]} (unidade que o paciente escolheu); só em: ${unidades.join(', ')}. Diga isso ao paciente com clareza ("No ${NOME_UNIDADE[esc]} não temos ..., só no ${unidades[0]}") e pergunte se pode ser lá. NUNCA diga que tem no ${NOME_UNIDADE[esc]}.`;
+}
+
 async function descobertaParaModelo(d: Descoberta, c: Contexto): Promise<unknown> {
   if (!d) return { resultado: 'nao_encontrado', orientacao: 'Não achei esse serviço no catálogo. Pergunte ao paciente como está escrito no pedido médico ou ofereça passar para a equipe. Nunca diga que a clínica não faz.' };
-  if ('servico' in d) return { resultado: 'servico', ...(await resumoServico(d.servico, c)) };
-  if ('opcoes' in d) return { resultado: 'varias_opcoes', opcoes: d.opcoes.map((o) => ({ servico_id: o.id, nome: o.nome })), orientacao: 'Se o paciente JÁ disse qual destas quer (ex.: pediu consulta e uma delas é a consulta), NÃO pergunte: chame abrir_servico com ela agora. Senão, pergunte qual delas (liste em linhas curtas). Quando ele responder, chame abrir_servico com o servico_id escolhido (não busque de novo nem repita a lista).' };
+  if ('servico' in d) { const aviso = avisoDeUnidade(d.servico.unidades.map((u) => u.nome), c); return { resultado: 'servico', ...(await resumoServico(d.servico, c)), ...(aviso ? { aviso_unidade: aviso } : {}) }; }
+  if ('opcoes' in d) {
+    // cada opção com as UNIDADES onde é atendida (antes só ia o nome e o modelo presumia a unidade escolhida pelo paciente)
+    const ops = await Promise.all(d.opcoes.map(async (o, i) => {
+      const r = i < 8 ? await c.fonte.resolver(o.id).catch(() => undefined) : undefined;
+      const unidades = r && 'servico' in r ? r.servico.unidades.map((u) => u.nome) : undefined;
+      return { servico_id: o.id, nome: o.nome, ...(unidades ? { unidades } : {}) };
+    }));
+    const esc = unidadeEscolhida(c);
+    const comUnidade = ops.filter((o) => o.unidades);
+    const nenhumaNaEscolhida = esc && comUnidade.length === ops.length && comUnidade.every((o) => !o.unidades!.some((u) => norm(u).includes(esc)));
+    const outras = [...new Set(comUnidade.flatMap((o) => o.unidades!))];
+    return { resultado: 'varias_opcoes', opcoes: ops,
+      ...(nenhumaNaEscolhida ? { aviso_unidade: `ATENÇÃO: NENHUMA destas opções é atendida no ${NOME_UNIDADE[esc!]} (unidade que o paciente escolheu); só em: ${outras.join(', ') || 'nenhuma unidade com agenda'}. Diga isso ao paciente com clareza e pergunte se pode ser ${outras.length === 1 ? `no ${outras[0]}` : 'na outra unidade'}. NUNCA diga que tem no ${NOME_UNIDADE[esc!]}.` } : {}),
+      orientacao: 'Cada opção traz as unidades onde é atendida: NUNCA diga que uma opção é atendida numa unidade que não está na lista dela. ' + 'Se o paciente JÁ disse qual destas quer (ex.: pediu consulta e uma delas é a consulta), NÃO pergunte: chame abrir_servico com ela agora. Senão, pergunte qual delas (liste em linhas curtas). Quando ele responder, chame abrir_servico com o servico_id escolhido (não busque de novo nem repita a lista).' };
+  }
   if ('semAgenda' in d) return { resultado: 'sem_agenda', servico: d.semAgenda, orientacao: 'Existe, mas sem vaga aberta agora. Ofereça passar para a equipe verificar.' };
   if ('naoAchouServico' in d) return { resultado: 'nao_encontrado', pedido: d.naoAchouServico, orientacao: 'Não está disponível para agendamento por aqui. Ofereça passar para a equipe.' };
   if ('naoAchouProfissional' in d) return { resultado: 'profissional_nao_encontrado', nome: d.naoAchouProfissional };
