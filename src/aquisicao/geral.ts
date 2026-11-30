@@ -105,7 +105,8 @@ export type LeadGeral = {
 export type LinhaAnuncio = { titulo: string; anuncio: string; etiqueta: string | null; origens: Record<string, number>; pessoas: number; agendaram: number; naoAgendaram: number; pagaram: number; atendidos: number; receita: number; conversao: number | null };
 export type FunilGeral = { desde: string; ate: string; geradoEm: string; fonteClinilink: 'funil' | 'lista' | 'indisponivel'; avisoClinilink?: string; total: { pessoas: number; agendaram: number; naoAgendaram: number; pagaram: number; atendidos: number; receita: number }; anuncios: LinhaAnuncio[]; leads: LeadGeral[] };
 
-const mascarar = (t: string) => (t.length >= 10 ? `(${t.slice(0, 2)}) •••••-${t.slice(-4)}` : '—');
+/** telefone completo, formatado: (91) 98372-3828 (a equipe precisa do número para retornar) */
+const mascarar = (t: string) => (t.length >= 10 ? `(${t.slice(0, 2)}) ${t.slice(2, -4)}-${t.slice(-4)}` : t || '—');
 const diaBelem = (iso: string) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Belem' }).format(new Date(iso));
 const somaDias = (ymd: string, n: number) => { const d = new Date(`${ymd}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 

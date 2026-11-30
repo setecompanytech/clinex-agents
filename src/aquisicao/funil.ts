@@ -19,7 +19,8 @@ export function chaveTel(t: string | null | undefined): string {
   if (s.length === 10 && '6789'.includes(s[2])) s = `${s.slice(0, 2)}9${s.slice(2)}`;
   return s;
 }
-const mascarar = (t: string | null) => { const s = chaveTel(t); return s.length >= 10 ? `(${s.slice(0, 2)}) •••••-${s.slice(-4)}` : '—'; };
+/** telefone completo, formatado: (91) 98372-3828 (a equipe precisa do número para retornar) */
+const mascarar = (tel: string | null) => { const t = chaveTel(tel); return (t.length >= 10 ? `(${t.slice(0, 2)}) ${t.slice(2, -4)}-${t.slice(-4)}` : t || '—'); };
 
 export type Etapa = 'conversa' | 'agendou' | 'cancelou' | 'pagou' | 'atendido';
 export type LeadFunil = {

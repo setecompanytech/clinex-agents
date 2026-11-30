@@ -67,7 +67,7 @@ ok(ra.passos[4].partes?.[0]?.rotulo === 'JÉSSICA' && ra.passos[4].partes?.[0]?.
 ok(ra.passos[5].partes?.[0]?.rotulo === 'EBENEZAIDE PERDIGÃO - Cardiologista', 'atendido por médico - especialidade');
 ok(rb.metricas.leads === 1 && rb.metricas.agendaram === 1 && rb.metricas.pagaram === 0, 'campanha B: agendamento de 25/11 atribuído ao último toque');
 ok(ra.leads.find((l) => l.contato === 'João')?.etapa === 'conversa', 'agendamento anterior ao lead não conta');
-ok(ra.leads.every((l) => /^\(\d{2}\) •••••-\d{4}$/.test(l.telefone)), 'telefone mascarado na tela');
+ok(ra.leads.every((l) => /^\(\d{2}\) \d{4,5}-\d{4}$/.test(l.telefone)), 'telefone completo e formatado na tela');
 ok(!r.campanhas.some((x) => x.leads.some((l) => l.agendamentos.some((a) => a.status === 'atendido' && a.criadoEm.startsWith('2026-11-22')))), 'telefone que não é lead fica fora');
 
 console.log(falhas ? `\n${falhas} FALHA(S)` : '\ntudo certo');
