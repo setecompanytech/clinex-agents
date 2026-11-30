@@ -44,13 +44,28 @@ async function unidades(): Promise<Unidades> {
   return v;
 }
 
+/**
+ * NOTA INTERNA escrita por alguém da EQUIPE (assinada "*_Nome:_*"): a Amanda lê como orientação (pedido do usuário em 30/11/2026).
+ * As notas da própria Amanda/sistema (confirmação pronta 📋, avisos de passagem) não têm assinatura de atendente e ficam de fora.
+ */
+function notaDaEquipe(m: InovstarMessage): string | null {
+  if (!(m.isWhisper || m.status === 'whisper') || m.direction !== 'out') return null;
+  const t = String(m.text ?? '').trim();
+  const ass = t.match(/^\*_?([^*:_\n]{2,40}):_?\*\s*/);
+  if (!ass || /amanda/i.test(ass[1])) return null;
+  const corpo = t.slice(ass[0].length).trim();
+  return corpo ? `[NOTA INTERNA da equipe (${ass[1].trim()}) — o paciente NÃO vê: ${corpo.slice(0, 600)}]` : null;
+}
+
 /** A conversa como o modelo lê: paciente = user; Amanda e equipe = assistant (a equipe marcada). Últimas 12 h, até 40 mensagens. */
 export function conversaParaModelo(history: InovstarMessage[], titulos: string[], desde = Date.now() - 12 * 3600_000): Msg[] {
   const out: Msg[] = [];
-  const recentes = history.filter((m) => +new Date(m.createdAt) > desde && !/Vou chamar alguém da nossa equipe pra continuar o seu atendimento/.test(m.text ?? '') && m.type !== 'system' && m.status !== 'whisper' && !m.isWhisper && !ehReacao(m)).slice(-40);
+  const recentes = history.filter((m) => +new Date(m.createdAt) > desde && !/Vou chamar alguém da nossa equipe pra continuar o seu atendimento/.test(m.text ?? '') && m.type !== 'system' && (notaDaEquipe(m) || (m.status !== 'whisper' && !m.isWhisper)) && !ehReacao(m)).slice(-40);
   for (const m of recentes) {
     let txt: string | null;
-    if (m.direction === 'in') {
+    const nota = notaDaEquipe(m);
+    if (nota) txt = nota;
+    else if (m.direction === 'in') {
       txt = textoRoteiro(m);
       if (txt) txt = txt.replace(/\[\[midia:(image|document):[^\]]+\]\]/g, (_x, tipo) => (tipo === 'image' ? '[o paciente enviou uma imagem]' : '[o paciente enviou um arquivo (PDF ou documento)]'));
       else txt = describe(m);
