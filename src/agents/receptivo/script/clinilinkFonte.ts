@@ -10,6 +10,12 @@ import { RAIZES, rotuloDaEtapa, type ComboInfo, type Descoberta, type EscolherEx
 /** Fonte REAL: unidades, médicos, preços, agenda e pacientes vêm do Clinilink. Reservar/cadastrar só com credencial rw. */
 
 const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+/** Sigla com pontos vira uma palavra só: o cadastro tem "BETA H.C.G QUALITATIVO" e a busca quebrava em h / c / g (caso real 01/12: "beta hcg" não achava). */
+const juntaSiglas = (s: string) => s.replace(/\b[a-z](?:\.[a-z])+\b\.?/g, (m) => m.replace(/\./g, ''));
+/** Siglas de 3 letras que são nome de exame (hcg, tsh, psa, ige...): as demais palavras de 3 letras são vício de fala e ficam de fora. */
+const SIGLAS_COM_VOGAL = new Set(['psa', 'ige', 'igg', 'igm', 'iga', 'tgo', 'hiv', 'cea', 'aso', 'fan', 'eas', 'epf']);
+const GIRIAS_SEM_VOGAL = new Set(['vcs', 'tbm', 'msm', 'obg', 'pfv', 'blz', 'vlw', 'cmg', 'bjs', 'kkk', 'hrs', 'hms', 'dps', 'ctz', 'qnd', 'qnt', 'pqp', 'mds', 'nmr', 'tlg', 'pls', 'grt']);
+const ehSigla = (w: string) => w.length === 3 && !GIRIAS_SEM_VOGAL.has(w) && (SIGLAS_COM_VOGAL.has(w) || !/[aeiou]/.test(w));
 const titulo = (s: string) => s.toLocaleLowerCase('pt-BR').replace(/(^|[\s-])(\p{L})/gu, (_m, a, b) => a + b.toLocaleUpperCase('pt-BR')).replace(/\b(De|Da|Do|Dos|Das|E)\b/g, (x) => x.toLowerCase());
 const reais = (n: number) => `R$ ${n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 /** "CLINEX GUAMÁ" -> "Guamá" */
@@ -224,7 +230,7 @@ const SEM_VALOR = new Set([...STOP].filter((w) => w !== 'teste').concat(['ola', 
 for (const w of ["feira", "segunda", "terca", "quarta", "quinta", "sexta", "sabado", "domingo", "semana", "proxima", "proximo", "agendar", "agenda", "agendamento", "marcar", "horario", "horarios", "amanha", "hoje"]) SEM_VALOR.add(w);
 
 /** Palavras do pedido que podem ser parte do nome de um serviço (4+ letras, sem acento). */
-const palavrasDoPedido = (t: string) => [...new Set(t.split(/[^a-z]+/).filter((w) => w.length >= 4 && !SEM_VALOR.has(w)))].slice(0, 4);
+const palavrasDoPedido = (t: string) => [...new Set(juntaSiglas(t).split(/[^a-z]+/).filter((w) => (w.length >= 4 || ehSigla(w)) && !SEM_VALOR.has(w)))].slice(0, 4);
 
 const prefixoComum = (a: string, b: string) => { let i = 0; while (i < a.length && i < b.length && a[i] === b[i]) i++; return i; };
 /** Distância de edição entre palavras curtas, contando a troca de duas letras vizinhas como UM erro. */
@@ -268,13 +274,13 @@ async function catalogo(): Promise<ItemCatalogo[]> {
       k.clinicas.push(c); mapa.set(p.id, k);
     }
   }));
-  return [...mapa.values()].map((cand) => ({ cand, palavras: norm(cand.proc.nome).split(/[^a-z0-9]+/).filter((x) => x.length >= 2 && !/^(de|da|do|dos|das|e|com|para|em)$/.test(x)) }));
+  return [...mapa.values()].map((cand) => ({ cand, palavras: juntaSiglas(norm(cand.proc.nome)).split(/[^a-z0-9]+/).filter((x) => x.length >= 2 && !/^(de|da|do|dos|das|e|com|para|em)$/.test(x)) }));
 }
 
 /** Ordena candidatos pela semelhança com o que o paciente escreveu (mais palavras batendo, depois mais parecidas). */
 function ranquear(cands: Cand[], palavras: string[], t: string) {
   return cands.map((cand) => {
-    const nomes = norm(cand.proc.nome).split(/[^a-z0-9]+/).filter((x) => x.length >= 2);
+    const nomes = juntaSiglas(norm(cand.proc.nome)).split(/[^a-z0-9]+/).filter((x) => x.length >= 2);
     let hits = 0; let score = 0; let forte = 0;
     for (const q of palavras) { const melhor = Math.max(0, ...nomes.map((n) => simPalavra(q, n))); if (melhor > 0) { hits++; score += melhor; forte = Math.max(forte, melhor); } }
     return { cand, hits, score, forte };
@@ -887,7 +893,7 @@ async function examesDoCatalogo(): Promise<ExameCat[]> {
 }
 
 const PALAVRAS_FRACAS_EXAME = new Set(['de', 'da', 'do', 'das', 'dos', 'e', 'em', 'com', 'para', 'por', 'a', 'o', 'as', 'os', 'exame', 'exames', 'dosagem', 'pesquisa']);
-const tokensDeExame = (s: string) => norm(s).replace(/\([^)]*\)/g, ' ').split(/[^a-z0-9]+/).filter((w) => w.length >= 1 && !PALAVRAS_FRACAS_EXAME.has(w));
+const tokensDeExame = (s: string) => juntaSiglas(norm(s)).replace(/\([^)]*\)/g, ' ').split(/[^a-z0-9]+/).filter((w) => w.length >= 1 && !PALAVRAS_FRACAS_EXAME.has(w));
 /** O nome como o paciente escreveu, sem marcador de lista, sem "exame de"/"dosagem de" e sem pontuação solta. */
 const limparNomeExame = (s: string) => s.replace(/\s+/g, ' ').replace(/^(?:\s*(?:e|mais|tamb[eé]m|tbm|o|a|os|as)\b[\s,]*)+/i, '').replace(/^[\s\-•*·]+/, '').replace(/^\d{1,2}\s*[.)-]\s+/, '').replace(/^(exame|exames|dosagem|pesquisa)\s+(de|do|da)\s+/i, '').replace(/[.;:,\s]+$/, '').trim().slice(0, 100);
 

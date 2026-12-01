@@ -202,7 +202,9 @@ async function descobertaParaModelo(d: Descoberta, c: Contexto): Promise<unknown
       // combo (pacote) não tem unidade própria (as unidades vêm em cada etapa): lista vazia = NÃO SEI, nunca "não tem" (caso real 30/11: Check-up 10 no Telégrafo)
       const unidades = r && 'servico' in r && !r.servico.pacote && r.servico.unidades.length ? r.servico.unidades.map((u) => u.nome) : undefined;
       if (unidades) (c.unidadesVistas ??= []).push({ nome: o.nome, unidades });
-      return { servico_id: o.id, nome: o.nome, ...(unidades ? { unidades } : {}) };
+      // preço de cada opção (caso real 01/12: "qual o valor do beta hcg" -> listou qualitativo x quantitativo sem valor e repetiu a lista)
+      const preco = r && 'servico' in r && r.servico.precoTexto ? r.servico.precoTexto : undefined;
+      return { servico_id: o.id, nome: o.nome, ...(unidades ? { unidades } : {}), ...(preco ? { preco } : {}) };
     }));
     const esc = unidadeEscolhida(c);
     const comUnidade = ops.filter((o) => o.unidades);
@@ -210,7 +212,7 @@ async function descobertaParaModelo(d: Descoberta, c: Contexto): Promise<unknown
     const outras = [...new Set(comUnidade.flatMap((o) => o.unidades!))];
     return { resultado: 'varias_opcoes', opcoes: ops,
       ...(nenhumaNaEscolhida ? { aviso_unidade: `ATENÇÃO: NENHUMA destas opções é atendida no ${NOME_UNIDADE[esc!]} (unidade que o paciente escolheu); só em: ${outras.join(', ') || 'nenhuma unidade com agenda'}. Diga isso ao paciente com clareza e pergunte se pode ser ${outras.length === 1 ? `no ${outras[0]}` : 'na outra unidade'}. NUNCA diga que tem no ${NOME_UNIDADE[esc!]}.` } : {}),
-      orientacao: 'Cada opção traz as unidades onde é atendida: NUNCA diga que uma opção é atendida numa unidade que não está na lista dela. ' + 'Se o paciente JÁ disse qual destas quer (ex.: pediu consulta e uma delas é a consulta), NÃO pergunte: chame abrir_servico com ela agora. Senão, pergunte qual delas (liste em linhas curtas). Quando ele responder, chame abrir_servico com o servico_id escolhido (não busque de novo nem repita a lista).' };
+      orientacao: 'Cada opção traz as unidades onde é atendida: NUNCA diga que uma opção é atendida numa unidade que não está na lista dela. ' + 'Se o paciente perguntou o VALOR: já diga o valor de cada opção (campo preco, sem inventar) e pergunte qual o pedido médico indica; nunca mande a lista sem os valores nem repita a lista. ' + 'Se o paciente JÁ disse qual destas quer (ex.: pediu consulta e uma delas é a consulta), NÃO pergunte: chame abrir_servico com ela agora. Senão, pergunte qual delas (liste em linhas curtas). Quando ele responder, chame abrir_servico com o servico_id escolhido (não busque de novo nem repita a lista).' };
   }
   if ('semAgenda' in d) return { resultado: 'sem_agenda', servico: d.semAgenda, orientacao: 'Existe, mas sem vaga aberta agora. Ofereça passar para a equipe verificar.' };
   if ('naoAchouServico' in d) return { resultado: 'nao_encontrado', pedido: d.naoAchouServico, orientacao: 'Não está disponível para agendamento por aqui. Ofereça passar para a equipe.' };

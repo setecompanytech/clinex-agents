@@ -24,6 +24,7 @@ const CASOS: Record<string, string[]> = {
   // caso real 30/11: combo Check-up 10 no Telégrafo virou "não é atendido no Telégrafo" (combo não tem unidade própria)
   // caso real 01/12: "temos nas duas unidades" para Raio-X de ombro (só tem no Guamá), sem consultar
   rxOmbro: ['Quanto custa um Raio-X do ombro?', 'Telégrafo'],
+  betaHcg: ['Guamá', 'Qual o valor do beta hcg', 'Exame beta HCG'],
   checkTele: ['Telégrafo [veio do anúncio Check-up 10 exames por R$60]', 'quero fazer o check-up 10'],
   endoTele: ['quero consulta com endocrinologista', 'Telégrafo', 'Qual o valor'],
   dermato: ['Olá! Quero agendar uma consulta com dermatologista.', 'Qual endereço no Guamá', 'GUAMA', 'Consulta', 'nova'],
