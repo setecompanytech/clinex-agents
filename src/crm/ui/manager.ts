@@ -279,15 +279,23 @@ function mgGlobais(D) {
     C.disjuntor.ativo ? h('div', { class: 'mg-linha-c' }, [h('label', { text: 'Desligar depois de' }), mgStepper(C.disjuntor.erros, 1, 20, 1, function (v) { mgMudar(function () { C.disjuntor.erros = v; }); }, 'erros seguidos', 'Erros seguidos')]) : null
   ]);
   var A = C.antigos, N = D.antigos || { naFila: 0, enviadosHoje: 0 };
-  var cartaoAntigos = h('article', { class: 'mg-cx mg-cx-l mg-sec', style: '--i:9' }, [
-    h('header', { class: 'mg-cx-h' }, [h('div', null, [h('h4', { text: 'Base antiga (orçamentos parados em Em aberto)' }), h('p', { class: 'mut peq', text: 'Com a IA ligada, os orçamentos sem nenhum contato cujo dia já passou também recebem. A IA manda só a primeira mensagem, dos mais recentes para os mais antigos, de segunda a sexta. Antes de enviar, confere no Clinilink se o orçamento continua em aberto e se o paciente já não agendou. Os próximos contatos ficam com a equipe.' })])]),
-    h('div', null, [
-      h('div', { class: 'mg-linha-c' }, [h('label', { text: 'Máximo por dia' }), mgStepper(A.porDia, 1, 200, 5, function (v) { mgMudar(function () { A.porDia = v; }); }, 'envios', 'Base antiga: máximo por dia')]),
-      h('div', { class: 'mg-linha-c' }, [h('label', { text: 'Orçamentos de até' }), mgStepper(A.dias, 2, 60, 5, function (v) { mgMudar(function () { A.dias = v; }); }, 'dias atrás', 'Base antiga: até quantos dias')]),
-      h('div', { class: 'mg-linha-c' }, [h('label', { text: 'Começa às' }), mgStepper(A.inicio, 8, 18, 1, function (v) { mgMudar(function () { A.inicio = v; if (A.fim <= v) A.fim = v + 1; }); }, 'h', 'Base antiga: hora de início')]),
-      h('div', { class: 'mg-linha-c' }, [h('label', { text: 'Termina às' }), mgStepper(A.fim, 9, 19, 1, function (v) { mgMudar(function () { A.fim = v; if (A.inicio >= v) A.inicio = v - 1; }); }, 'h', 'Base antiga: hora de fim')]),
-      h('p', { class: 'mut peq', text: 'Agora: ' + N.naFila + ' na fila da base antiga · ' + N.enviadosHoje + ' enviadas hoje. Os números mudam depois de salvar. Saem até 5 por rodada.' })
-    ])
+  var baCampo = function (rotulo, stepper) { return h('div', { class: 'mg-ba-f' }, [h('span', { class: 'mg-ba-l', text: rotulo }), stepper]); };
+  var baPct = Math.min(100, Math.round(N.enviadosHoje / Math.max(1, A.porDia) * 100));
+  var cartaoAntigos = h('article', { class: 'mg-cx mg-cx-l mg-sec mg-ba', style: '--i:9' }, [
+    h('header', { class: 'mg-ba-h' }, [
+      h('div', null, [h('h4', { text: 'Base antiga' }), h('p', { class: 'mut peq', text: 'Orçamentos parados em Em aberto, sem nenhum contato e com o dia do primeiro contato já passado.' })]),
+      h('div', { class: 'mg-ba-st' }, [
+        h('div', { class: 'mg-ba-k' }, [h('b', { text: String(N.naFila) }), h('span', { text: 'na fila' })]),
+        h('div', { class: 'mg-ba-k' }, [h('b', { text: N.enviadosHoje + '/' + A.porDia }), h('span', { text: 'enviadas hoje' }), h('i', { class: 'mg-ba-bar' }, [h('i', { style: 'width:' + baPct + '%' })])])
+      ])
+    ]),
+    h('div', { class: 'mg-ba-g' }, [
+      baCampo('Máximo por dia', mgStepper(A.porDia, 1, 200, 5, function (v) { mgMudar(function () { A.porDia = v; }); }, 'envios', 'Base antiga: máximo por dia')),
+      baCampo('Orçamentos de até', mgStepper(A.dias, 2, 60, 5, function (v) { mgMudar(function () { A.dias = v; }); }, 'dias', 'Base antiga: até quantos dias')),
+      baCampo('Começa às', mgStepper(A.inicio, 8, 18, 1, function (v) { mgMudar(function () { A.inicio = v; if (A.fim <= v) A.fim = v + 1; }); }, 'h', 'Base antiga: hora de início')),
+      baCampo('Termina às', mgStepper(A.fim, 9, 19, 1, function (v) { mgMudar(function () { A.fim = v; if (A.inicio >= v) A.inicio = v - 1; }); }, 'h', 'Base antiga: hora de fim'))
+    ]),
+    h('div', { class: 'mg-chips mg-ba-r' }, ['Só a 1ª mensagem; o resto fica com a equipe', 'Mais recentes primeiro', 'Segunda a sexta', 'Confere no Clinilink antes', 'Até 5 por rodada'].map(function (t) { return h('span', { text: t }); }))
   ]);
   var hojeIso = D.agoraBrt.hoje;
   var pausas = h('div', { class: 'mg-pausas' }, C.pausas.length ? C.pausas.map(function (p, k) {
