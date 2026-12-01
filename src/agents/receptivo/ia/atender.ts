@@ -206,12 +206,28 @@ export async function atenderComIA(p: {
    */
   const unidadeInventada = (t: string): string[] => {
     const vistos = [...(c.unidadesVistas ?? []), ...Object.values(mem.servicos).filter((s) => !s.pacote).map((s) => ({ nome: s.nome, unidades: s.unidades.map((u) => u.nome) }))].filter((s) => s.unidades.length);
-    if (!vistos.length) return [];
-    const GENERICAS = new Set(['consulta', 'consultas', 'procedimento', 'avaliacao', 'atendimento', 'especialista']);
-    const frases = semAcento(t).split(/[.!?\n]+/);
+    // a pergunta da unidade ("..., *Guamá* ou *Telégrafo*?") e o "temos duas unidades em Belém" não afirmam nada sobre serviço
+    const PERGUNTA = /guama\W+ou\W+(no\W+|na\W+)?telegraf|telegraf\W+ou\W+(no\W+|na\W+)?guama|duas unidades em belem/;
+    const frasesTodas = semAcento(t).split(/[.!?\n]+/);
+    const NEGA = /\bnao\b|\bso (no|na|em)\b|\bsomente\b|\bapenas\b/;
+    // "temos nas duas unidades" / "em ambas" (caso real 01/12: Raio-X de ombro, que só tem no Guamá, dito de cabeça na 1ª resposta)
+    const DUAS = /\b(em|nas) (nossas|todas as) unidades\b|\bnas unidades\b|\b(nas|em) (duas|ambas)( as)?( unidades)?\b|\bem ambas\b|\btanto no guama quanto no telegraf|\btanto no telegraf\w* quanto no guama|\bguama e (no )?telegraf|\btelegraf\w* e (no )?guama/;
     const erros: string[] = [];
+    for (const f of frasesTodas) {
+      if (NEGA.test(f) || !DUAS.test(f.replace(/temos duas unidades em belem/g, ''))) continue;
+      if (!vistos.length) erros.push('disse que o serviço é feito nas duas unidades SEM consultar o Clinilink: chame buscar_servico e diga só as unidades que vierem nele (regra da clínica: onde cada serviço é feito vem sempre do Clinilink)');
+      else { const falta = vistos.find((v) => !(['guama', 'telegraf'] as const).every((k) => v.unidades.some((u) => semAcento(u).includes(k)))); if (falta) erros.push(`disse "nas duas unidades", mas no Clinilink ${falta.nome} só tem em ${falta.unidades.join(', ')}: diga só essa unidade`); }
+    }
+    // afirma serviço numa unidade sem ter consultado NENHUM serviço nesta conversa ("tem sim, no Guamá")
+    if (!vistos.length) {
+      const semConsulta = frasesTodas.some((f) => /guama|telegraf/.test(f) && !PERGUNTA.test(f) && !NEGA.test(f) && /\b(temos|fazemos|faz|realiza|realizamos|atende|atendemos|tem sim)\b/.test(f) && !/endereco|fica (na|no)|av\.|avenida|rua\b|horario de funcionamento|funciona/.test(f));
+      if (semConsulta) erros.push('afirmou que um serviço é feito numa unidade SEM consultar o Clinilink: chame buscar_servico antes e diga só o que vier');
+      return [...new Set(erros)];
+    }
+    const GENERICAS = new Set(['consulta', 'consultas', 'procedimento', 'avaliacao', 'atendimento', 'especialista']);
+    const frases = frasesTodas.filter((f) => !PERGUNTA.test(f));
     for (const [k, nomeUn] of [['telegraf', 'Telégrafo'], ['guama', 'Guamá']] as const) {
-      const afirmativas = frases.filter((f) => f.includes(k) && !/\bnao\b|\bso (no|na|em)\b|\bsomente\b|\bapenas\b/.test(f));
+      const afirmativas = frases.filter((f) => f.includes(k) && !NEGA.test(f));
       for (const s of vistos) {
         if (s.unidades.some((u) => semAcento(u).includes(k))) continue;
         const chaves = semAcento(s.nome).split(/[^a-z]+/).filter((w) => w.length >= 8 && !GENERICAS.has(w)).map((w) => w.slice(0, 8));
