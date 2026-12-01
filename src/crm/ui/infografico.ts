@@ -351,7 +351,7 @@ I(['Fila de agora'],
   'Quem a IA enviaria agora, e quem ficou de fora e por quê.',
   'Os prontos são os que a próxima rodada envia. Os de fora trazem o motivo.',
   INFO_ORIGEM_LEADS + ' A fila aplica todas as regras do guia e do IA Manager: passo que vence hoje, horário do gatilho, janela, limites e telefone.',
-  'A IA age em passo que vence hoje, no primeiro contato da base antiga e no no-show de ontem; os demais atrasados ficam para a equipe.');
+  'A IA age em passo que vence hoje, no primeiro contato da base antiga, no no-show de ontem e no passo da cadência com até 3 dias de atraso; os demais atrasados ficam para a equipe.');
 I(['Respostas dos pacientes'],
   'Tudo o que os pacientes responderam depois de um disparo.',
   'Da mais recente para a mais antiga, com a intenção de cada resposta.',

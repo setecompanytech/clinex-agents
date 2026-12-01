@@ -233,10 +233,20 @@ export function checagens(estado: Estado, l: Lead, agora: Date, cfg: ConfigAuto,
   const noShowDeOntem = passo.id === 'noshow' && px.situacao === 'atrasada' && diffDias(px.vence, hoje) === 1
     && !l.eventos.some((e) => e.tipo === 'contato' || e.tipo === 'resposta')
     && !(card && funil && (card.caseStatus !== 'aberto' || card.stageId !== topo(funil).id));
+  // passo da cadência que ficou para trás (ex.: segurado pela ligação acima de R$ 500): se o último contato foi da IA, até 3 dias
+  // de atraso e nada ontem nem hoje, ela retoma. Sai conferido no Clinilink, como a base antiga.
+  const contatos = l.eventos.filter((e) => e.tipo === 'contato');
+  const ultimoContato = contatos[contatos.length - 1];
+  const retoma = !noShowDeOntem && ['tentativa', 'desconto', 'encerramento'].includes(passo.id) && px.situacao === 'atrasada' && px.atraso <= 3
+    && ultimoContato?.auto === true && !l.eventos.some((e) => e.tipo === 'resposta')
+    && !contatos.some((e) => diffDias(diaDoInstante(e.quando), hoje) <= 1);
   if (passo.id !== 'noshow' && recebeuPelaBaseAntiga(l)) add('vence', 'Passo vence hoje', false, 'Base antiga: a IA manda só a primeira mensagem, a equipe acompanha');
+  else if (retoma) add('vence', 'Passo vence hoje (ou retomada)', true, `Passo de ${px.atraso} dia${px.atraso === 1 ? '' : 's'} atrás: a IA retoma`);
   else if (noShowDeOntem) add('vence', 'Passo vence hoje (ou no-show de ontem)', true, 'No-show de ontem: o convite sai um dia depois');
   else if (antigo) add('vence', 'Passo vence hoje (ou base antiga)', true, `Base antiga: orçamento de ${diffDias(l.d0, hoje)} dias atrás`);
   else add('vence', 'Passo vence hoje', px.situacao === 'hoje', px.situacao === 'hoje' ? 'Vence hoje' : foraDaBase ?? 'Passo atrasado: só uma pessoa decide');
+  const contatoHoje = l.eventos.some((e) => e.tipo === 'contato' && diaDoInstante(e.quando) === hoje);
+  add('umPorDia', 'Sem contato hoje', !contatoHoje, contatoHoje ? 'O paciente já teve contato hoje: a IA manda no máximo uma mensagem por dia' : 'Nenhum contato hoje');
   const jaEnviado = l.eventos.some((e) => e.tipo === 'contato' && e.passo === passo.id && e.fase === l.faseId && e.canal === 'whatsapp');
   add('whatsapp', 'WhatsApp deste passo ainda não enviado', !jaEnviado, jaEnviado ? 'WhatsApp deste passo já foi enviado' : 'Ainda não enviado');
   const dow = diaDaSemana(hoje);
@@ -271,7 +281,7 @@ export function checagens(estado: Estado, l: Lead, agora: Date, cfg: ConfigAuto,
   add('dados', 'Dados da mensagem completos', !faltam.length, faltam.length ? `Faltam dados: ${faltam.join(', ')}` : 'Todas as variáveis preenchidas');
   const bloqueio = checarEnvio(estado, l, modelo.id, agora, { ignorarLista: opcoes.ignorarLista });
   add('travas', 'Travas do envio (guia e limites)', !bloqueio, bloqueio ? bloqueio.message : 'Passa nas travas do guia');
-  return sai({ passo, modelo: modelo.id, parametros, msg, antigo, atrasado: noShowDeOntem });
+  return sai({ passo, modelo: modelo.id, parametros, msg, antigo, atrasado: noShowDeOntem || retoma });
 }
 
 /** O que fazer com este lead agora. null = não tem passo automático (nada a dizer sobre ele). */

@@ -2,7 +2,7 @@ import type { Estado } from './banco.js';
 import type { AntigosCfg } from './disparo-auto-tipos.js';
 import { agendamentos, clinilinkConfigurado, orcamentos } from './clinilink.js';
 import { diaDoInstante, diffDias, type Lead } from './motor.js';
-import { UNIDADES_CLINEX } from './pipeline/ingestao.js';
+import { snapDeOrcamento, UNIDADES_CLINEX } from './pipeline/ingestao.js';
 import { diaBRT, somaDia, topo } from './pipeline/regras.js';
 import { chaveFone } from './whatsapp.js';
 
@@ -56,7 +56,10 @@ export async function conferidorDaBaseAntiga(dias: number, agora: Date): Promise
       orcamentos({ status: 'aberto', dataInicial: de, dataFinal: hoje }),
       Promise.all(UNIDADES_CLINEX.map((u) => agendamentos({ unidadeId: u.id, dataInicial: de, dataFinal: somaDia(hoje, 60) }))),
     ]);
-    return montarConferidor(orc.map((o) => o.orcamentoId), ags.flat().map((a) => ({ telefone: a.paciente?.telefone, quando: a.dataHora })));
+    return montarConferidor(
+      orc.map((o) => ({ id: o.orcamentoId, itens: snapDeOrcamento(o).itens })),
+      ags.flat().map((a) => ({ telefone: a.paciente?.telefone, quando: a.dataHora, servicos: (a.procedimentos ?? []).map((p) => p.nome ?? '') })),
+    );
   })();
   let relogio: NodeJS.Timeout | undefined;
   const limite = new Promise<undefined>((ok) => { relogio = setTimeout(() => ok(undefined), 45_000); });
@@ -70,19 +73,27 @@ export async function conferidorDaBaseAntiga(dias: number, agora: Date): Promise
   } finally { clearTimeout(relogio); busca.catch(() => {}); }
 }
 
-export function montarConferidor(orcamentosAbertos: string[], marcados: { telefone?: string; quando: string }[]): Conferidor {
-  const abertos = new Set(orcamentosAbertos), ultimo = new Map<string, string>();
+const servico = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim().toUpperCase();
+
+/**
+ * Agendamento em dia DEPOIS do orçamento sempre conta. No próprio dia do orçamento só conta se for de um serviço orçado: em geral
+ * é a consulta que gerou o orçamento (em 30/11, 62 pacientes estavam barrados só por ela). No no-show o d0 é o dia da falta: só
+ * um agendamento depois dele quer dizer que já remarcou.
+ */
+export function montarConferidor(orcamentosAbertos: (string | { id: string; itens: string[] })[], marcados: { telefone?: string; quando: string; servicos?: string[] }[]): Conferidor {
+  const abertos = new Map(orcamentosAbertos.map((o) => (typeof o === 'string' ? [o, [] as string[]] : [o.id, o.itens.map(servico)])));
+  const porFone = new Map<string, { dia: string; servicos: string[] }[]>();
   for (const a of marcados) {
     if (!a.telefone || Number.isNaN(Date.parse(a.quando))) continue;
-    const k = chaveFone(a.telefone), dia = diaBRT(a.quando);
-    if (dia > (ultimo.get(k) ?? '')) ultimo.set(k, dia);
+    const k = chaveFone(a.telefone);
+    if (!porFone.has(k)) porFone.set(k, []);
+    porFone.get(k)!.push({ dia: diaBRT(a.quando), servicos: (a.servicos ?? []).filter(Boolean).map(servico) });
   }
   return (l) => {
-    if (l.fonte === 'clinilink' && l.cardId && !abertos.has(l.cardId)) return 'Base antiga: o orçamento não está mais em aberto no Clinilink';
-    // no no-show o d0 é o dia da própria falta: só um agendamento depois dele quer dizer que já remarcou
-    const marcado = ultimo.get(chaveFone(l.telefone)) ?? '';
-    if (l.fonte === 'noshow') return marcado > l.d0 ? 'No-show: o paciente já remarcou no Clinilink' : null;
-    if (marcado >= l.d0) return 'Base antiga: o paciente já tem agendamento no Clinilink';
-    return null;
+    if (l.fonte === 'clinilink' && l.cardId && !abertos.has(l.cardId)) return 'O orçamento não está mais em aberto no Clinilink';
+    const ags = porFone.get(chaveFone(l.telefone)) ?? [];
+    if (l.fonte === 'noshow') return ags.some((a) => a.dia > l.d0) ? 'No-show: o paciente já remarcou no Clinilink' : null;
+    const orcados = (l.cardId && abertos.get(l.cardId)) || [];
+    return ags.some((a) => a.dia > l.d0 || (a.dia === l.d0 && a.servicos.some((x) => orcados.includes(x)))) ? 'O paciente já tem agendamento no Clinilink' : null;
   };
 }

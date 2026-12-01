@@ -405,7 +405,9 @@ export function automatizar(lead: Lead, agora: Date, cfg: CfgAuto = CFG_PADRAO):
   const hoje = hojeDe(agora);
   let mudou = 0;
   // Em aberto: contatou e não respondeu até o D3 -> segue para Sem retorno (nova tentativa no D3, às 11:30)
-  if (cfg.semResposta.ativa && lead.status === 'aberto' && passoFeito(lead, passoPorId('primeiro'))) {
+  // acima de R$ 500 a ligação segue como tarefa da equipe, mas não segura a cadência: o WhatsApp do primeiro contato basta (01/12)
+  const primeiro = passoPorId('primeiro');
+  if (cfg.semResposta.ativa && lead.status === 'aberto' && (passoFeito(lead, primeiro) || (exigeLigacao(lead, primeiro) && contatosDoPasso(lead, 'primeiro').some((e) => e.canal === 'whatsapp')))) {
     const ultimo = contatosDoPasso(lead, 'primeiro').map((e) => diaDoInstante(e.quando)).sort().pop()!;
     const quando = maxDia(somaDias(lead.d0, cfg.semResposta.dia), somaDias(ultimo, 1));
     if (hoje >= quando) {

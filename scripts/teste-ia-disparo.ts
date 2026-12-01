@@ -25,7 +25,7 @@ delete process.env.DISPARO_LIMITE_DIA; delete process.env.DISPARO_AUTO; delete p
 
 const { rodarDisparoAuto, definirModoDisparoAuto, modoDisparoAuto, avaliarLead, configAuto, configPadrao, validarConfigAuto, salvarConfigAuto, checagens } = await import('../src/crm/ia-disparo.js');
 const { classificarResposta, registrarResposta } = await import('../src/crm/rastreio.js');
-const { criarLead, aplicar, somaDias, hojeDe } = await import('../src/crm/motor.js');
+const { criarLead, aplicar, somaDias, hojeDe, automatizar } = await import('../src/crm/motor.js');
 const { regrasPadrao } = await import('../src/crm/automacoes.js');
 const { funisPadrao } = await import('../src/crm/pipeline/regras.js');
 type Estado = import('../src/crm/banco.js').Estado;
@@ -277,7 +277,7 @@ await teste('histórico de mudanças: quem mudou o quê (inclusive Power); confi
 await teste('simulador: lista todas as checagens, na ordem, com o motivo de cada falha', () => {
   const e = ligada(); const l = lead(e, 'MARIA SILVA', '91988887777'); const r = checagens(e, l, CEDO, configAuto(e));
   assert.ok(r.aplicavel); const ids = r.checks.map((c) => c.id);
-  assert.deepEqual(ids, ['lead', 'passo', 'optout', 'gatilho', 'vence', 'whatsapp', 'dia', 'pausa', 'hora', 'janela', 'valor', 'unidade', 'telefone', 'dados', 'travas']);
+  assert.deepEqual(ids, ['lead', 'passo', 'optout', 'gatilho', 'vence', 'umPorDia', 'whatsapp', 'dia', 'pausa', 'hora', 'janela', 'valor', 'unidade', 'telefone', 'dados', 'travas']);
   const falhas = r.checks.filter((c) => !c.ok).map((c) => c.id); assert.deepEqual(falhas.sort(), ['hora', 'janela'].sort());
   const demo = lead(e, 'DEMO', '91988880000'); demo.demo = true; assert.equal(checagens(e, demo, MANHA, configAuto(e)).aplicavel, false);
 });
@@ -476,6 +476,26 @@ await teste('no-show que chegou um dia depois ainda recebe o convite; com 2 dias
   assert.equal(await rodar(2, marcado(3)), 0, 'já remarcou');
   assert.equal(await rodar(2), 0, 'sem conferência');
   assert.equal(await rodar(3, montarConferidor([], [])), 0, 'dois dias depois');
+});
+await teste('consulta no dia do orçamento só barra se for de um serviço orçado', () => {
+  const l = { id: 'x', fonte: 'clinilink', cardId: 'orc9', d0: HOJE, telefone: '91988880031' } as never;
+  const dia = HOJE + 'T10:00:00-03:00';
+  assert.equal(montarConferidor([{ id: 'orc9', itens: ['Ultrassom de abdome'] }], [{ telefone: '91988880031', quando: dia, servicos: ['Consulta clínica'] }])(l), null);
+  assert.match(montarConferidor([{ id: 'orc9', itens: ['Ultrassom de abdome'] }], [{ telefone: '91988880031', quando: dia, servicos: ['ULTRASSOM DE ABDOME'] }])(l)!, /já tem agendamento/);
+  assert.match(montarConferidor([{ id: 'orc9', itens: [] }], [{ telefone: '91988880031', quando: somaDias(HOJE, 2) + 'T10:00:00-03:00' }])(l)!, /já tem agendamento/);
+});
+await teste('acima de R$ 500 sem a ligação: segue para Sem retorno e a IA retoma a nova tentativa atrasada, uma por dia', async () => {
+  pedidos.length = 0; const e = novo(); const d0 = somaDias(HOJE, -4);
+  const l = lead(e, 'CARO', '91988880032', { valor: 900 }, d0);
+  aplicar(l, { tipo: 'contato', canal: 'whatsapp', naoFoiRecepcao: true, passo: 'primeiro', msg: 1, auto: true, atendente: 'IA' } as never, em(somaDias(d0, 1), '08:35'));
+  automatizar(l, MANHA);
+  assert.equal(l.status, 'sem_retorno', 'a ligação não segura mais a cadência');
+  definirModoDisparoAuto(e, 'ligado', 'Ana', MANHA);
+  const t = em(HOJE, '12:00');
+  assert.equal((await rodarDisparoAuto(e, t)).enviados, 0, 'sem conferência no Clinilink, não retoma');
+  assert.equal((await rodarDisparoAuto(e, t, { conferirAntigo: montarConferidor([], []) })).enviados, 1);
+  assert.equal(envios()[0].corpo.template.name, 'nova_tentativa_d3');
+  assert.equal((await rodarDisparoAuto(e, em(HOJE, '16:30'), { conferirAntigo: montarConferidor([], []) })).enviados, 0, 'no máximo uma por dia');
 });
 await teste('base antiga: a tela só aceita valores dentro das regras', () => {
   const e = novo(); const erro = (a: Record<string, unknown>) => { try { validarConfigAuto({ antigos: a }, configAuto(e)); return ''; } catch (x) { return (x as Error).message; } };
