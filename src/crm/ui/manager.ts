@@ -42,8 +42,20 @@ function mgPedir(forcar, silencioso, urgente) {
     if (!mgSujo()) { MG.c = mgClone(d.config); MG.base = mgClone(d.config); }
     if (mudou && MG.ass && !urgente && !silencioso && ocupado()) return; /* a pessoa está mexendo: guarda os dados e só refaz a tela quando ela parar */
     if (silencioso && MG.d.modo === MG.modoTela) { MG.ass = ass; return; } /* confirmação de fundo de algo que a tela já mostra: não redesenha */
-    if (S.aba === 'iamanager' && mudou) { MG.ass = ass; MG.tDes = Date.now(); MG.modoTela = d.modo; desenhar(true); }
+    if (S.aba === 'iamanager' && mudou) { var mesmoModo = MG.modoTela === d.modo; MG.ass = ass; MG.tDes = Date.now(); MG.modoTela = d.modo; if (!(mesmoModo && mgNoLugar())) desenhar(true); }
   }).catch(function (e) { MG.car = false; MG.t = Date.now(); aviso('Não consegui carregar o IA Manager: ' + e.message, 'erro'); });
+}
+/* atualização de fundo sem trocar de modo: troca só os números do topo e as seções de dados. Refazer a página inteira reiniciava
+   o Power, os anéis e as partículas (a cada rodada da IA e a cada 5 min), e a tela parecia piscar. false = não deu, refaz tudo. */
+function mgNoLugar() {
+  var tela = document.querySelector('.tela.mg'), heroVelho = tela && tela.querySelector('.mg-hero');
+  if (!heroVelho || MG.aba !== 'controle' || MG.pend || !MG.d || !MG.c) return false;
+  var dVelho = heroVelho.querySelector('.mg-hero-d'), dNovo = mgHero(MG.d).querySelector('.mg-hero-d');
+  if (!dVelho || !dNovo) return false;
+  tela.classList.add('mg-quieto'); /* as seções trocadas no lugar não fazem a animação de entrada de novo */
+  dVelho.replaceWith(dNovo);
+  mgRepintar(['linha', 'gat', 'glob', 'hist']);
+  return true;
 }
 setInterval(function () { if (S.aba === 'iamanager' && document.visibilityState === 'visible' && !digitando() && !ocupado()) mgPedir(true); }, 20000);
 
