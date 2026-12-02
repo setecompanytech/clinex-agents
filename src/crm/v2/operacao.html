@@ -887,6 +887,12 @@ V.hoje=()=>{
 
 /* ---------- FUNIL: kanban único ---------- */
 V.funil=()=>{
+  /* CRM v2: o Kanban é o Pipelines da V1, embutido e IGUAL (pipelines de Orçamentos e de Agendamentos/No-show, mesmas colunas,
+     arrastar, card completo, automações e regras). /painel/crm?embed=1 = a V1 sem o menu e o topo. */
+  if(S.pipTab==='kanban'){
+    const abas=`<div class="tabs" style="margin-bottom:12px"><button data-ptab="kanban" class="on">Kanban</button><button data-ptab="mov">Visão geral de movimentação</button><button data-ptab="exec">Painel executivo</button></div>`;
+    return head('Pipeline','O mesmo kanban da V1: troque entre os pipelines (Orçamentos e Agendamentos/No-show), arraste os cards e abra cada um com o resumo, o histórico, os follow-ups e o envio pelo WhatsApp.','')+abas+
+      `<iframe id="pipeV1" title="Pipelines (V1)" src="${API_BASE}?embed=1#pipelines" style="display:block;width:100%;height:calc(100vh - 230px);min-height:620px;border:1px solid var(--line);border-radius:18px;background:var(--panel)"></iframe>`}
   const q=S.funQ.toLowerCase();const pf=S.pf;const pw=pf.per==='tudo'?null:win(pf.per);
   const dayOf=l=>pf.by==='agendamento'?l.apptDay:pf.by==='conversao'?l.convDay:l.d0;
   const all=base(null).filter(l=>(!S.pipIds||S.pipIds.has(l.id))&&(!q||l.name.toLowerCase().includes(q)||l.phone.includes(q)||l.exams.join(' ').toLowerCase().includes(q)||meta(l).cod.includes(q))&&(!pf.stars||meta(l).stars===+pf.stars)&&(!pw||(dayOf(l)!=null&&dayOf(l)>=pw[0]&&dayOf(l)<=pw[1])));

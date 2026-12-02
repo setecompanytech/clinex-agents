@@ -51,9 +51,17 @@ const clientJs = `(function () {\n'use strict';\nvar M = ${JSON.stringify(MODELO
 
 router.use('/api', exigirEscrita, api);
 
-router.get('/', (_req, res) => {
-  res.setHeader('Content-Security-Policy', CSP);
-  res.type('text/html; charset=utf-8').send(pagina);
+/**
+ * ?embed=1: a V2 (/painel/crm/v2) mostra o Pipelines da V1 DENTRO da tela dela, igualzinho (mesmos pipelines, colunas, cards,
+ * arrastar, automações e regras). Só some o menu lateral e o topo da V1; pode ser aberta em iframe do próprio painel.
+ * Sem ?embed a V1 é a de sempre.
+ */
+const CSS_EMBED = '<style>.side,.topo{display:none!important}.app{display:block!important}.corpo{margin:0!important;padding:0!important}#main{padding-top:8px!important}</style>';
+const paginaEmbutida = pagina.replace('</head>', `${CSS_EMBED}</head>`);
+router.get('/', (req, res) => {
+  const embutida = req.query.embed === '1';
+  res.setHeader('Content-Security-Policy', embutida ? CSP.replace("frame-ancestors 'none'", "frame-ancestors 'self'") : CSP);
+  res.type('text/html; charset=utf-8').send(embutida ? paginaEmbutida : pagina);
 });
 /** Tela nova (branch feat/crm-novo-layout): "Minha operação geral" + CRM com o layout do protótipo, sobre os leads reais. */
 router.get('/v2', (_req, res) => {
