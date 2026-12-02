@@ -159,6 +159,7 @@ function identificar() {
   construirChrome();
   /* embutida na V2 (/painel/crm?embed=1): segue o tema da V2 e avisa quando um card (modal) abre/fecha, para a V2 centralizar o modal na tela */
   if (/[?&]embed=1/.test(location.search)) {
+    if (typeof FV !== 'undefined') FV.sub = 'kanban'; // na V2 o Pipelines aparece só com o Kanban (Log, Relatório e Painel executivo ficam ocultos)
     var tmE = /[?&]tema=(dark|light)/.exec(location.search); if (tmE) document.documentElement.setAttribute('data-theme', tmE[1]);
     var abertoE = false;
     new MutationObserver(function () { var a = !!document.querySelector('.m-fundo'); if (a !== abertoE) { abertoE = a; try { parent.postMessage({ clinexEmbed: 'modal', aberto: a }, location.origin); } catch (e) { /* sem V2 por fora */ } } }).observe(document.body, { childList: true, subtree: true });

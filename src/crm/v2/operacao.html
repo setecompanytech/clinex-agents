@@ -790,7 +790,7 @@ const subtabs=(view,cur)=>`<div class="tabs" role="tablist">${TABS[view].map(([k
 const BANNER=`<div class="banner">Dados reais do CRM. Todas as telas leem o mesmo motor de métricas: mude um lead e tudo recalcula.</div>`;
 
 /* fila e tarefas (Hoje e menu) */
-function tasks(){const sn=snap();const me=USERS.atendente;let act=sn.active.concat(base(null).filter(l=>l.stage==='Descarte')).map(l=>({l,s:nextStep(l)})).filter(x=>x.s&&!x.s.auto);if(S.mine)act=act.filter(x=>x.l.resp===me);return{sn,act,today:act.filter(x=>x.s.due===0),late:act.filter(x=>x.s.due<0)}}
+function tasks(){const sn=snap();const me=USERS.atendente;let act=sn.active.concat(base(null).filter(l=>l.stage==='Descarte')).map(l=>({l,s:nextStep(l)})).filter(x=>x.s&&!x.s.auto);if(S.mine)act=act.filter(x=>meuLead(x.l));return{sn,act,today:act.filter(x=>x.s.due===0),late:act.filter(x=>x.s.due<0)}}
 
 function teamRows(w){const sn=snap('');
   return[...S.team].map(t=>{const mine=base(w,t);const c=mine.filter(l=>l.contactDay!=null),r=c.filter(l=>l.respondDay!=null),a=mine.filter(l=>l.convType==='ativo');
@@ -850,7 +850,7 @@ V.hoje=()=>{
    ${K('Taxa de conversão '+suf,'txh',fP(g.t.taxa),dv(g.t.taxa,p?.t.taxa,'pp',lab),split(g.o.taxa,g.a.taxa,fP,0))}
    ${K('Valor convertido '+suf,'vch',fK(g.t.val),dv(g.t.val,p?.t.val,'%',lab),split(g.o.val,g.a.val,fK,1))}</div>`;
   /* 2. Fila de recuperação */
-  let rl=recovery();if(S.mine)rl=rl.filter(l=>l.resp===USERS.atendente);if(S.recTipo)rl=rl.filter(l=>l.tipo===S.recTipo);
+  let rl=recovery();if(S.mine)rl=rl.filter(l=>meuLead(l));if(S.recTipo)rl=rl.filter(l=>l.tipo===S.recTipo);
   rl.sort((a,b)=>b.value-a.value);const top=rl.slice(0,10);const semR=rl.filter(l=>!l.resp);
   const fila=`<div class="card"><div class="bh"><div><h2><span class="num">1</span>Recuperar os maiores valores</h2>
      <p class="note">Orçamentos e agendamentos que ainda podem fechar, do maior valor para o menor. Objetivo: trabalhar de cima para baixo até zerar a lista.</p></div>
@@ -861,7 +861,7 @@ V.hoje=()=>{
      <div><div class="tname">${esc(l.name)} <span class="pill" style="background:color-mix(in srgb,${TIPO[l.tipo][2]} 16%,transparent);color:${TIPO[l.tipo][2]}">${TIPO[l.tipo][0]}</span> ${stagePill(l.stage)}</div>
      <div class="tmeta"><b class="why">${esc(why(l))}</b> · ${esc([...new Set(l.exams)].join(' + '))} · ${esc(l.resp?short(l.resp):'sem responsável')}</div>
      <div class="tmeta">Fazer agora: <b>${s?esc(s.label):'—'}</b>${s&&s.msg?' (Msg '+s.msg+')':''}${late?` <span class="pill p-bad">atrasado ${-s.due} d</span>`:''}</div></div>
-     <div class="rv">${fBRL(l.value)}</div><button class="btn ${i<3?'pri':'ghost'}" data-lead="${l.id}">Recuperar</button></div>`}).join('')||'<p class="note">Nada para recuperar neste recorte.</p>'}</div>
+     <div class="rv">${fBRL(l.value)}</div><button class="btn ${i<3?'pri':'ghost'}" data-lead="${l.id}">Recuperar</button></div>`}).join('')||(S.mine?`<p class="note">Você (${esc(USERS.atendente)}) não é responsável por nenhum lead desta lista. Clique em <b>Time</b> para ver todos.</p>`:'<p class="note">Nada para recuperar neste recorte.</p>')}</div>
    <div class="filters mt">${rl.length>10?`<button class="btn sm" data-list="recup">Ver os ${fInt(rl.length)} leads</button>`:''}${S.role!=='atendente'&&semR.length?`<span class="note">${fInt(semR.length)} desta lista sem responsável (${fK(sum(semR))})</span><button class="btn sm" data-distribute>Distribuir pela menor carteira</button>`:''}</div></div>`;
   /* 3. Pipeline por etapa */
   const sn=snap('');const st=ACTIVE.map(s=>{const L=sn.active.filter(l=>l.stage===s);const o=L.filter(l=>l.tipo==='orcamento'),a=L.filter(l=>l.tipo==='agendamento');
@@ -1414,7 +1414,7 @@ function listFor(k){const sn=snap();const act=sn.active.concat(base(null).filter
   const by={noshow:['No-shows e comparecimentos',sn.active.filter(l=>nextStep(l)?.prio===1)],esfria:['Orçamentos com passo nas próximas 48 h',sn.pipe.filter(l=>{const s=nextStep(l);return s&&s.due>=0&&s.due<=2&&l.value>=300})],prazo:['Acima do prazo da etapa',sn.pipe.filter(overLimit)],late:['Passos atrasados',sn.late],semresp:['Leads ativos sem responsável',sn.active.filter(l=>!l.resp)],caros:['Orçamentos de R$ 1.000+ parados há 3 dias ou mais',sn.pipe.filter(l=>l.value>=1000&&daysInStage(l)>=3)],
    esf:['Podem esfriar nas próximas 48 h',sn.pipe.filter(l=>{const s=nextStep(l);return s&&s.due>=0&&s.due<=2&&LIMIT[l.stage]!=null&&daysInStage(l)>=LIMIT[l.stage]-2})],
    dRisk:['Risco · atrasados ou fora do prazo',sn.pipe.filter(l=>overLimit(l)||(nextStep(l)?.due??1)<0)],dAtt:['Atenção · vence em até 2 dias',sn.pipe.filter(l=>!(overLimit(l)||(nextStep(l)?.due??1)<0)&&(nextStep(l)?.due??9)<=2)],dOpp:['Oportunidade · em dia',sn.pipe.filter(l=>!(overLimit(l)||(nextStep(l)?.due??1)<0)&&!((nextStep(l)?.due??9)<=2)&&['Em negociação','Agendado'].includes(l.stage))],
-   recup:['Recuperar · maiores valores',(()=>{let r=recovery();if(S.mine)r=r.filter(l=>l.resp===USERS.atendente);if(S.recTipo)r=r.filter(l=>l.tipo===S.recTipo);return r})()],
+   recup:['Recuperar · maiores valores',(()=>{let r=recovery();if(S.mine)r=r.filter(l=>meuLead(l));if(S.recTipo)r=r.filter(l=>l.tipo===S.recTipo);return r})()],
    semcont:['Leads que nunca receberam contato',base(win(S.period),'').filter(l=>l.contactDay==null&&!l.convType&&l.stage!=='Descarte'&&l.d0<0)],
    tarde:['Contatados depois de 1 dia',base(win(S.period),'').filter(l=>l.contactDay!=null&&l.contactDay-l.d0>1)],
    reat:['Na janela de reativação',base(null).filter(l=>l.stage==='Descarte'&&-l.discardDay>=30&&-l.discardDay<=60)]};
@@ -1445,7 +1445,7 @@ function pipeHost(){if(PIPEV1)return PIPEV1;const w=document.createElement('div'
   w.appendChild(f);document.body.appendChild(w);PIPEV1={w,f,modal:false};return PIPEV1}
 function posPipe(){const slot=document.getElementById('pipeSlot');if(!slot){if(PIPEV1&&!PIPEV1.modal)PIPEV1.w.style.display='none';return}
   const P=pipeHost();if(P.modal)return;const top0=slot.getBoundingClientRect().top;slot.style.height=Math.max(520,innerHeight-Math.max(top0,0)-12)+'px';
-  const r=slot.getBoundingClientRect();P.w.style.cssText=`position:absolute;z-index:5;display:block;left:${r.left+scrollX}px;top:${r.top+scrollY}px;width:${r.width}px;height:${r.height}px`;
+  const r=slot.getBoundingClientRect();const mn=(document.querySelector('main')||slot).getBoundingClientRect();P.w.style.cssText=`position:absolute;z-index:5;display:block;left:${mn.left+scrollX}px;top:${r.top+scrollY}px;width:${mn.width}px;height:${r.height}px`;
   try{P.f.contentWindow.postMessage({clinexEmbed:'tema',dark:isDark()},location.origin==='null'?'*':location.origin)}catch(_){}}
 window.addEventListener('resize',()=>posPipe());window.addEventListener('scroll',()=>{if(PIPEV1&&!PIPEV1.modal&&document.getElementById('pipeSlot'))posPipe()},{passive:true});
 window.addEventListener('message',e=>{const d=e.data||{};if(d.clinexEmbed!=='modal'||!PIPEV1||e.source!==PIPEV1.f.contentWindow)return;
@@ -1603,7 +1603,9 @@ async function carregar(){const pm=recarregarMgr();
   if(!carregar.feito){S.team=new Set(TEAM);S.ex.m=HOJE0[1]}else for(const t of TEAM)if(!S.team.has(t))S.team.add(t);
   await pm;carregar.feito=true;CARREGADO_EM=new Date();
 }
-let CARREGADO_EM=null;let ENTRADAS=[];
+let CARREGADO_EM=null;
+const normNome=t=>String(t||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().replace(/\s+/g,' ').trim();
+function meuLead(l){const a=normNome(l.resp),b=normNome(USERS.atendente);if(!a||!b)return false;return a===b||a.startsWith(b+' ')||b.startsWith(a+' ')}let ENTRADAS=[];
 renderTopbar();
 $('#view').innerHTML='<div class="card" style="margin-top:24px"><h2>Carregando os leads do CRM…</h2><p class="note">Lendo os dados reais do CRM e do Clinilink.</p></div>';
 carregar().then(()=>{fromHash();if(!canSee(S.view))S.view='hoje';render();try{parent.postMessage({clinex:'ready'},'*')}catch(_){}
