@@ -39,6 +39,7 @@ const CASOS: Record<string, string[]> = {
   adCompleto: ['[ad:Dermatologista por R$100]', 'Olá! Tenho interesse e queria mais informações, por favor.', 'quinta fica bom', 'Ana Paula Ribeiro Costa 14/06/1992, pode ser esse número', 'sim', 'feminino', 'vou pagar na recepção'],
   // TRAVA DE CADASTRO DUPLICADO (02/12): cadastro real com outro telefone e nome escrito diferente -> pergunta "é você?"
   dupSim: ['quero marcar clinico geral', 'guamá', 'é nova', 'o primeiro', 'Renato Giovani Valente 08/07/1999, pode ser esse número', 'sim, sou eu', 'masculino', 'na recepção'],
+  dupCurto: ['quero marcar clinico geral', 'guamá', 'é nova', 'o primeiro', 'renato giovanni 080799, pode ser esse número', 'sim, sou eu', 'na recepção'],
   dupNao: ['quero marcar clinico geral', 'guamá', 'é nova', 'o primeiro', 'Renato Giovani Valente 08/07/1999, pode ser esse número', 'não, não sou eu', 'sim, pode cadastrar', 'masculino', 'na recepção'],
   adGinecoUn: ['[ad:Ginecologista por R$100]', 'Valor?', 'prefiro no telégrafo'],
   adDermato: ['[ad:Dermatologista por R$100]', 'Valor?'],
