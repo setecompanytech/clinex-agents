@@ -8,6 +8,7 @@ import { soTelefone } from './script/engine.js';
 import { MARCAS_FIM, MARCA_ADEUS, MARCA_AGENDADO, MARCA_DUP, MARCA_MAIS, SEM_GPT, ehUrgencia, estadoDepoisDaResposta, etapa, handoffDuro, responder, type Pos, type Result, type State } from './script/engine.js';
 import { agendarLembrete, apagarEstado, cancelarLembrete, estadoAtivo, guardarContato, guardarEstado, guardarMemoriaIA, lerEstado, lerMemoriaIA, travarAtendimento } from '../../lib/estado.js';
 import { atenderComIA } from './ia/atender.js';
+import { anuncioDaConversa } from '../../aquisicao/anuncios.js';
 import { custoUSD, usoZero } from './ia/cerebro.js';
 import { memoriaNova, type MemoriaIA } from './ia/ferramentas.js';
 import { fonteSimulada } from './script/catalog.js';
@@ -562,10 +563,12 @@ async function responderComIA(ev: MessageReceivedEvent, history: InovstarMessage
   const ultimaImagem = [...history].reverse().find((m) => m.direction === 'in' && (m.type === 'image' || m.type === 'document'));
   const pacienteDisse = [...history].reverse().find((m) => m.direction === 'in' && m.type !== 'system' && !ehReacao(m));
   const t0IA = Date.now();
+  // veio de ANÚNCIO? conferido uma vez por atendimento, antes de a Amanda mostrar horários (a resposta fica na memória)
+  const anuncio = mem?.anuncioVisto ? undefined : Object.keys(mem?.slots ?? {}).length ? null : await anuncioDaConversa(ev, history);
   let a: Awaited<ReturnType<typeof atenderComIA>>;
   try {
     a = await atenderComIA({
-      history, titulos, telefone: ev.to, nomeContato: nome, fonte, memoria: mem,
+      history, titulos, telefone: ev.to, nomeContato: nome, fonte, memoria: mem, anuncio,
       lerComprovante: ultimaImagem ? () => lerComprovanteDe(history)(ultimaImagem._id) : undefined,
       // todas as fotos do paciente nas últimas 12 h (até 10), lidas em paralelo: o álbum do pedido médico chega uma foto por mensagem
       lerPedidos: () => Promise.all(history.filter((m) => m.direction === 'in' && (m.type === 'image' || m.type === 'document') && Date.now() - +new Date(m.createdAt) < 12 * 3600_000).slice(-10).map((m) => lerPedidoDe(history)(m._id))),

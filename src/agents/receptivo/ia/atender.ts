@@ -164,12 +164,15 @@ export async function atenderComIA(p: {
   lerComprovante?: () => Promise<Comprovante | null>;
   lerPedidos?: () => Promise<(PedidoLido | null)[]>;
   agora?: Date;
+  /** a conversa veio de anúncio (conferido uma vez por atendimento pelo agent.ts; fica na memória) */
+  anuncio?: { titulo: string; texto?: string } | null;
 }): Promise<Atendimento | null> {
   const agora = p.agora ?? new Date();
   const conversa = conversaParaModelo(p.history, p.titulos);
   while (conversa.length && conversa[conversa.length - 1].role === 'assistant') conversa.pop(); // a mensagem nova chegou antes da última resposta
   if (!conversa.length) return null;
   const mem = p.memoria?.v === 1 ? p.memoria : memoriaNova();
+  if (p.anuncio !== undefined && !mem.anuncioVisto) { mem.anuncioVisto = true; if (p.anuncio?.titulo) mem.anuncio = p.anuncio; }
   const primeiraResposta = !p.history.some((m) => m.direction === 'out' && p.titulos.some((t) => m.text?.includes(t)));
   const hoje = new Intl.DateTimeFormat('en-CA', { timeZone: env.timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(agora);
   const listaUnidades = await unidades();
@@ -188,7 +191,9 @@ export async function atenderComIA(p: {
   // RETORNO (achar o cadastro, conferir a consulta anterior): também no principal (19/11: o mini não buscava o cadastro e só repetia a pergunta da unidade)
   const retornoEmJogo = Object.values(mem.tipoConsulta ?? {}).includes('retorno') || /\bretorno\b|\bretornar\b/.test((c.textoPaciente ?? '').replace(/nao (e|eh|sou de|quero) (um |o )?retorno/g, ''));
   const etapaDeAgendar = comboEmJogo || retornoEmJogo || Object.keys(mem.slots).length > 0 || Boolean(mem.paciente) || mem.agendados.length > 0 || Boolean(mem.pix);
-  const leve = env.iaModeloOpenaiLeve && env.iaModeloOpenaiLeve !== 'off' && !etapaDeAgendar ? env.iaModeloOpenaiLeve : undefined;
+  // paciente de ANÚNCIO, até os horários serem mostrados: modelo principal (a 1ª resposta com valor + horários por unidade decide se ele agenda)
+  const anuncioAbrindo = Boolean(mem.anuncio) && !Object.keys(mem.slots).length;
+  const leve = env.iaModeloOpenaiLeve && env.iaModeloOpenaiLeve !== 'off' && !etapaDeAgendar && !anuncioAbrindo ? env.iaModeloOpenaiLeve : undefined;
   let resposta = await pensar(system, conversa, c, leve);
   // conferência: médico ou valor que não veio do Clinilink -> refaz UMA vez, obrigando a consultar; se insistir, não envia o inventado
   const doPaciente = conversa.filter((m) => m.role === 'user').map((m) => m.content).join('\n');

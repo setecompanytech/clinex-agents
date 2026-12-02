@@ -1,4 +1,5 @@
-import { contatoDoAtendimento, criarEtiqueta, empresaDoContato, etiquetarContato, getHistory, listarEtiquetas, type Etiqueta, type MessageReceivedEvent } from '../integrations/inovstar.js';
+import { contatoDoAtendimento, criarEtiqueta, empresaDoContato, etiquetarContato, getHistory, listarEtiquetas, type Etiqueta, type InovstarMessage, type MessageReceivedEvent } from '../integrations/inovstar.js';
+import { campanhaDaMensagem, listarCampanhas } from './campanhas.js';
 import { travaCurta } from '../lib/estado.js';
 import { evt } from '../lib/log.js';
 import { registrarConversaDeAnuncio } from './geral.js';
@@ -34,6 +35,35 @@ export function etiquetaDoAnuncio(ad: AdReferral, etiquetas: Etiqueta[]): Etique
     if (ok[0]) return ok[0];
   }
   return undefined;
+}
+
+export type AnuncioDaConversa = { titulo: string; texto?: string };
+const doReferral = (ad?: AdReferral): AnuncioDaConversa | null => {
+  if (!ad || (ad.sourceType && ad.sourceType !== 'ad')) return null;
+  const titulo = (ad.headline || String(ad.body ?? '').split('\n')[0] || 'Anúncio da Clinex').trim().slice(0, 120);
+  return { titulo, ...(ad.body ? { texto: ad.body.slice(0, 400) } : {}) };
+};
+
+/**
+ * A conversa veio de ANÚNCIO? Para a Amanda ir direto ao valor e aos horários (pedido do usuário em 01/12/2026).
+ * Click-to-WhatsApp: `adReferral` no evento ou na 1ª mensagem do histórico completo; link de campanha: "(ref: CODIGO)" na mensagem.
+ * Chamado uma vez por atendimento (o resultado fica na memória da IA). No máximo 4 s; erro = não é anúncio (nunca atrapalha).
+ */
+export async function anuncioDaConversa(ev: MessageReceivedEvent, history: InovstarMessage[]): Promise<AnuncioDaConversa | null> {
+  const direto = doReferral(ev.adReferral as AdReferral | undefined);
+  if (direto) return direto;
+  const buscar = async (): Promise<AnuncioDaConversa | null> => {
+    const doPaciente = history.filter((m) => m.direction === 'in').map((m) => m.text ?? '').join('\n');
+    if (/\(ref:/i.test(doPaciente)) {
+      const achou = campanhaDaMensagem(doPaciente, await listarCampanhas());
+      if (achou) return { titulo: achou.campanha.nome, ...(achou.campanha.mensagem ? { texto: achou.campanha.mensagem } : {}) };
+    }
+    const { messages } = await getHistory(ev.attendanceId, 10, true);
+    const m = messages.find((x) => x.direction === 'in' && (x as { adReferral?: AdReferral }).adReferral) as { adReferral?: AdReferral } | undefined;
+    return doReferral(m?.adReferral);
+  };
+  try { return await Promise.race([buscar(), new Promise<null>((ok) => setTimeout(() => ok(null), 4000))]); }
+  catch { return null; }
 }
 
 let empresa: string | undefined = process.env.INOVSTAR_COMPANY_ID || undefined;
