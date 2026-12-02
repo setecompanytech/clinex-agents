@@ -1,9 +1,13 @@
 import type { Estado } from './banco.js';
-import { acompanharCard, acompanharCardTrabalho, ultimoMovimentoDoLead, vistaDoLead, type EventoLead, type Lead } from './motor.js';
+import { acompanharCard, acompanharCardTrabalho, aplicar, ultimoMovimentoDoLead, vistaDoLead, type EventoLead, type Lead } from './motor.js';
 import { etapaDoItem, itemDaEtapa } from './conferencia.js';
 import type { Status } from './modelo.js';
 import { classeDaEtapa, etapaDe, moverCard } from './pipeline/regras.js';
 import type { Atribuicao, Etapa, Funil } from './pipeline/tipos.js';
+import { chaveFone } from './whatsapp.js';
+
+/** Começo da nota do card de no-show que não recebeu o convite porque o mesmo número já tinha recebido por outro card. */
+export const NOTA_CONVITE_IRMAO = 'Convite de no-show já enviado a este número pelo card de ';
 
 /**
  * O lead (telas Hoje, Leads, Funil) e o card (quadro de Pipelines) são o mesmo orçamento: o que acontece em um precisa
@@ -66,12 +70,25 @@ const quandoDoCard = (a: Atribuicao) => (a.historico.length > 1 ? Date.parse(a.e
 export function alinharCardsELeads(estado: Estado, agora: Date): { leads: number; cards: number } {
   let leads = 0, cards = 0;
   const atribs = new Map(estado.pipelines.atribuicoes.map((a) => [a.cardId, a]));
+  // mesmo número com mais de uma falta (a mesma pessoa em vários exames, ou alguém da família que marcou para outros): a IA manda o
+  // convite uma vez só (não repete o modelo ao número em 24 h). Os outros cards andam junto, com uma nota dizendo por qual card foi.
+  const conviteDoNumero = new Map<string, { nome: string; t: number }>();
+  for (const o of estado.leads) if (o.fonte === 'noshow') for (const e of o.eventos) if (e.tipo === 'contato' && e.passo === 'noshow') {
+    const t = Date.parse(e.quando) || 0, k = chaveFone(o.telefone);
+    if (agora.getTime() - t < 24 * 3_600_000 && !(conviteDoNumero.get(k)?.t ?? 0)) conviteDoNumero.set(k, { nome: o.nome, t });
+  }
   for (const l of estado.leads) {
     if (l.fonte === 'noshow') {
       // o card deles é do funil No-show e não acompanha o Fluxo; só sai da primeira coluna quando o convite de reagendar foi enviado
       const c = l.cardId ? atribs.get(l.cardId) : undefined, fn = c && estado.pipelines.funis.find((x) => x.id === c.funilId);
-      if (c && fn && c.caseStatus === 'aberto' && fn.stages[1] && c.stageId === fn.stages[0].id && l.eventos.some((e) => e.tipo === 'contato' && e.passo === 'noshow')) {
-        try { if (moverCard(c, fn, fn.stages[1].id, agora, { por: 'CRM (lead)', manual: false })) cards++; } catch { /* o card fica onde está */ }
+      if (c && fn && c.caseStatus === 'aberto' && fn.stages[1] && c.stageId === fn.stages[0].id) {
+        const irmao = !l.eventos.some((e) => e.tipo === 'contato') ? conviteDoNumero.get(chaveFone(l.telefone)) : undefined;
+        if (irmao && !l.eventos.some((e) => e.tipo === 'nota' && e.texto.startsWith(NOTA_CONVITE_IRMAO))) {
+          aplicar(l, { tipo: 'nota', texto: `${NOTA_CONVITE_IRMAO}${irmao.nome} (mesmo telefone). A IA não manda a mesma mensagem duas vezes ao número.`, atendente: 'CRM' } as never, agora); leads++;
+        }
+        if (irmao || l.eventos.some((e) => e.tipo === 'contato' && e.passo === 'noshow')) {
+          try { if (moverCard(c, fn, fn.stages[1].id, agora, { por: 'CRM (lead)', manual: false })) cards++; } catch { /* o card fica onde está */ }
+        }
       }
       continue;
     }

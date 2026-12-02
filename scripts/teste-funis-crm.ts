@@ -391,6 +391,20 @@ teste('depois que a IA envia, o card anda: No-show sai da primeira coluna e orç
   assert.equal(movimentosPelaIA(est, [caro, f1, f2], '2026-11-02', '2026-11-02').length, 2, 'os dois movimentos são da IA CRM');
   const n = est.atribuicoes.map((a) => a.historico.length).join(); alinharCardsELeads(estado, em('2026-11-02', '09:02')); assert.equal(est.atribuicoes.map((a) => a.historico.length).join(), n, 'não fica movendo de novo');
 });
+teste('mesmo número em duas faltas: um convite só, e o outro card anda junto com uma nota', () => {
+  const est = novoEstado(); const ns = funilDestino(est, 'agendamento', AGORA);
+  ingerir(est, ns, [snap('g1'), snap('g2'), snap('g3')], AGORA);
+  const falta = (id: string, fone: string) => { const l = criarLead({ nome: id, telefone: fone, valor: 100, d0: '2026-11-01' }, AGORA); l.cardId = id; l.fonte = 'noshow'; l.status = 'negociacao'; l.noShow = true; l.statusDesde = '2026-11-02'; l.faseId = 'negociacao:2026-11-02:1'; l.pulados = ['orcamento']; return l; };
+  const g1 = falta('g1', '91981628041'), g2 = falta('g2', '(91) 98162-8041'), g3 = falta('g3', '91981628042');
+  const estado = { pipelines: est, leads: [g1, g2, g3] } as never; const t = em('2026-11-02', '08:30');
+  const col = (id: string) => ns.stages.find((e) => e.id === est.atribuicoes.find((x) => x.cardId === id)!.stageId)!.label;
+  aplicar(g1, { tipo: 'contato', canal: 'whatsapp', naoFoiRecepcao: true, passo: 'noshow', auto: true, atendente: 'IA' } as Acao, t);
+  alinharCardsELeads(estado, em('2026-11-02', '08:31'));
+  assert.equal(col('g1'), 'Retomada 1'); assert.equal(col('g2'), 'Retomada 1', 'mesmo número: anda junto'); assert.equal(col('g3'), 'No-show', 'outro número fica');
+  assert.ok(g2.eventos.some((e) => e.tipo === 'nota' && e.texto.includes('pelo card de g1')));
+  assert.equal(g2.eventos.some((e) => e.tipo === 'contato'), false, 'não inventa um contato');
+  const notas = g2.eventos.length; alinharCardsELeads(estado, em('2026-11-02', '08:40')); assert.equal(g2.eventos.length, notas, 'a nota não se repete');
+});
 teste('próximo contato no card: data do card, do retorno personalizado ou do follow-up, e pede data em Agendado e Retorno', () => {
   const hoje = '2026-11-25';
   const ag = criarLead({ nome: 'Luana', telefone: '91985048061', valor: 220, d0: '2026-11-04' }, AGORA); ag.status = 'agendado'; ag.agendamento = { data: '2026-11-30' };
