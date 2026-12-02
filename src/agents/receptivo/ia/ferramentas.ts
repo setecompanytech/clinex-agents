@@ -39,6 +39,8 @@ export type MemoriaIA = {
   retornos?: Record<string, { base: string; ultima: string; profissional?: string }>; // serviços de retorno conferidos (servico_id do retorno -> consulta anterior)
   /** a conversa veio de ANÚNCIO (Click-to-WhatsApp ou link de campanha): a Amanda vai direto ao valor e aos horários (pedido do usuário em 01/12/2026) */
   anuncio?: { titulo: string; texto?: string };
+  cadastroPendente?: { id: string; nome: string; em: number }; // cadastro parecido (mesmo nascimento) esperando o paciente dizer se é ele (em = tamanho do texto do paciente na pergunta)
+  cadastrosRecusados?: string[]; // cadastros parecidos que o paciente disse que NÃO são dele
   anuncioVisto?: boolean; // já conferiu se a conversa veio de anúncio (uma vez por atendimento)
   combosOferecidos?: { combo: string; total: string; economia: string }[]; // combos já citados (o valor deles é dado real) // serviços cujos combos já foram consultados (a sugestão é feita uma vez só)
 };
@@ -381,7 +383,7 @@ const TODAS_DEFINICOES: Def[] = [
   // 19/11/2026: retorno passou a ser com a equipe; verificar_retorno não é oferecida ao modelo (ver DEFINICOES)
   { name: 'verificar_retorno', description: 'O paciente disse que a consulta é RETORNO: confere no Clinilink a última consulta dele nessa especialidade e prepara o serviço de retorno com o mesmo profissional (devolve servico_id_retorno para ver_horarios). Precisa do paciente identificado antes (buscar_paciente).', parameters: obj({ servico_id: str('servico_id da consulta (de buscar_servico)') }, ['servico_id']) },
   { name: 'buscar_paciente', description: 'Procura o cadastro do paciente: pelo CPF (se ele mandou) ou por nome completo + data de nascimento (procura pelo telefone desta conversa e pelo telefone informado). Só mostre ao paciente o NOME encontrado, nunca outros dados.', parameters: obj({ cpf: str('11 dígitos (opcional)'), nome_completo: str('opcional'), nascimento: str('DD/MM/AAAA (opcional)'), telefone: str('telefone de contato informado pelo paciente, se for diferente deste WhatsApp (ex.: agendamento para outra pessoa, ou o número que ele usava no cadastro)') }) },
-  { name: 'agendar', description: 'Grava o agendamento de um horario_id oferecido. Paciente já encontrado: só confirme que é ele. Paciente novo: precisa de nome completo, data de nascimento e sexo (CPF é opcional). O telefone de contato do paciente é obrigatório: peça (para o próprio paciente, ofereça este WhatsApp; para outra pessoa, o telefone dela). Só chame depois de o paciente confirmar o horário E dizer como vai pagar (na recepção ou pix). Pix: só depois de conferir_comprovante confirmar o comprovante.', parameters: obj({ horario_id: str('horario_id escolhido'), nome_completo: str('nome completo do paciente'), nascimento: str('DD/MM/AAAA'), sexo: { type: 'string', enum: ['feminino', 'masculino'] }, cpf: str('CPF do paciente: OBRIGATÓRIO quando o pagamento é pix; opcional nos outros casos'), nome_confirmado: { type: 'boolean', description: 'paciente novo: true só depois de o paciente confirmar o nome completo que vai para o cadastro' }, telefone: str('telefone de contato do PACIENTE, com DDD, que ele informou ou confirmou na conversa (se disse que pode ser este WhatsApp, use o número do WhatsApp desta conversa)'), pagamento: { type: 'string', enum: ['recepcao', 'pix', 'link_credito'], description: 'como o PACIENTE disse que vai pagar (pergunte antes; nunca presuma). link_credito = cartão de crédito por link (a equipe envia o link e conclui)' } }, ['horario_id', 'nome_completo', 'nascimento', 'telefone']) },
+  { name: 'agendar', description: 'Grava o agendamento de um horario_id oferecido. Paciente já encontrado: só confirme que é ele. Paciente novo: precisa de nome completo, data de nascimento e sexo (CPF é opcional). O telefone de contato do paciente é obrigatório: peça (para o próprio paciente, ofereça este WhatsApp; para outra pessoa, o telefone dela). Só chame depois de o paciente confirmar o horário E dizer como vai pagar (na recepção ou pix). Pix: só depois de conferir_comprovante confirmar o comprovante.', parameters: obj({ horario_id: str('horario_id escolhido'), nome_completo: str('nome completo do paciente'), nascimento: str('DD/MM/AAAA'), sexo: { type: 'string', enum: ['feminino', 'masculino'] }, cpf: str('CPF do paciente: OBRIGATÓRIO quando o pagamento é pix; opcional nos outros casos'), nome_confirmado: { type: 'boolean', description: 'paciente novo: true só depois de o paciente confirmar o nome completo que vai para o cadastro' }, telefone: str('telefone de contato do PACIENTE, com DDD, que ele informou ou confirmou na conversa (se disse que pode ser este WhatsApp, use o número do WhatsApp desta conversa)'), cadastro_existente: { type: 'string', enum: ['e_o_paciente', 'nao_e_o_paciente'], description: 'resposta do paciente a "Encontrei o cadastro de X. É você?" (só quando a ferramenta pediu essa confirmação)' }, pagamento: { type: 'string', enum: ['recepcao', 'pix', 'link_credito'], description: 'como o PACIENTE disse que vai pagar (pergunte antes; nunca presuma). link_credito = cartão de crédito por link (a equipe envia o link e conclui)' } }, ['horario_id', 'nome_completo', 'nascimento', 'telefone']) },
   { name: 'orcar_exames', description: 'Monta o orçamento de exames (de laboratório ou outros) a partir dos nomes que o paciente escreveu ou que vieram do pedido médico. Devolve cada exame com o valor por unidade.', parameters: obj({ exames: { type: 'array', items: { type: 'string' }, description: 'nomes dos exames' } }, ['exames']) },
   { name: 'ler_pedido_medico', description: 'Lê as fotos e PDFs que o paciente mandou: pedido médico (devolve os exames) ou panfleto/anúncio da própria Clinex (devolve o combo destacado, o valor impresso e o que ele inclui). Use sempre que o paciente mandar foto.', parameters: obj({}) },
   { name: 'agendar_coleta', description: 'Depois do orçamento de exames, prepara o agendamento da coleta de todos os exames do orçamento juntos (devolve um servico_id para ver_horarios).', parameters: obj({}) },
@@ -431,6 +433,21 @@ const SEM_CADASTRO_RETORNO = 'Se nome, nascimento e telefone não acharem o cada
 /** O paciente já disse a unidade (ou respondeu depois de a Amanda perguntar Guamá/Telégrafo)? Regra da clínica (24/11/2026): sem a unidade não se consulta agenda. */
 const disseUnidade = (c: Contexto) => /guama|telegraf/.test(c.textoPaciente ?? '') || (/guama/.test(c.conversaTexto ?? '') && /telegraf/.test(c.conversaTexto ?? '') && /unidade/.test(c.conversaTexto ?? ''));
 const pedindoRetorno = (c: Contexto) => Object.values(c.mem.tipoConsulta ?? {}).includes('retorno') || /\bretorno\b|\bretornar\b/.test((c.textoPaciente ?? '').replace(/nao (e|eh|sou de|quero) (um |o )?retorno/g, ''));
+
+/**
+ * Cadastro parecido esperando a resposta a "Encontrei o cadastro de X. É você?": o próprio código lê a resposta do paciente
+ * (teste 02/12: ele disse "não, não sou eu" e o modelo buscou de novo e repetiu a pergunta). "Não" = cadastro recusado (pode criar novo);
+ * "sim" = usa o cadastro. Também aceita a resposta que o modelo passar em agendar (cadastro_existente).
+ */
+function resolverCadastroPendente(c: Contexto, resposta?: unknown): void {
+  const pend = c.mem.cadastroPendente;
+  if (!pend || (c.textoPaciente ?? '').length <= pend.em) return;
+  const ult = c.ultimaDoPaciente ?? '';
+  const nao = resposta === 'nao_e_o_paciente' || /\bnao\b|outra pessoa|engano/.test(ult);
+  const sim = resposta === 'e_o_paciente' || /\b(sim|sou eu|sou|isso|exato|correto|certo|e eu|e ele|e ela|esse mesmo|essa mesma)\b/.test(ult);
+  if (nao) { (c.mem.cadastrosRecusados ??= []).push(pend.id); c.mem.cadastroPendente = undefined; if (c.mem.paciente?.id === pend.id) c.mem.paciente = undefined; }
+  else if (sim) { c.mem.paciente = { id: pend.id, nome: pend.nome }; c.mem.cadastroPendente = undefined; }
+}
 
 // ------------------------------------------------------------------------------------------------ execução
 export async function executar(nome: string, args: any, c: Contexto): Promise<unknown> {
@@ -564,6 +581,9 @@ export async function executar(nome: string, args: any, c: Contexto): Promise<un
         return { encontrado: true, ultima_consulta: ultima, servico_id_retorno: rs.id, unidades_com_agenda: rs.unidades.map((u) => u.nome), orientacao: 'É RETORNO, sem custo. Diga que encontrou a consulta (data e profissional) e chame ver_horarios com o servico_id_retorno (agenda do mesmo profissional). No retorno NÃO cite valor e NÃO pergunte forma de pagamento.' };
       }
       case 'buscar_paciente': {
+        resolverCadastroPendente(c);
+        if (c.mem.cadastroPendente) return { aguardando: true, orientacao: `Ainda falta o paciente responder se é ele: pergunte "Encontrei o cadastro de ${c.mem.cadastroPendente.nome}. É você?" e espere.` };
+        if (c.mem.paciente?.id && args.nome_completo && mesmoCadastro(c.mem.paciente, String(args.nome_completo), isoNascimento(args.nascimento))) return { encontrado: true, nome: c.mem.paciente.nome, orientacao: 'Este cadastro já foi confirmado nesta conversa: use-o no agendar (não pergunte de novo).' };
         const cpf = String(args.cpf ?? '').replace(/\D/g, '');
         if (cpf) {
           if (!cpfValido(cpf)) return { erro: 'CPF inválido: peça para conferir os números' };
@@ -576,7 +596,9 @@ export async function executar(nome: string, args: any, c: Contexto): Promise<un
           const nascIso = isoNascimento(args.nascimento);
           if (!nascIso) return { erro: 'data de nascimento inválida: peça para conferir (dia/mês/ano)' };
           const p = await f.pacientePorDados({ nome: String(args.nome_completo), nascimento: nascIso, telefones: telefonesDoPaciente(c, args.telefone) });
-          if (p) { c.mem.paciente = { id: p.id, nome: p.nome, nascimento: nascIso }; return { encontrado: true, nome: p.nome, orientacao: 'Confirme só o nome com o paciente. Se for ele, use ESTE cadastro no agendar (não cadastre de novo).' }; }
+          // REGRA DO USUÁRIO (02/12/2026): mesmo telefone + mesmo nascimento + nome parecido = é ele, usa direto; só nome parecido + nascimento = o paciente confirma
+          if (p?.id && p.porTelefone) { c.mem.paciente = { id: p.id, nome: p.nome, nascimento: nascIso }; return { encontrado: true, nome: p.nome, mesmo_telefone: true, orientacao: 'Cadastro encontrado com o MESMO telefone, nome e nascimento: é este paciente. Use este cadastro no agendar, sem perguntar se é ele e sem cadastrar de novo.' }; }
+          if (p?.id && !(c.mem.cadastrosRecusados ?? []).includes(p.id)) { c.mem.cadastroPendente = { id: p.id, nome: p.nome, em: (c.textoPaciente ?? '').length }; return { encontrado: true, nome: p.nome, precisa_confirmar: true, orientacao: `Achei um cadastro com nome parecido e a mesma data de nascimento, com outro telefone. Pergunte ao paciente: "Encontrei o cadastro de ${p.nome}. É você?" (só o nome, nenhum outro dado). Quando ele responder, chame agendar com cadastro_existente=e_o_paciente (sim) ou nao_e_o_paciente (não; aí é cadastro novo).` }; }
           // RETORNO: quem pede retorno JÁ é paciente; o cadastro pode estar com outro telefone (caso real 19/11, Josiane: nome e nascimento certos,
           // WhatsApp diferente do telefone do cadastro). Pede o CPF para localizar; nunca abre cadastro novo nesse caso.
           c.mem.buscouSemAchar = true;
@@ -635,14 +657,26 @@ export async function executar(nome: string, args: any, c: Contexto): Promise<un
         // caso real: "Jéssica monteiro nascimento" virou o nome do cadastro (a palavra era o rótulo do dado que ela pediu)
         const nomeCompleto = String(args.nome_completo ?? '').trim().replace(/\s+/g, ' ').replace(/(\s+(nascimento|data( de nascimento)?|nasc|cpf|telefone|celular|sexo|nome( completo)?|feminino|masculino))+$/i, '').replace(/^(nome( completo)?|paciente)\s*:?\s+/i, '').trim();
         const nasc = isoNascimento(args.nascimento) ?? '';
+        // TRAVA DE CADASTRO DUPLICADO: cadastro parecido esperando o paciente dizer se é ele
+        resolverCadastroPendente(c, args.cadastro_existente);
+        const pend = c.mem.cadastroPendente;
+        if (pend) {
+          return { erro: `NÃO agende ainda: pergunte ao paciente "Encontrei o cadastro de ${pend.nome}. É você?" e espere a resposta. Depois chame agendar com cadastro_existente=e_o_paciente (sim) ou nao_e_o_paciente (não).` };
+        }
         const conhecido = c.mem.paciente?.id && mesmoCadastro(c.mem.paciente, nomeCompleto, nasc || undefined) ? c.mem.paciente : undefined;
         if (!conhecido) {
           if (nomeCompleto.split(' ').length < 2) return { erro: 'preciso do nome completo (nome e sobrenome)' };
           if (!nasc) return { erro: 'data de nascimento inválida: peça para o paciente conferir (dia/mês/ano)' };
           // paciente pode já existir pelo telefone + nome + nascimento (procura ANTES de pensar em cadastro novo)
           const achado = f.pacientePorDados ? await f.pacientePorDados({ nome: nomeCompleto, nascimento: nasc, telefones: telefonesDoPaciente(c, args.telefone) }).catch(() => null) : null;
-          if (!achado) c.mem.buscouSemAchar = true;
-          if (achado) c.mem.paciente = { id: achado.id, nome: achado.nome, nascimento: nasc };
+          const recusado = Boolean(achado?.id && (c.mem.cadastrosRecusados ?? []).includes(achado.id));
+          if (!achado || recusado) c.mem.buscouSemAchar = true;
+          if (achado?.id && !recusado && !achado.porTelefone) {
+            // nome parecido + mesmo nascimento com OUTRO telefone: o paciente confirma antes (regra do usuário, 02/12/2026)
+            c.mem.cadastroPendente = { id: achado.id, nome: achado.nome, em: (c.textoPaciente ?? '').length };
+            return { erro: `NÃO agende ainda: achei um cadastro com nome parecido e a mesma data de nascimento. Pergunte ao paciente "Encontrei o cadastro de ${achado.nome}. É você?" (só o nome) e espere a resposta. Depois chame agendar com cadastro_existente=e_o_paciente (sim) ou nao_e_o_paciente (não).` };
+          }
+          if (achado && !recusado) c.mem.paciente = { id: achado.id, nome: achado.nome, nascimento: nasc };
           else {
             if (args.nome_confirmado !== true) return { erro: `paciente NOVO: antes de cadastrar, confirme o nome com o paciente ("Vou cadastrar como ${nomeCompleto}, está certo?"). Só chame agendar de novo com nome_confirmado=true depois que ele confirmar.` };
             if (!args.sexo) return { erro: 'preciso do sexo do paciente (feminino ou masculino) para o cadastro: pergunte com respeito' };
@@ -665,10 +699,20 @@ export async function executar(nome: string, args: any, c: Contexto): Promise<un
           observacao: ['Agendado pela Amanda (IA) via WhatsApp', sv.retorno ? `RETORNO (sem custo) da consulta de ${(c.mem.retornos?.[sv.id]?.ultima ?? '').split('-').reverse().join('/')}${c.mem.retornos?.[sv.id]?.profissional ? ` com ${c.mem.retornos[sv.id].profissional}` : ''}, conferido pela Amanda` : comercial ? 'Forma de pagamento: a combinar com a equipe' : args.pagamento === 'pix' ? `Pago por pix${c.mem.pix?.valor ? ` (R$ ${c.mem.pix.valor.toFixed(2).replace('.', ',')})` : ''}, comprovante recebido no WhatsApp` : 'Pagamento na recepção'].join('. '),
           comboId: sv.combo?.id ?? c.mem.etapas?.[g.servicoId]?.combo,
           orcamento: c.mem.orcamentosCombo?.[sv.combo?.id ?? c.mem.etapas?.[g.servicoId]?.combo ?? ''],
+          telefonesBusca: telefonesDoPaciente(c, args.telefone), cadastrosRecusados: c.mem.cadastrosRecusados,
         });
         if (r.ok && r.orcamento) (c.mem.orcamentosCombo ??= {})[r.orcamento.comboId] = r.orcamento;
         if (!r.ok) {
           evt('erro', { mensagem: `IA agendar: ${r.codigo} ${r.motivo}`.slice(0, 200) });
+          // TRAVA DE CADASTRO DUPLICADO (última conferência antes de cadastrar): cadastro parecido -> o paciente confirma; sem conseguir conferir -> equipe
+          if (r.codigo === 'CONFIRMAR_CADASTRO' && r.candidato) {
+            c.mem.cadastroPendente = { ...r.candidato, em: (c.textoPaciente ?? '').length };
+            return { erro: `NÃO agendado ainda: já existe um cadastro com a mesma data de nascimento e nome parecido. Pergunte ao paciente "Encontrei o cadastro de ${r.candidato.nome}. É você?" (só o nome) e espere a resposta. Depois chame agendar de novo com cadastro_existente=e_o_paciente (sim) ou nao_e_o_paciente (não).` };
+          }
+          if (r.codigo === 'CONFERIR_CADASTRO') {
+            c.saida.handoff = { motivo: `Agendamento NÃO gravado: antes de cadastrar paciente novo a Amanda não conseguiu conferir se ele já tem cadastro (${r.motivo}). Conferir o cadastro de ${nomeCompleto} (nasc. ${String(args.nascimento ?? '')}) e agendar: ${sv.frase} no ${un.nome}, ${dataFalada(g.slot.ymd, hoje)}, ${g.slot.turno} a partir das ${g.slot.inicio}${g.slot.profissional ? `, com ${g.slot.profissional}` : ''}.` };
+            return { erro: 'não consegui conferir o cadastro agora; a equipe vai finalizar o agendamento. Avise o paciente numa frase curta (sem dizer que ficou agendado).' };
+          }
           if (r.incerto) { c.saida.handoff = { motivo: `ATENÇÃO: a reserva pode ou não ter sido gravada (${r.codigo}). Conferir no Clinilink: ${sv.frase} no ${un.nome}, ${g.slot.ymd} ${g.slot.turno}, paciente ${nomeCompleto}.` }; return { erro: 'não deu para confirmar a gravação; a equipe vai conferir. Avise o paciente.' }; }
           if (r.codigo === 'SERVICO_DUPLICADO_NO_DIA') return { erro: 'o paciente já tem este serviço agendado neste dia. Explique e pergunte se quer outro dia.' };
           if (r.codigo === 'SEM_VAGA_AGORA' || r.codigo === 'HORARIO_OCUPADO') return { erro: 'a vaga acabou de ser preenchida: ofereça outro horário (ver_horarios).' };

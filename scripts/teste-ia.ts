@@ -7,14 +7,23 @@ const require = createRequire(import.meta.url);
 import type { InovstarMessage } from '../src/integrations/inovstar.js';
 import { atenderComIA } from '../src/agents/receptivo/ia/atender.js';
 import type { MemoriaIA } from '../src/agents/receptivo/ia/ferramentas.js';
-import { fonteClinilink } from '../src/agents/receptivo/script/clinilinkFonte.js';
+import { cadastroExistente, fonteClinilink } from '../src/agents/receptivo/script/clinilinkFonte.js';
 import type { Fonte } from '../src/agents/receptivo/script/catalog.js';
 
 const TITULO = '*Amanda S. (Clinex):*';
 const fonte: Fonte = {
   ...fonteClinilink,
   async gerarOS(id) { console.log(`   [gerarOS] agendamento=${id}`); return { ok: true, id: "os-teste-1" }; },
-  async reservar(p) { console.log(`   [reservar] combo=${p.comboId ?? "-"} itens=${(p.servico.combo?.itens ?? []).map((i) => i.nome).join("+") || "-"} proc=${p.servico.nome} paciente=${p.pacienteId ?? "novo"} cadastro=${JSON.stringify(p.cadastro ?? null)}`); return { ok: true, hora: p.slot.inicio, cadastrou: !p.pacienteId, pacienteId: p.pacienteId ?? 'novo-123', agendamentoId: 'ag-teste-1', profissional: p.slot.profissional, profissionalBruto: p.slot.profissionalBruto }; },
+  async reservar(p) {
+    // a TRAVA DE CADASTRO DUPLICADO de verdade (só leitura no Clinilink) antes do cadastro falso
+    if (!p.pacienteId && p.cadastro) {
+      const ex = await cadastroExistente({ nome: p.cadastro.nome, nascimento: p.cadastro.nascimento, cpf: p.cpf, telefones: [...(p.telefonesBusca ?? []), p.cadastro.telefone], recusados: p.cadastrosRecusados });
+      console.log(`   [trava de cadastro] ${JSON.stringify(ex)}`);
+      if (ex && 'confirmar' in ex) return { ok: false, codigo: 'CONFIRMAR_CADASTRO', motivo: 'parecido', candidato: ex.confirmar };
+      if (ex && 'conferir' in ex) return { ok: false, codigo: 'CONFERIR_CADASTRO', motivo: ex.conferir };
+      if (ex && 'usar' in ex) p = { ...p, pacienteId: ex.usar, cadastro: undefined };
+    }
+    console.log(`   [reservar] combo=${p.comboId ?? "-"} itens=${(p.servico.combo?.itens ?? []).map((i) => i.nome).join("+") || "-"} proc=${p.servico.nome} paciente=${p.pacienteId ?? "novo"} cadastro=${JSON.stringify(p.cadastro ?? null)}`); return { ok: true, hora: p.slot.inicio, cadastrou: !p.pacienteId, pacienteId: p.pacienteId ?? 'novo-123', agendamentoId: 'ag-teste-1', profissional: p.slot.profissional, profissionalBruto: p.slot.profissionalBruto }; },
 };
 
 const CASOS: Record<string, string[]> = {
@@ -28,6 +37,9 @@ const CASOS: Record<string, string[]> = {
   // paciente de ANÚNCIO (01/12): 1ª resposta já com valor + horários por unidade, sem perguntar unidade nem nova/retorno
   adUro: ['[ad:Urologista por R$150]', 'Olá! Quero mais informações sobre o anúncio.', 'o de sábado'],
   adCompleto: ['[ad:Dermatologista por R$100]', 'Olá! Tenho interesse e queria mais informações, por favor.', 'quinta fica bom', 'Ana Paula Ribeiro Costa 14/06/1992, pode ser esse número', 'sim', 'feminino', 'vou pagar na recepção'],
+  // TRAVA DE CADASTRO DUPLICADO (02/12): cadastro real com outro telefone e nome escrito diferente -> pergunta "é você?"
+  dupSim: ['quero marcar clinico geral', 'guamá', 'é nova', 'o primeiro', 'Renato Giovani Valente 08/07/1999, pode ser esse número', 'sim, sou eu', 'masculino', 'na recepção'],
+  dupNao: ['quero marcar clinico geral', 'guamá', 'é nova', 'o primeiro', 'Renato Giovani Valente 08/07/1999, pode ser esse número', 'não, não sou eu', 'sim, pode cadastrar', 'masculino', 'na recepção'],
   adGinecoUn: ['[ad:Ginecologista por R$100]', 'Valor?', 'prefiro no telégrafo'],
   adDermato: ['[ad:Dermatologista por R$100]', 'Valor?'],
   adEndo: ['[ad:Endocrinologista por R$200]', 'Olá, gostaria de agendar', 'tem no telégrafo?'],

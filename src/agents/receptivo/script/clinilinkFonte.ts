@@ -490,12 +490,56 @@ export function formasDoTelefone(telefone: string): string[] {
   return [...new Set([d, `55${d}`, ...(outra ? [outra, `55${outra}`] : [])])];
 }
 
-/** Paciente já cadastrado, ou cria agora (CPF_DUPLICADO devolve o existente). */
+/**
+ * TRAVA DE CADASTRO DUPLICADO (regra do usuário, 02/12/2026: "em hipótese alguma deve existir duplicidade de cadastros de paciente").
+ * Conferência obrigatória antes de QUALQUER cadastro novo (avulso, combo, nova tentativa depois de falha ou de gravação incerta):
+ *  - CPF já cadastrado: usa esse cadastro.
+ *  - MESMO TELEFONE + MESMO NASCIMENTO + nome igual/parecido: usa o cadastro existente direto, sem perguntar.
+ *  - mesmo telefone + mesmo nascimento com nome diferente, ou nome parecido (2+ palavras) + mesmo nascimento com outro telefone:
+ *    o paciente confirma ("Encontrei o cadastro de X. É você?"); se disser que não (id em `recusados`), cria novo.
+ *  - busca que falhou: NÃO cadastra (sem conferir, não cria).
+ */
+export async function cadastroExistente(d: { nome: string; nascimento: string; cpf?: string; telefones: string[]; recusados?: string[] }):
+  Promise<{ usar: string } | { confirmar: { id: string; nome: string } } | { conferir: string } | null> {
+  const fora = new Set(d.recusados ?? []);
+  try {
+    if (d.cpf) { const l = await getPacientePorCpf(d.cpf); if (l[0]) return { usar: l[0].id }; }
+    const formas = [...new Set(d.telefones.flatMap(formasDoTelefone))];
+    const porTel = [...new Map((await emLotes(formas, 2, getPacientesPorTelefone)).flat().map((p) => [p.id, p])).values()].filter((p) => !fora.has(p.id));
+    const mesmoNasc = (p: Paciente) => p.dataNascimento?.slice(0, 10) === d.nascimento;
+    // mesmo telefone + mesmo nascimento + nome parecido: é ele (melhorPaciente: empate = não dá para saber)
+    const certo = melhorPaciente(porTel.filter(mesmoNasc), d.nome, d.nascimento);
+    if (certo) return { usar: certo.id };
+    const telNasc = porTel.filter(mesmoNasc);
+    if (telNasc.length) return { confirmar: { id: telNasc[0].id, nome: titulo(telNasc[0].nome) } };
+    // cadastro antigo sem nascimento, mesmo telefone e nome bem parecido (2+ palavras): é ele
+    const semNasc = porTel.filter((p) => !p.dataNascimento && palavrasEmComum(d.nome, p.nome) >= 2);
+    if (semNasc.length === 1) return { usar: semNasc[0].id };
+    if (semNasc.length > 1) return { conferir: 'mais de um cadastro parecido com este telefone' };
+    // outro telefone: nome parecido (2+ palavras) e mesmo nascimento -> o paciente confirma se é ele
+    const porNome = (await getPacientesPorNomeNascimento(d.nome, d.nascimento)).filter((p) => !fora.has(p.id) && mesmoNasc(p) && palavrasEmComum(d.nome, p.nome) >= 2);
+    if (porNome.length) {
+      const melhor = Math.max(...porNome.map((p) => palavrasEmComum(d.nome, p.nome)));
+      const p = porNome.find((x) => palavrasEmComum(d.nome, x.nome) === melhor)!; // a API ordena por criação: o mais antigo
+      return { confirmar: { id: p.id, nome: titulo(p.nome) } };
+    }
+    return null;
+  } catch (e) {
+    return { conferir: `não consegui conferir no Clinilink se o paciente já tem cadastro (${(e as Error).message.slice(0, 80)})` };
+  }
+}
+
+/** Paciente já cadastrado, ou cria agora (CPF_DUPLICADO devolve o existente). Antes de criar, sempre a TRAVA DE CADASTRO DUPLICADO. */
 async function garantirPaciente(p: PedidoReserva): Promise<{ pacienteId: string; cadastrou: boolean } | { erro: ResultadoReserva }> {
   let pacienteId = p.pacienteId; let cadastrou = false;
   if (!pacienteId) {
     if (!p.cadastro) return { erro: { ok: false, codigo: 'SEM_DADOS', motivo: 'faltam dados do cadastro' } };
     const c = p.cadastro;
+    const ex = await cadastroExistente({ nome: c.nome, nascimento: c.nascimento, cpf: p.cpf, telefones: [...(p.telefonesBusca ?? []), c.telefone].filter(Boolean), recusados: p.cadastrosRecusados });
+    evt('cadastro_conferido', { resultado: !ex ? 'novo' : 'usar' in ex ? 'existente' : 'confirmar' in ex ? 'confirmar' : 'conferir' });
+    if (ex && 'confirmar' in ex) return { erro: { ok: false, codigo: 'CONFIRMAR_CADASTRO', motivo: 'há um cadastro com o mesmo nascimento e nome parecido', candidato: ex.confirmar } };
+    if (ex && 'conferir' in ex) return { erro: { ok: false, codigo: 'CONFERIR_CADASTRO', motivo: ex.conferir } };
+    if (ex && 'usar' in ex) return { pacienteId: ex.usar, cadastrou: false };
     const r = await criarPaciente({ nome: c.nome, cpf: p.cpf, dataNascimento: c.nascimento, sexo: c.sexo, telefone: c.telefone && soTelefone(c.telefone) });
     if (r.ok) { pacienteId = r.dados.paciente?.id ?? r.dados.id; cadastrou = true; }
     else if (r.codigo === 'CPF_DUPLICADO' && r.corpo?.pacienteExistente?.id) pacienteId = r.corpo.pacienteExistente.id;
@@ -1311,7 +1355,8 @@ export const fonteClinilink: Fonte = {
       p = bons.find((x) => palavrasEmComum(nome, x.nome) === melhor) ?? null;
       if (p) evt('paciente_por_nome', { achou: true, candidatos: cands.length });
     }
-    return p ? { id: p.id, nome: titulo(p.nome), nascimento: p.dataNascimento?.slice(0, 10) || nascimento } : null;
+    const porTelefone = Boolean(p && achados.has(p.id) && p.dataNascimento?.slice(0, 10) === nascimento);
+    return p ? { id: p.id, nome: titulo(p.nome), nascimento: p.dataNascimento?.slice(0, 10) || nascimento, porTelefone } : null;
   },
 };
 

@@ -56,7 +56,7 @@ export type Descoberta =
 
 /** Um período de atendimento (ordem de chegada) numa data. `inicio` = hora em que a agenda abre. */
 export type Slot = { ymd: string; turno: Periodo; inicio: string; /** HOJE: primeira e última vaga livre a partir de agora (o paciente ouve o início da agenda; isto diz se ainda há vaga e até que horas) */ livre?: string; ultima?: string; profissional?: string; profissionalId?: string; profissionalBruto?: string; unidade?: string /* só nas listas que misturam unidades */ };
-export type PacienteInfo = { id?: string; nome: string; nascimento?: string /* YYYY-MM-DD, quando o cadastro tem */ };
+export type PacienteInfo = { id?: string; nome: string; nascimento?: string /* YYYY-MM-DD, quando o cadastro tem */; porTelefone?: boolean /* achado pelo telefone (com nascimento igual): usa direto, sem perguntar */ };
 export type AgendamentoExistente = { unidade: string; hora?: string; periodo?: Periodo; profissional?: string };
 
 export type PedidoReserva = {
@@ -66,12 +66,14 @@ export type PedidoReserva = {
   observacao?: string; // gravada no agendamento (forma de pagamento, comprovante)
   comboId?: string; // o serviço faz parte de um combo (o Clinilink liga o agendamento ao combo)
   orcamento?: OrcamentoCombo; // orçamento do combo já criado nesta conversa (as próximas etapas usam o mesmo)
+  telefonesBusca?: string[]; // telefones para conferir se o paciente já tem cadastro (o WhatsApp da conversa e o informado)
+  cadastrosRecusados?: string[]; // cadastros parecidos que o paciente disse que NÃO são dele (aí pode criar novo)
 };
 /** Orçamento do combo no Clinilink: a O.S. gerada de qualquer etapa puxa TODOS os itens do combo dele (caso real 23/11: Masculino 1, só a consulta agendada, a O.S. saiu sem os exames). */
 export type OrcamentoCombo = { id: string; comboId: string; unidadeId: string; itens: { id: string; procedimentoId: string; usado: boolean }[] };
 export type ResultadoReserva =
   | { ok: true; profissional?: string; profissionalBruto?: string; hora: string; cadastrou: boolean; pacienteId?: string; linhas?: string[]; extra?: string; agendamentoId?: string; orcamento?: OrcamentoCombo }
-  | { ok: false; codigo: string; motivo: string; incerto?: boolean; cadastrou?: boolean };
+  | { ok: false; codigo: string; motivo: string; incerto?: boolean; cadastrou?: boolean; candidato?: { id: string; nome: string } /* CONFIRMAR_CADASTRO */ };
 
 export interface Fonte {
   tipo: 'simulado' | 'clinilink';
