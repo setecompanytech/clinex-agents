@@ -315,7 +315,7 @@ async function ofertaDeAnuncio(r: any, c: Contexto): Promise<unknown> {
   return {
     ...r,
     horarios_por_unidade: ofertas,
-    orientacao_anuncio: 'PACIENTE DE ANÚNCIO: responda DIRETO, sem perguntar unidade nem se é consulta nova ou retorno. Formato: uma linha com o serviço e o valor (campo preco); linha em branco; os horários de cada unidade com o nome da unidade em negrito (*Guamá* / *Telégrafo*) e uma linha por horário, numerada em sequência que continua de uma unidade para a outra (1, 2 no Guamá; 3, 4 no Telégrafo), cada uma com dia, período, "a partir das Xh" e o profissional ("com a Dra. X"); feche com "Me responde com o número que eu já reservo pra você." Unidade com sem_vaga: não mostre. Só estas unidades e estes horários (vieram do Clinilink). Se houver preparo cadastrado, uma linha curta no fim.',
+    orientacao_anuncio: 'PACIENTE DE ANÚNCIO: responda DIRETO, sem perguntar unidade nem se é consulta nova ou retorno. Formato: uma linha com o serviço e o valor (campo preco); linha em branco; os horários de cada unidade com o nome da unidade em negrito (*Guamá* / *Telégrafo*) e uma linha por horário, numerada em sequência que continua de uma unidade para a outra (1, 2 no Guamá; 3, 4 no Telégrafo), cada uma com dia, período, "a partir das Xh" e o profissional ("com a Dra. X"); feche com "Qual fica melhor pra você?" Unidade com sem_vaga: não mostre. Só estas unidades e estes horários (vieram do Clinilink). Se houver preparo cadastrado, uma linha curta no fim.',
   };
 }
 
