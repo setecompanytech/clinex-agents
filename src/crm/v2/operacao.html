@@ -1346,10 +1346,13 @@ function act(a){
   if(a==='fuadd'){const g=k=>document.querySelector('[data-fu="'+k+'"]').value;if(!g('date'))return toast('Escolha a data do follow-up');const d=dayInput(g('date'));
     const txt='Follow-up agendado para '+fD(d)+(g('time')?' às '+g('time'):'')+(g('what').trim()?' · '+g('what').trim():'')+(g('result').trim()?' · resultado: '+g('result').trim():'');
     return enviar([{tipo:'nota',texto:txt,atendente:by}],'Follow-up agendado')}
+  /* REGRAS DO MOTOR (as mesmas da V1): podeContatar (2 tentativas por dia, janela de horário...) e o contato preso ao passo atual da cadência */
+  const RV=l._v||{passo:null,contato:{ok:true}};
+  if((a==='contato'||a==='ligacao')&&!RV.contato.ok)return toast(RV.contato.motivo||'Contato bloqueado pelas regras do CRM');
   if((a==='contato'||a==='ligacao')&&triesToday(l)>=2)return toast('Máx. 2 tentativas por dia');
   if(a==='organico')return enviar([{tipo:'recepcao',atendente:by}],'Convertido orgânico');
-  if(a==='contato'){const s=nextStep(l);return enviar([{tipo:'contato',canal:'whatsapp',naoFoiRecepcao:true,msg:s&&s.msg||undefined,atendente:by}],'Contato registrado')}
-  if(a==='ligacao')return enviar([{tipo:'contato',canal:'ligacao',naoFoiRecepcao:true,atendente:by}],'Ligação registrada');
+  if(a==='contato'||a==='ligacao'){const canal=a==='contato'?'whatsapp':'ligacao';const px=RV.passo;
+    return enviar([{tipo:'contato',canal,naoFoiRecepcao:true,passo:px?px.id:undefined,msg:px&&canal==='whatsapp'?px.msg:undefined,atendente:by}],(a==='contato'?'Contato registrado':'Ligação registrada')+(px?' · '+px.rotulo:''))}
   if(a==='respondeu')return enviar([{tipo:'resposta',atendente:by}],'Resposta registrada');
   if(a==='agendou'){$('#sub').innerHTML=`<div class="form" style="margin-top:10px"><label>Data confirmada no Clinilink<input type="date" data-m="appt" value="${isoOf(1)}" min="${isoOf(0)}"></label><button class="btn pri" data-a="agendou2">Confirmar agendamento</button></div>`;return}
   if(a==='agendou2'){const v=document.querySelector('[data-m="appt"]').value;if(!v)return toast('Escolha a data');return enviar([{tipo:'agendou',data:v,atendente:by}],'Agendamento confirmado')}
@@ -1611,7 +1614,7 @@ function go(v){if(v==='crm'){S.view='crm';try{history.replaceState(null,'','#crm
   S.view=v;document.body.classList.remove('crm');crm.setAttribute('tabindex','-1');try{history.replaceState(null,'','#'+v)}catch(_){}
   $('#side').classList.remove('open');$('#scrim').classList.remove('on');if(S.ready)ask();renderNav();paint();window.scrollTo(0,0)}
 function renderNav(){$('#nav').innerHTML=NAVI.map(([k,t,i])=>`<button class="nv ${S.view===k?'on':''}" data-go="${k}" type="button" ${S.view===k?'aria-current="page"':''}>${ico(i)}<span>${t}</span></button>`+(k==='canais'&&S.view==='canais'?`<div class="subnav">${SUBS.map(([sk,st])=>`<button class="nv sb ${S.sub===sk?'on':''}" data-sub="${sk}" type="button">${st}</button>`).join('')}</div>`:'')).join('')+
- `<div class="sp"></div><a class="nv" href="${BASE}assistente" target="_blank" rel="noopener">${ico('bot')}<span>Agente Clinex</span><span class="ext">${ico('ext',14)}</span></a><button class="nv" data-out type="button">${ico('out')}<span>Sair</span></button>`;
+ `<div class="sp"></div><a class="nv" href="${BASE}assistente" target="_blank" rel="noopener">${ico('bot')}<span>Agente Clinex</span><span class="ext">${ico('ext',14)}</span></a><a class="nv" href="/painel/crm">${ico('crm')}<span>Voltar ao CRM atual (V1)</span></a><button class="nv" data-out type="button">${ico('out')}<span>Sair</span></button>`;
  $('#thBtn').innerHTML=`${ico('sun')}<span>${isDark()?'Tema claro':'Tema escuro'}</span>`}
 function toast(t){const el=$('#toast');el.textContent=t;el.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('on'),2200)}
 
@@ -1937,7 +1940,7 @@ document.addEventListener('click',e=>{if(e.target.classList.contains('fmask')){S
   if(d.cf){S.cf=d.cf;return paint()}
   if(d.adsort){S.adSort=d.adsort;return paint()}
   if(d.per){S.per=d.per;if(S.ready)ask();return paint()}
-  if(d.out!==undefined)return toast('Sessão encerrada (simulação)');
+  if(d.out!==undefined){const ir=()=>{location.href='/painel/login'};return fetch('/painel/sair',{method:'POST',credentials:'same-origin'}).then(ir,ir)}
   if(d.theme!==undefined){document.documentElement.dataset.theme=isDark()?'light':'dark';renderNav();paint();return sendTheme()}
   if(d.burger!==undefined){$('#side').classList.toggle('open');return $('#scrim').classList.toggle('on')}});
 $('#scrim').addEventListener('click',()=>{$('#side').classList.remove('open');$('#scrim').classList.remove('on')});

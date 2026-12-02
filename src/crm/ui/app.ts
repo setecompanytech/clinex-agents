@@ -88,6 +88,8 @@ function construirChrome() {
   kids(topoDir, [
     h('button', { class: 'busca-b', type: 'button', onclick: paleta, 'aria-label': 'Buscar (Ctrl+K)' }, [ico('search', 16), h('span', { text: 'Buscar…' }), h('kbd', { text: 'Ctrl K' })]),
     euEl,
+    // CRM V2 (layout novo, /painel/crm/v2): só um atalho; a V1 continua igual
+    h('a', { class: 'btn', href: '/painel/crm/v2', title: 'Abrir a nova versão do CRM (V2)' }, [ico('bolt', 16), 'Abrir V2']),
     h('button', { class: 'btn pri', type: 'button', onclick: function () { dialogoNovoLead(); } }, [ico('plus', 16), 'Novo lead']),
     h('button', { class: 'ic-btn', type: 'button', 'aria-label': 'Alternar tema claro e escuro', onclick: function () {
       var atual = document.documentElement.getAttribute('data-theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');

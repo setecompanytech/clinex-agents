@@ -8,7 +8,7 @@
  * que é o que o histórico, o placar e as listas do protótipo reconhecem.
  */
 import type { Estado } from '../banco.js';
-import { diffDias, ehConversaoAtiva, ehEspelho, hojeDe, type Lead } from '../motor.js';
+import { diffDias, ehConversaoAtiva, ehEspelho, hojeDe, vistaDoLead, type Lead } from '../motor.js';
 import { MENSAGENS, MOTIVOS_DESCARTE, PASSOS } from '../modelo.js';
 import { responsaveis } from '../../lib/usuarios.js';
 
@@ -23,6 +23,8 @@ export type LeadV2 = {
   msgs: MsgV2[]; events: EvV2[]; checkAttend: boolean; calls: number; discount: boolean;
   fu: unknown[]; obs: string; nextDay: number | null;
   _m: { cod: string; conv: string; stars: number; prio: string };
+  /** REGRAS DO MOTOR (Rubens): o passo atual da cadência (o contato registrado na V2 vai preso a ele, como na V1) e se pode contatar agora (2 por dia, janela de horário...) */
+  _v: { passo: { id: string; rotulo: string; msg?: number; canais: string[] } | null; contato: { ok: boolean; motivo?: string } };
 };
 
 const FUSO_MS = -3 * 3600_000;
@@ -39,7 +41,7 @@ function etapaDoLead(l: Lead): string {
   return { aberto: 'Em aberto', sem_retorno: 'Sem retorno', negociacao: 'Em negociação', agendado: 'Agendado', convertido_ativo: 'Convertido ativo', convertido_organico: 'Convertido orgânico', descarte: 'Descarte' }[l.status];
 }
 
-export function leadParaV2(l: Lead, hoje: string, cards: Map<string, { codigo?: string; convenio?: string; prioridade?: string }>): LeadV2 {
+export function leadParaV2(l: Lead, agora: Date, hoje: string, cards: Map<string, { codigo?: string; convenio?: string; prioridade?: string }>): LeadV2 {
   const dia = (iso: string) => diffDias(hoje, iso.length > 10 ? hojeDe(new Date(iso)) : iso);
   const quem = (e: { atendente?: string; auto?: boolean }) => (e.auto ? 'IA CRM' : e.atendente || l.atendente || 'Sistema');
   const evs = l.eventos.filter((e) => !ehEspelho(e) || e.tipo === 'comparecimento' || e.tipo === 'recepcao' || e.tipo === 'descarte' || e.tipo === 'agendamento');
@@ -105,15 +107,23 @@ export function leadParaV2(l: Lead, hoje: string, cards: Map<string, { codigo?: 
     motivo: motivo && (MOTIVOS_DESCARTE as readonly string[]).includes(motivo) ? motivo : motivo ? 'Outro' : null, motivoTxt: motivo && !(MOTIVOS_DESCARTE as readonly string[]).includes(motivo) ? motivo : '',
     msgs, events, checkAttend: l.status === 'agendado' && apptDay !== null && apptDay < 0, calls, discount,
     fu: [], obs: l.obs ?? '', nextDay: l.retornoData ? diffDias(hoje, l.retornoData) : null,
+    _v: passoV2(l, agora),
     _m: { cod: card?.codigo ?? l.id.toUpperCase(), conv: card?.convenio || 'Particular', stars: estrelas, prio: card?.prioridade || (l.valor >= 1000 ? 'Alta' : 'Normal') },
   };
+}
+
+/** O mesmo passo que a V1 usa no diálogo de contato: o próximo da cadência, se já venceu e não é decisão. */
+function passoV2(l: Lead, agora: Date): LeadV2['_v'] {
+  const v = vistaDoLead(l, agora);
+  const px = v.proximo && !v.proximo.passo.decisao && v.proximo.situacao !== 'futura' ? v.proximo : null;
+  return { passo: px ? { id: px.passo.id, rotulo: px.passo.rotulo, msg: px.msg ?? px.passo.msg, canais: px.passo.canais } : null, contato: v.contato };
 }
 
 /** Tudo o que a tela nova precisa: leads no formato do protótipo + cadastros reais (equipe, unidades, mensagens do guia). */
 export function dadosV2(estado: Estado, agora: Date, usuario: { nome: string; perfil: string } | null) {
   const hoje = hojeDe(agora);
   const cards = new Map(estado.pipelines.atribuicoes.map((a) => [a.cardId, { codigo: a.ultimoSnapshot.codigo, convenio: a.ultimoSnapshot.convenio, prioridade: a.ultimoSnapshot.prioridade }]));
-  const leads = estado.leads.map((l) => leadParaV2(l, hoje, cards));
+  const leads = estado.leads.map((l) => leadParaV2(l, agora, hoje, cards));
   const hora = (msg: number) => Number((PASSOS.find((p) => p.msg === msg)?.hora ?? '10:00').slice(0, 2));
   const msgs = Object.fromEntries(MENSAGENS.filter((m) => m.n <= 11).map((m) => [m.n, [m.titulo, m.quando, hora(m.n), m.corpo]]));
   const meta = Object.fromEntries(MENSAGENS.filter((m) => m.situacao).map((m) => [m.n, m.situacao === 'aprovada' ? 'Aprovada' : 'Pendente']));
