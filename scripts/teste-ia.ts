@@ -33,6 +33,8 @@ const CASOS: Record<string, string[]> = {
   // caso real 30/11: combo Check-up 10 no Telégrafo virou "não é atendido no Telégrafo" (combo não tem unidade própria)
   // caso real 01/12: "temos nas duas unidades" para Raio-X de ombro (só tem no Guamá), sem consultar
   rxOmbro: ['Quanto custa um Raio-X do ombro?', 'Telégrafo'],
+  // caso real 02/12: 'ultrassom obstetrico 3D' respondido com R$ 90 (o exame comum) em vez de R$ 280 (o 3D/4D)
+  usg3d: ['Guamá', 'Quanto custa o ultrassom obstétrico 3D?'],
   betaHcg: ['Guamá', 'Qual o valor do beta hcg', 'Exame beta HCG'],
   // paciente de ANÚNCIO (01/12): 1ª resposta já com valor + horários por unidade, sem perguntar unidade nem nova/retorno
   adUro: ['[ad:Urologista por R$150]', 'Olá! Quero mais informações sobre o anúncio.', 'o de sábado'],

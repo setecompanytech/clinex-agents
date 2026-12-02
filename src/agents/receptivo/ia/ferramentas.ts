@@ -483,6 +483,9 @@ export async function executar(nome: string, args: any, c: Contexto): Promise<un
         if (d && 'servico' in d && d.servico.tipo === 'consulta' && /\b(ultra\w*|usg|ecograf\w*|raio|rx|mamograf\w*|tomograf\w*|resson\w*|doppler)\b/.test(t)) {
           return { resultado: 'nao_encontrado', orientacao: 'O paciente pediu um EXAME de imagem e não achei esse exame com esse nome. Pergunte qual exame exatamente (ex.: transvaginal, pélvica, abdome total, mamas) ou como está no pedido médico. NUNCA ofereça consulta no lugar do exame e nunca diga que o exame é feito na consulta.' };
         }
+        // TRAVA DE PREÇO: o paciente pediu 3D/4D e o serviço achado não é 3D/4D (é o exame comum, bem mais barato): nunca cita o valor dele
+        // (caso real 02/12: "ultrassom obstétrico 3D" respondido com o valor do USG obstétrico comum, R$ 90 em vez de R$ 280)
+        if (d && 'servico' in d && /\b[2-5]d\b/.test(t) && !/\b[2-5]d\b/.test(norm(d.servico.nome))) return { resultado: 'nao_encontrado', orientacao: 'O paciente pediu um exame 3D/4D e o serviço encontrado NÃO é 3D/4D. NÃO diga o valor dele. Diga que vai confirmar o valor e a agenda desse exame com a equipe e chame transferir_para_humano com o que ele pediu.' };
         return ofertaDeAnuncio(await servicoParaModelo(await descobertaParaModelo(d, c), c), c);
       }
       case 'abrir_servico': {

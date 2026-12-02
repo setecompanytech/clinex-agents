@@ -230,7 +230,9 @@ const SEM_VALOR = new Set([...STOP].filter((w) => w !== 'teste').concat(['ola', 
 for (const w of ["feira", "segunda", "terca", "quarta", "quinta", "sexta", "sabado", "domingo", "semana", "proxima", "proximo", "agendar", "agenda", "agendamento", "marcar", "horario", "horarios", "amanha", "hoje"]) SEM_VALOR.add(w);
 
 /** Palavras do pedido que podem ser parte do nome de um serviço (4+ letras, sem acento). */
-const palavrasDoPedido = (t: string) => [...new Set(juntaSiglas(t).split(/[^a-z]+/).filter((w) => (w.length >= 4 || ehSigla(w)) && !SEM_VALOR.has(w)))].slice(0, 4);
+// "3d"/"4d" (ultrassom 3D/4D) é o que distingue o exame de R$ 280 do USG obstétrico comum de R$ 90: não pode sumir (caso real 02/12: ela disse R$ 90 para o 3D)
+export const ehDimensao = (w: string) => /^[2-5]d$/.test(w);
+const palavrasDoPedido = (t: string) => [...new Set(juntaSiglas(t).split(/[^a-z0-9]+/).filter((w) => (w.length >= 4 || ehSigla(w) || ehDimensao(w)) && !/^\d+$/.test(w) && !SEM_VALOR.has(w)))].slice(0, 4);
 
 const prefixoComum = (a: string, b: string) => { let i = 0; while (i < a.length && i < b.length && a[i] === b[i]) i++; return i; };
 /** Distância de edição entre palavras curtas, contando a troca de duas letras vizinhas como UM erro. */
@@ -288,7 +290,7 @@ function ranquear(cands: Cand[], palavras: string[], t: string) {
 }
 
 const PALAVRAS_FRACAS = new Set(['com', 'para', 'por', 'sem', 'dos', 'das', 'uma', 'uns', 'umas', 'ou']);
-const palavrasDoNome = (s: string) => norm(s).split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !PALAVRAS_FRACAS.has(w));
+const palavrasDoNome = (s: string) => norm(s).split(/[^a-z0-9]+/).filter((w) => (w.length > 2 || ehDimensao(w)) && !PALAVRAS_FRACAS.has(w));
 
 /**
  * Como a atendente: não pergunta "qual das duas" quando uma é claramente a certa.
