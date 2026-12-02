@@ -1,0 +1,129 @@
+/**
+ * CRM v2 (branch feat/crm-novo-layout): o layout novo é o protótipo "Minha operação geral" (operacao.html), que traz o próprio
+ * motor de métricas. Este arquivo converte os leads REAIS do CRM para o formato de lead que esse motor lê, para os números da
+ * tela nova saírem dos dados de verdade com as mesmas fórmulas do protótipo.
+ *
+ * Datas viram deslocamento em dias a partir de hoje (Belém): 0 = hoje, -1 = ontem, 2 = depois de amanhã.
+ * Os eventos são reescritos no vocabulário do protótipo ("Msg 1 · Primeiro contato enviada", "Agendou para", "Compareceu e pagou"...),
+ * que é o que o histórico, o placar e as listas do protótipo reconhecem.
+ */
+import type { Estado } from '../banco.js';
+import { diffDias, ehConversaoAtiva, ehEspelho, hojeDe, type Lead } from '../motor.js';
+import { MENSAGENS, MOTIVOS_DESCARTE, PASSOS } from '../modelo.js';
+import { responsaveis } from '../../lib/usuarios.js';
+
+type MsgV2 = { n: number; day: number; by: string; hour: number; resp: boolean; kind: string };
+type EvV2 = { day: number; txt: string; by: string };
+export type LeadV2 = {
+  id: string; name: string; phone: string; unit: string; exams: string[]; value: number; resp: string | null; origem: string; d0: number;
+  stage: string; tipo: 'orcamento' | 'agendamento'; isTest: boolean;
+  contactDay: number | null; contactBy: string | null; respondDay: number | null; respHour: number | null;
+  bookDay: number | null; apptDay: number | null; convDay: number | null; convType: 'ativo' | 'organico' | null;
+  noShowDay: number | null; recovered: boolean; discardDay: number | null; motivo: string | null; motivoTxt: string;
+  msgs: MsgV2[]; events: EvV2[]; checkAttend: boolean; calls: number; discount: boolean;
+  fu: unknown[]; obs: string; nextDay: number | null;
+  _m: { cod: string; conv: string; stars: number; prio: string };
+};
+
+const FUSO_MS = -3 * 3600_000;
+const horaBelem = (iso: string) => new Date(Date.parse(iso) + FUSO_MS).getUTCHours();
+const reais = (v: number) => `R$ ${Math.round(v).toLocaleString('pt-BR')}`;
+const ddmm = (dia: string) => `${dia.slice(8, 10)}/${dia.slice(5, 7)}`;
+const TITULO_MSG = new Map(MENSAGENS.map((m) => [m.n, m.titulo]));
+const AGENDAMENTO = /consulta|ultrass|usg|tomograf|resson|raio|rx\b|mamograf|pccu|preventivo|ecocard|eletrocard|endoscop|colonoscop|densitom|doppler/i;
+const ESTRELAS = [300, 800, 1500, 3000];
+
+function etapaDoLead(l: Lead): string {
+  if (l.status === 'negociacao' && l.noShow) return 'No-show';
+  if (l.fonte === 'noshow' && (l.status === 'aberto' || l.status === 'sem_retorno')) return 'No-show';
+  return { aberto: 'Em aberto', sem_retorno: 'Sem retorno', negociacao: 'Em negociação', agendado: 'Agendado', convertido_ativo: 'Convertido ativo', convertido_organico: 'Convertido orgânico', descarte: 'Descarte' }[l.status];
+}
+
+export function leadParaV2(l: Lead, hoje: string, cards: Map<string, { codigo?: string; convenio?: string; prioridade?: string }>): LeadV2 {
+  const dia = (iso: string) => diffDias(hoje, iso.length > 10 ? hojeDe(new Date(iso)) : iso);
+  const quem = (e: { atendente?: string; auto?: boolean }) => (e.auto ? 'IA CRM' : e.atendente || l.atendente || 'Sistema');
+  const evs = l.eventos.filter((e) => !ehEspelho(e) || e.tipo === 'comparecimento' || e.tipo === 'recepcao' || e.tipo === 'descarte' || e.tipo === 'agendamento');
+  const msgs: MsgV2[] = [];
+  const events: EvV2[] = [];
+  let contactDay: number | null = null, contactBy: string | null = null, respondDay: number | null = null, respHour: number | null = null;
+  let bookDay: number | null = null, noShowDay: number | null = null, calls = 0, discount = false, ultimaMsg: MsgV2 | undefined;
+  for (const e of evs) {
+    const d = dia(e.quando);
+    const por = quem(e);
+    switch (e.tipo) {
+      case 'criado':
+        events.push({ day: d, txt: `Lead entrou · ${l.exame || 'orçamento'} · ${reais(l.valor)}`, by: l.fonte === 'clinilink' || l.fonte === 'noshow' ? 'Clinilink' : por });
+        break;
+      case 'contato': {
+        if (contactDay === null) { contactDay = d; contactBy = por; }
+        if (e.canal === 'ligacao') { calls++; events.push({ day: d, txt: 'Ligação registrada', by: por }); break; }
+        const n = e.msg && e.msg >= 1 && e.msg <= 11 ? e.msg : 0;
+        if (n === 3) discount = true;
+        if (n) { ultimaMsg = { n, day: d, by: por, hour: horaBelem(e.quando), resp: false, kind: 'WhatsApp' }; msgs.push(ultimaMsg); }
+        events.push({ day: d, txt: n ? `Msg ${n} · ${TITULO_MSG.get(n) ?? 'Mensagem'} enviada (WhatsApp)` : 'Mensagem enviada (WhatsApp)', by: por });
+        break;
+      }
+      case 'resposta':
+        if (respondDay === null) { respondDay = d; respHour = horaBelem(e.quando); }
+        if (ultimaMsg) ultimaMsg.resp = true;
+        events.push({ day: d, txt: `Paciente respondeu${ultimaMsg ? ` à Msg ${ultimaMsg.n}` : ''} às ${horaBelem(e.quando)}h`, by: 'Paciente' });
+        break;
+      case 'agendamento':
+        bookDay = d;
+        events.push({ day: d, txt: `Agendou para ${l.agendamento?.data ? ddmm(l.agendamento.data) : 'a data combinada'} · confirmado no Clinilink`, by: por });
+        break;
+      case 'comparecimento':
+        if (/^No show/i.test(e.texto)) { noShowDay = d; events.push({ day: d, txt: 'Não compareceu (no-show)', by: 'Clinilink' }); }
+        else if (ehConversaoAtiva(e)) events.push({ day: d, txt: `${noShowDay !== null ? 'No-show recuperado · ' : ''}Compareceu e pagou ${reais(l.valor)}`, by: 'Clinilink' });
+        else events.push({ day: d, txt: e.texto, by: por });
+        break;
+      case 'recepcao':
+        events.push({ day: d, txt: 'Foi à recepção sem contato do comercial · compareceu e pagou', by: 'Clinilink' });
+        break;
+      case 'descarte': {
+        const mot = /Motivo: ([^.]+)/.exec(e.texto)?.[1] ?? l.descarte?.motivo ?? 'Outro';
+        events.push({ day: d, txt: e.auto ? `Descarte automático · motivo: ${mot}` : `Descartado · motivo: ${mot}`, by: por });
+        break;
+      }
+      default:
+        events.push({ day: d, txt: e.texto, by: por });
+    }
+  }
+  if (l.fonte === 'noshow' && noShowDay === null) noShowDay = diffDias(hoje, l.d0);
+  const stage = etapaDoLead(l);
+  const convType = l.status === 'convertido_ativo' ? 'ativo' : l.status === 'convertido_organico' ? 'organico' : null;
+  const apptDay = l.agendamento?.data ? diffDias(hoje, l.agendamento.data) : null;
+  const card = l.cardId ? cards.get(l.cardId) : undefined;
+  const estrelas = 1 + ESTRELAS.filter((c) => l.valor >= c).length;
+  const motivo = l.status === 'descarte' ? l.descarte?.motivo ?? null : null;
+  return {
+    id: l.id, name: l.nome, phone: l.telefone, unit: l.unidade || 'Sem unidade', exams: [l.exame || 'Orçamento'], value: l.valor, resp: l.atendente || null,
+    origem: l.origem || (l.fonte === 'noshow' ? 'No-show do Clinilink' : l.fonte === 'site' ? 'Site' : 'Não informada'), d0: diffDias(hoje, l.d0),
+    stage, tipo: l.fonte === 'noshow' || AGENDAMENTO.test(l.exame) ? 'agendamento' : 'orcamento', isTest: Boolean(l.demo),
+    contactDay, contactBy, respondDay, respHour, bookDay, apptDay, convDay: convType ? diffDias(hoje, l.statusDesde) : null, convType,
+    noShowDay, recovered: noShowDay !== null && convType === 'ativo', discardDay: l.status === 'descarte' ? diffDias(hoje, l.statusDesde) : null,
+    motivo: motivo && (MOTIVOS_DESCARTE as readonly string[]).includes(motivo) ? motivo : motivo ? 'Outro' : null, motivoTxt: motivo && !(MOTIVOS_DESCARTE as readonly string[]).includes(motivo) ? motivo : '',
+    msgs, events, checkAttend: l.status === 'agendado' && apptDay !== null && apptDay < 0, calls, discount,
+    fu: [], obs: l.obs ?? '', nextDay: l.retornoData ? diffDias(hoje, l.retornoData) : null,
+    _m: { cod: card?.codigo ?? l.id.toUpperCase(), conv: card?.convenio || 'Particular', stars: estrelas, prio: card?.prioridade || (l.valor >= 1000 ? 'Alta' : 'Normal') },
+  };
+}
+
+/** Tudo o que a tela nova precisa: leads no formato do protótipo + cadastros reais (equipe, unidades, mensagens do guia). */
+export function dadosV2(estado: Estado, agora: Date, usuario: { nome: string; perfil: string } | null) {
+  const hoje = hojeDe(agora);
+  const cards = new Map(estado.pipelines.atribuicoes.map((a) => [a.cardId, { codigo: a.ultimoSnapshot.codigo, convenio: a.ultimoSnapshot.convenio, prioridade: a.ultimoSnapshot.prioridade }]));
+  const leads = estado.leads.map((l) => leadParaV2(l, hoje, cards));
+  const hora = (msg: number) => Number((PASSOS.find((p) => p.msg === msg)?.hora ?? '10:00').slice(0, 2));
+  const msgs = Object.fromEntries(MENSAGENS.filter((m) => m.n <= 11).map((m) => [m.n, [m.titulo, m.quando, hora(m.n), m.corpo]]));
+  const meta = Object.fromEntries(MENSAGENS.filter((m) => m.situacao).map((m) => [m.n, m.situacao === 'aprovada' ? 'Aprovada' : 'Pendente']));
+  const contar = (xs: string[]) => [...xs.reduce((m, x) => m.set(x, (m.get(x) ?? 0) + 1), new Map<string, number>())].sort((a, b) => b[1] - a[1]);
+  return {
+    hoje, agora: agora.toISOString(), usuario,
+    equipe: responsaveis(estado.atendentes),
+    unidades: [...new Set(leads.map((l) => l.unit))].sort(),
+    exames: contar(leads.map((l) => l.exams[0])).slice(0, 40).map(([n, q]) => [n, q]),
+    origens: contar(leads.map((l) => l.origem)).map(([n, q]) => [n, q]),
+    msgs, meta, leads,
+  };
+}

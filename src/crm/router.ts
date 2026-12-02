@@ -33,6 +33,7 @@ import { app } from './ui/app.js';
 import { selectModerno } from '../ui/selectModerno.js';
 import { dataModerna } from '../ui/dataModerna.js';
 import { pagina } from './ui/page.js';
+import { HTML_V2 } from './v2/html.js';
 
 /**
  * CRM (GET /painel/crm): leads, funil, fila do dia, fluxo clicável, calendário D0-D8, mensagens e regras do
@@ -53,6 +54,11 @@ router.use('/api', exigirEscrita, api);
 router.get('/', (_req, res) => {
   res.setHeader('Content-Security-Policy', CSP);
   res.type('text/html; charset=utf-8').send(pagina);
+});
+/** Tela nova (branch feat/crm-novo-layout): "Minha operação geral" + CRM com o layout do protótipo, sobre os leads reais. */
+router.get('/v2', (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.type('text/html; charset=utf-8').send(HTML_V2);
 });
 router.get('/app.js', (_req, res) => res.type('application/javascript; charset=utf-8').send(clientJs));
 router.get('/logo.jpg', (_req, res) => res.type('image/jpeg').set('Cache-Control', 'public, max-age=86400').send(LOGO_CLINEX));

@@ -29,6 +29,7 @@ import { agenteComIA, alertasDoAgente, responderAgente } from './agente.js';
 import { ErroAgente, PERFIL_ROTULO, ROTULO_PERMISSAO, conversar, executarAcao, permissoesDe, type RespostaChat } from './agente-chat.js';
 import { falar, transcrever, vozDisponivel } from './agente-voz.js';
 import { alinharCardsAoFluxo, conferir } from './conferencia.js';
+import { dadosV2 } from './v2/dados.js';
 
 /**
  * API do CRM (JSON), montada em /painel/crm/api. Toda regra do guia mora no motor; aqui só entra, valida e salva.
@@ -82,6 +83,15 @@ router.get('/estado', (_req, res) => {
     agora: agora.toISOString(), hoje: hojeDe(agora), atendentes: responsaveis(estado.atendentes), armazenamento: infoArmazenamento(),
     leads, tarefas, contagens, resumo: resumo(estado.leads, agora), analise: analisarHoje(estado.leads, agora, tarefas, vistas),
   });
+});
+
+/** CRM v2 (tela nova, branch feat/crm-novo-layout): os mesmos leads do /estado, no formato do motor de métricas do protótipo. */
+router.get('/v2/dados', (req, res) => {
+  const agora = new Date();
+  if (leadsDosOrcamentos(estado, agora).criados + leadsDosNoShow(estado, agora).criados) salvar();
+  automatizarTodos(agora);
+  const s = req.sessao;
+  res.set('Cache-Control', 'no-store').json(dadosV2(estado, agora, s ? { nome: s.nome, perfil: s.perfil } : null));
 });
 
 router.get('/analise', (req, res) => {
