@@ -27,6 +27,7 @@ const CASOS: Record<string, string[]> = {
   betaHcg: ['Guamá', 'Qual o valor do beta hcg', 'Exame beta HCG'],
   // paciente de ANÚNCIO (01/12): 1ª resposta já com valor + horários por unidade, sem perguntar unidade nem nova/retorno
   adUro: ['[ad:Urologista por R$150]', 'Olá! Quero mais informações sobre o anúncio.', 'o de sábado'],
+  adCompleto: ['[ad:Dermatologista por R$100]', 'Olá! Tenho interesse e queria mais informações, por favor.', 'quinta fica bom', 'Ana Paula Ribeiro Costa 14/06/1992, pode ser esse número', 'sim', 'feminino', 'vou pagar na recepção'],
   adGinecoUn: ['[ad:Ginecologista por R$100]', 'Valor?', 'prefiro no telégrafo'],
   adDermato: ['[ad:Dermatologista por R$100]', 'Valor?'],
   adEndo: ['[ad:Endocrinologista por R$200]', 'Olá, gostaria de agendar', 'tem no telégrafo?'],
