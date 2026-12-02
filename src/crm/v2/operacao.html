@@ -1177,7 +1177,7 @@ V.ia=()=>{
      <div class="iamain"><div class="bt" style="color:${on?'var(--ok)':'var(--warn)'}">Centro de comando · ${hm}</div><h2 style="font-size:24px;margin:2px 0 6px">${on?'IA ligada e disparando':S.ia==='sombra'?'Modo sombra: gera, mas não envia':S.ia==='desligada'?'IA desligada: não envia nada':'Modo simulação: nada sai de verdade'}</h2>
      <p class="note">Envia sozinha dentro do horário e das travas do guia.${next?` Próximo disparo às ${S.iaT[IASTEPS.find(x=>x[1]===next.t)[0]].h} (${next.t}).`:' Sem mais disparos hoje.'}</p>
      <div class="grid g4 mt">${kpi('Enviadas hoje',fInt(sent.length),'de '+fInt(G_.dia)+' por dia')}${kpi('Na fila agora',fInt(filaTot),'prontas para enviar')}${kpi('Respostas hoje',fInt(resp),'rastreadas')}${kpi('Simuladas hoje',fInt(MG.hoje.simulados||0),S.ia==='ligada'?'só em modo teste':'nada foi enviado de verdade')}</div>
-     <div class="filters mt"><button class="btn pri" data-iarun>⚡ Rodar agora</button><button class="btn" data-ia="simulacao">Testar com paciente fictício</button></div></div></div>`;
+     <div class="filters mt"><button class="btn pri" data-iarun>⚡ Rodar agora</button><a class="btn" href="/painel/crm#iamanager" target="_top" title="Abre o laboratório da IA no CRM atual: testa com paciente fictício sem mudar o modo da IA">Testar com paciente fictício</a></div></div></div>`;
     const tl=IASTEPS.map(([n,t,d])=>({n,t,d,...st(n)})).sort((a,b)=>a.hora-b.hora);
     let placed=false;const rows=[];
     for(const x of tl){if(!placed&&x.hora>hh){rows.push(`<div class="iano"><b>AGORA</b> ${hm}</div>`);placed=true}
