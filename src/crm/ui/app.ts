@@ -157,6 +157,13 @@ function identificar() {
 (function iniciar() {
   var tema = lerLS('crm-tema'); if (tema === 'dark' || tema === 'light') document.documentElement.setAttribute('data-theme', tema);
   construirChrome();
+  /* embutida na V2 (/painel/crm?embed=1): segue o tema da V2 e avisa quando um card (modal) abre/fecha, para a V2 centralizar o modal na tela */
+  if (/[?&]embed=1/.test(location.search)) {
+    var tmE = /[?&]tema=(dark|light)/.exec(location.search); if (tmE) document.documentElement.setAttribute('data-theme', tmE[1]);
+    var abertoE = false;
+    new MutationObserver(function () { var a = !!document.querySelector('.m-fundo'); if (a !== abertoE) { abertoE = a; try { parent.postMessage({ clinexEmbed: 'modal', aberto: a }, location.origin); } catch (e) { /* sem V2 por fora */ } } }).observe(document.body, { childList: true, subtree: true });
+    window.addEventListener('message', function (e) { if (e.origin === location.origin && e.data && e.data.clinexEmbed === 'tema') document.documentElement.setAttribute('data-theme', e.data.dark ? 'dark' : 'light'); });
+  }
   var hs = location.hash.replace('#', '').split('/');
   if (hs[0] === 'ia') { hs[0] = 'iamanager'; history.replaceState(null, '', '#iamanager'); } /* endereço antigo da IA de disparo: agora é o IA Manager, que sempre abre em Controle */
   MG.aba = 'controle';

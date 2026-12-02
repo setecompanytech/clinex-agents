@@ -127,6 +127,20 @@ export function dadosV2(estado: Estado, agora: Date, usuario: { nome: string; pe
   const hora = (msg: number) => Number((PASSOS.find((p) => p.msg === msg)?.hora ?? '10:00').slice(0, 2));
   const msgs = Object.fromEntries(MENSAGENS.filter((m) => m.n <= 11).map((m) => [m.n, [m.titulo, m.quando, hora(m.n), m.corpo, m.botoes]]));
   const meta = Object.fromEntries(MENSAGENS.filter((m) => m.situacao).map((m) => [m.n, m.situacao === 'aprovada' ? 'Aprovada' : 'Pendente']));
+  /** "Leads" do Painel geral = cards que ENTRARAM nos pipelines (Em aberto do Orçamentos e do No-show), pelo dia em que entraram (pedido do usuário 02/12/2026). [dia relativo, tipo, unidade, quantos] */
+  const ent = new Map<string, number>();
+  const funis = new Map(estado.pipelines.funis.map((f) => [f.id, f]));
+  for (const a of estado.pipelines.atribuicoes) {
+    const f = funis.get(a.funilId);
+    if (!f || f.oculto || (f.dimensao !== 'orcamento' && f.dimensao !== 'agendamento')) continue;
+    const em = a.historico[0]?.em ?? a.enteredAt;
+    if (!em) continue;
+    const off = diffDias(hoje, hojeDe(new Date(em)));
+    if (off < -400) continue;
+    const k = `${off}|${f.dimensao}|${a.originSnapshot.unidade || 'Sem unidade'}`;
+    ent.set(k, (ent.get(k) ?? 0) + 1);
+  }
+  const entradas = [...ent].map(([k, n]) => { const [d, t, u] = k.split('|'); return [Number(d), t, u, n] as const; });
   const contar = (xs: string[]) => [...xs.reduce((m, x) => m.set(x, (m.get(x) ?? 0) + 1), new Map<string, number>())].sort((a, b) => b[1] - a[1]);
   return {
     hoje, agora: agora.toISOString(), usuario,
@@ -134,6 +148,6 @@ export function dadosV2(estado: Estado, agora: Date, usuario: { nome: string; pe
     unidades: [...new Set(leads.map((l) => l.unit))].sort(),
     exames: contar(leads.map((l) => l.exams[0])).slice(0, 40).map(([n, q]) => [n, q]),
     origens: contar(leads.map((l) => l.origem)).map(([n, q]) => [n, q]),
-    msgs, meta, leads,
+    msgs, meta, leads, entradas,
   };
 }

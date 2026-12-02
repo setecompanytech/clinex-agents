@@ -56,7 +56,7 @@ router.use('/api', exigirEscrita, api);
  * arrastar, automações e regras). Só some o menu lateral e o topo da V1; pode ser aberta em iframe do próprio painel.
  * Sem ?embed a V1 é a de sempre.
  */
-const CSS_EMBED = '<style>.side,.topo{display:none!important}.app{display:block!important}.corpo{margin:0!important;padding:0!important}#main{padding-top:8px!important}</style>';
+const CSS_EMBED = '<style>.side,.topo,.tela-h>div:first-child{display:none!important}.app{display:block!important}.corpo{margin:0!important;padding:0!important}#main{padding:4px 2px 8px!important}html,body,.app,.corpo,#main{background:transparent!important}</style>';
 const paginaEmbutida = pagina.replace('</head>', `${CSS_EMBED}</head>`);
 router.get('/', (req, res) => {
   const embutida = req.query.embed === '1';

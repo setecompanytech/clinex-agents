@@ -710,7 +710,7 @@ const DICT=[
  {id:'noshow',nome:'No-show',como:'Agendado que não compareceu',regra:'Recuperado = reagendou e veio'},
  {id:'atraso',nome:'Passo atrasado',como:'Próximo passo com data anterior a hoje',regra:'Passos automáticos não contam'},
  {id:'prazo',nome:'Acima do prazo da etapa',como:'Dias na etapa maiores que o limite (Em aberto 1, Sem retorno 10, Em negociação 15)',regra:''},
- {id:'lh',nome:'Leads (Painel geral)',como:'Leads que entraram no período, separados em orçamento e agendamento',regra:'Sem testes. Hoje = D0 hoje'},
+ {id:'lh',nome:'Leads (Painel geral)',como:'Cards que entraram nos pipelines (coluna Em aberto do Orçamentos e do No-show) no período, pelo dia em que entraram',regra:'Orçamentos = pipeline de Orçamentos; Agendamentos = pipeline No-show. Os cards chegam pela rotina do Clinilink (03:00) ou pelo Sincronizar'},
  {id:'cvh',nome:'Conversões (Painel geral)',como:'Leads que compareceram e pagaram no período, pela data da conversão',regra:'Ativos e orgânicos. Orçamento = pagou o orçamento; agendamento = compareceu e pagou'},
  {id:'txh',nome:'Taxa de conversão (Painel geral)',como:'Conversões do período ÷ leads recebidos no período, por tipo',regra:'Teto de 100%. Num dia só oscila muito: olhe também 7 e 30 dias'},
  {id:'vch',nome:'Valor convertido (Painel geral)',como:'Soma do valor pago pelos leads convertidos no período',regra:'Mesmo recorte das conversões'},
@@ -812,7 +812,10 @@ const V={};
 /* ---------- PAINEL GERAL (era Hoje) ---------- */
 const GPER=[['hoje','Hoje'],['7','7 dias'],['30','30 dias']];
 function G(w){const P=pool();const inW=d=>d!=null&&d>=w[0]&&d<=w[1];
-  const by=t=>{const L=P.filter(l=>l.tipo===t);const rec=L.filter(l=>inW(l.d0)),conv=L.filter(l=>inW(l.convDay));return{rec:rec.length,conv:conv.length,val:sum(conv),taxa:pctN(conv.length,rec.length)}};
+  const by=t=>{const L=P.filter(l=>l.tipo===t);const conv=L.filter(l=>inW(l.convDay));
+    /* CRM v2: leads = cards que ENTRARAM nos pipelines (Em aberto de Orçamentos / No-show) no período, pelo dia em que entraram */
+    const rec=ENTRADAS.length?ENTRADAS.filter(e=>e[1]===t&&inW(e[0])&&(!S.unit||e[2]===S.unit)).reduce((n,e)=>n+e[3],0):L.filter(l=>inW(l.d0)).length;
+    return{rec,conv:conv.length,val:sum(conv),taxa:pctN(conv.length,rec)}};
   const o=by('orcamento'),a=by('agendamento');const t={rec:o.rec+a.rec,conv:o.conv+a.conv,val:o.val+a.val};t.taxa=pctN(t.conv,t.rec);return{o,a,t}}
 function dv(cur,prev,kind,lab){if(prev==null)return'';if(kind==='pp'){const d=cur-prev;return`<span class="${d>=0?'up':'dn'}">${d>=0?'▲':'▼'} ${Math.abs(d).toLocaleString('pt-BR',{maximumFractionDigits:1})} p.p.</span> <span class="note">${lab}</span>`}
   if(!prev)return cur?`<span class="note">${lab}: 0</span>`:'';const d=(cur-prev)/prev*100;return`<span class="${d>=0?'up':'dn'}">${d>=0?'▲':'▼'} ${Math.abs(d).toLocaleString('pt-BR',{maximumFractionDigits:0})}%</span> <span class="note">${lab}</span>`}
@@ -889,9 +892,8 @@ V.funil=()=>{
   /* CRM v2: o Kanban é o Pipelines da V1, embutido e IGUAL (pipelines de Orçamentos e de Agendamentos/No-show, mesmas colunas,
      arrastar, card completo, automações e regras). /painel/crm?embed=1 = a V1 sem o menu e o topo. */
   if(S.pipTab==='kanban'){
-    const abas=`<div class="tabs" style="margin-bottom:12px"><button data-ptab="kanban" class="on">Kanban</button><button data-ptab="mov">Visão geral de movimentação</button><button data-ptab="exec">Painel executivo</button></div>`;
-    return head('Pipeline','O mesmo kanban da V1: troque entre os pipelines (Orçamentos e Agendamentos/No-show), arraste os cards e abra cada um com o resumo, o histórico, os follow-ups e o envio pelo WhatsApp.','')+abas+
-      `<iframe id="pipeV1" title="Pipelines (V1)" src="${API_BASE}?embed=1#pipelines" style="display:block;width:100%;height:calc(100vh - 230px);min-height:620px;border:1px solid var(--line);border-radius:18px;background:var(--panel)"></iframe>`}
+    const abas=`<div class="tabs" style="margin-bottom:0"><button data-ptab="kanban" class="on">Kanban</button><button data-ptab="mov">Visão geral de movimentação</button><button data-ptab="exec">Painel executivo</button></div>`;
+    return head('Pipeline','Troque entre os pipelines (Orçamentos e Agendamentos/No-show), arraste os cards e abra cada um com o resumo, o histórico, os follow-ups e o envio pelo WhatsApp.','')+abas+`<div id="pipeSlot" style="height:640px"></div>`}
   const q=S.funQ.toLowerCase();const pf=S.pf;const pw=pf.per==='tudo'?null:win(pf.per);
   const dayOf=l=>pf.by==='agendamento'?l.apptDay:pf.by==='conversao'?l.convDay:l.d0;
   const all=base(null).filter(l=>(!S.pipIds||S.pipIds.has(l.id))&&(!q||l.name.toLowerCase().includes(q)||l.phone.includes(q)||l.exams.join(' ').toLowerCase().includes(q)||meta(l).cod.includes(q))&&(!pf.stars||meta(l).stars===+pf.stars)&&(!pw||(dayOf(l)!=null&&dayOf(l)>=pw[0]&&dayOf(l)<=pw[1])));
@@ -1435,9 +1437,22 @@ function renderNav(){
 function go(v,tab){if(!canSee(v))v='hoje';S.view=v;if(tab&&S.tab[v]!==undefined)S.tab[v]=tab;
   try{history.replaceState(null,'','#'+(S.tab[v]!==undefined?v+'-'+S.tab[v]:v))}catch(e){}
   render();$('#side').classList.remove('open');$('#scrim').classList.remove('on');window.scrollTo(0,0)}
+/* Pipelines da V1 dentro da V2: um iframe só, criado uma vez e posicionado sobre o espaço #pipeSlot (mover iframe no DOM recarrega).
+   Quando um card abre na V1, ela avisa e o iframe ocupa a tela inteira: o modal fica centralizado; ao fechar, volta ao lugar. */
+let PIPEV1=null;
+function pipeHost(){if(PIPEV1)return PIPEV1;const w=document.createElement('div');w.id='pipeHost';w.style.cssText='position:absolute;display:none;z-index:5';
+  const f=document.createElement('iframe');f.title='Pipelines';f.src=API_BASE+'?embed=1&tema='+(isDark()?'dark':'light')+'#pipelines';f.style.cssText='width:100%;height:100%;border:0;background:transparent;display:block';f.setAttribute('allowtransparency','true');
+  w.appendChild(f);document.body.appendChild(w);PIPEV1={w,f,modal:false};return PIPEV1}
+function posPipe(){const slot=document.getElementById('pipeSlot');if(!slot){if(PIPEV1&&!PIPEV1.modal)PIPEV1.w.style.display='none';return}
+  const P=pipeHost();if(P.modal)return;const top0=slot.getBoundingClientRect().top;slot.style.height=Math.max(520,innerHeight-Math.max(top0,0)-12)+'px';
+  const r=slot.getBoundingClientRect();P.w.style.cssText=`position:absolute;z-index:5;display:block;left:${r.left+scrollX}px;top:${r.top+scrollY}px;width:${r.width}px;height:${r.height}px`;
+  try{P.f.contentWindow.postMessage({clinexEmbed:'tema',dark:isDark()},location.origin==='null'?'*':location.origin)}catch(_){}}
+window.addEventListener('resize',()=>posPipe());window.addEventListener('scroll',()=>{if(PIPEV1&&!PIPEV1.modal&&document.getElementById('pipeSlot'))posPipe()},{passive:true});
+window.addEventListener('message',e=>{const d=e.data||{};if(d.clinexEmbed!=='modal'||!PIPEV1||e.source!==PIPEV1.f.contentWindow)return;
+  PIPEV1.modal=!!d.aberto;if(PIPEV1.modal)PIPEV1.w.style.cssText='position:fixed;inset:0;z-index:300;display:block';else posPipe()});
 function render(){CH.length=0;let html;
   try{html=(V[S.view]||V.hoje)()}catch(e){console.error(e);html=`<div class="card err"><h2>Não foi possível abrir esta tela</h2><p class="note">${esc(e.message)}</p><button class="btn pri" data-retry>Tentar de novo</button></div>`}
-  $('#view').innerHTML=html;try{mountCharts()}catch(e){console.error(e)}renderNav()}
+  $('#view').innerHTML=html;try{mountCharts()}catch(e){console.error(e)}renderNav();requestAnimationFrame(posPipe)}
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.style.opacity=1;clearTimeout(tt);tt=setTimeout(()=>t.style.opacity=0,2600)}
 async function copy(txt,ok){try{await navigator.clipboard.writeText(txt);toast(ok)}catch(e){toast('Não foi possível copiar aqui')}}
 
@@ -1584,11 +1599,11 @@ async function carregar(){const pm=recarregarMgr();
   for(const k of Object.keys(META))delete META[k];Object.assign(META,D.meta);
   troca(SYSTEM,['IA CRM','Sistema','Clinilink']);
   if(D.usuario){USERS.atendente=USERS.gestao=USERS.admin=D.usuario.nome;if(!carregar.feito)S.role=D.usuario.perfil==='admin'?'admin':'gestao'}
-  LEADS=D.leads;rawRows=LEADS.length;merged=0;
+  LEADS=D.leads;rawRows=LEADS.length;merged=0;ENTRADAS=D.entradas||[];
   if(!carregar.feito){S.team=new Set(TEAM);S.ex.m=HOJE0[1]}else for(const t of TEAM)if(!S.team.has(t))S.team.add(t);
   await pm;carregar.feito=true;CARREGADO_EM=new Date();
 }
-let CARREGADO_EM=null;
+let CARREGADO_EM=null;let ENTRADAS=[];
 renderTopbar();
 $('#view').innerHTML='<div class="card" style="margin-top:24px"><h2>Carregando os leads do CRM…</h2><p class="note">Lendo os dados reais do CRM e do Clinilink.</p></div>';
 carregar().then(()=>{fromHash();if(!canSee(S.view))S.view='hoje';render();try{parent.postMessage({clinex:'ready'},'*')}catch(_){}
