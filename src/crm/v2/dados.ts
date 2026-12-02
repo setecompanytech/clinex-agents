@@ -125,7 +125,7 @@ export function dadosV2(estado: Estado, agora: Date, usuario: { nome: string; pe
   const cards = new Map(estado.pipelines.atribuicoes.map((a) => [a.cardId, { codigo: a.ultimoSnapshot.codigo, convenio: a.ultimoSnapshot.convenio, prioridade: a.ultimoSnapshot.prioridade }]));
   const leads = estado.leads.map((l) => leadParaV2(l, agora, hoje, cards));
   const hora = (msg: number) => Number((PASSOS.find((p) => p.msg === msg)?.hora ?? '10:00').slice(0, 2));
-  const msgs = Object.fromEntries(MENSAGENS.filter((m) => m.n <= 11).map((m) => [m.n, [m.titulo, m.quando, hora(m.n), m.corpo]]));
+  const msgs = Object.fromEntries(MENSAGENS.filter((m) => m.n <= 11).map((m) => [m.n, [m.titulo, m.quando, hora(m.n), m.corpo, m.botoes]]));
   const meta = Object.fromEntries(MENSAGENS.filter((m) => m.situacao).map((m) => [m.n, m.situacao === 'aprovada' ? 'Aprovada' : 'Pendente']));
   const contar = (xs: string[]) => [...xs.reduce((m, x) => m.set(x, (m.get(x) ?? 0) + 1), new Map<string, number>())].sort((a, b) => b[1] - a[1]);
   return {

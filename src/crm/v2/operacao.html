@@ -379,6 +379,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--panel2)}tr.sel td{bac
 .day .dh{font-weight:800;font-size:22px;letter-spacing:-.03em}
 .step{border-radius:12px;background:var(--panel2);padding:10px 12px;font-size:12.5px}.step b{display:block;font-size:13.5px}
 .msg{white-space:pre-wrap;background:var(--panel2);border-radius:12px;padding:12px;font-size:13.5px}
+.wa-g{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px;align-items:start}@media(max-width:760px){.wa-g{grid-template-columns:1fr}}.wa-av{border-radius:12px;padding:9px 12px;font-size:12.5px;margin-bottom:10px;background:var(--warnb);color:var(--warn)}.wa-fone{background:#e5ddd5;border-radius:18px;padding:14px;min-height:260px}.wa-topo{display:flex;gap:8px;align-items:center;background:#075e54;color:#fff;border-radius:12px;padding:8px 12px;margin:-4px -4px 12px;font-size:13px}.wa-bolha{background:#fff;color:#111;border-radius:0 10px 10px 10px;padding:9px 12px 6px;max-width:92%;white-space:pre-wrap;font-size:13.5px;box-shadow:0 1px 1px rgba(0,0,0,.12)}.wa-bolha small{display:block;text-align:right;color:#667;font-size:11px}.wa-v{background:#d9fdd3;font-weight:700;border-radius:4px;padding:0 2px}.wa-vazio{color:#c0392b;font-weight:700}.wa-bt{display:grid;gap:4px;margin-top:6px;max-width:92%}.wa-bt span{background:#fff;color:#0a7cff;text-align:center;border-radius:8px;padding:7px;font-size:13px;font-weight:600}
 .hidden{display:none!important}
 /* modal */
 #ov{position:fixed;inset:0;background:rgba(6,6,10,.6);backdrop-filter:blur(4px);display:grid;place-items:center;padding:16px;z-index:50}
@@ -1289,7 +1290,8 @@ function renderModal(){
   const T=(k,t)=>`<button data-mtab="${k}" class="${curTab===k?'on':''}">${t}</button>`;
   const fus=l.fu||[];
   let body='';
-  if(curTab==='hist'){
+  if(curTab==='wa'){body=abaModeloWA(l)}
+  else if(curTab==='hist'){
     const F=[['tudo','Tudo'],['mov','Movimentações'],['msg','Mensagens'],['lig','Ligações'],['resp','Respostas']];
     const rows=[...H].reverse().filter(x=>S.hf==='tudo'||x.k===S.hf);
     const cnt=k=>H.filter(x=>x.k===k).length;
@@ -1308,7 +1310,7 @@ function renderModal(){
     const C=H.filter(x=>['msg','lig','resp'].includes(x.k)||/^Outro contato/.test(x.txt)).reverse();
     body=`<div class="mcols"><div>
       <div class="gchips"><span class="pill p-mut">Tentativas hoje ${today}/2</span><span class="pill p-mut">Cadência ${LIMIT[l.stage]?LIMIT[l.stage]+' d':'—'}</span>${s&&!s.auto?`<span class="pill p-warn">D${-l.d0} · ${esc(s.label)}</span>`:''}</div>
-      ${ACTIVE.includes(l.stage)&&msgTxt?`<div class="msg" style="margin:8px 0;font-size:13px;padding:10px"><b>Msg ${s.msg} · ${MSGS[s.msg][0]}</b>\n${esc(msgTxt)}</div>
+      ${ACTIVE.includes(l.stage)?`<button class="btn sm pri" data-mtab="wa" style="margin:4px 0 8px">Enviar WhatsApp por modelo aprovado</button>`:''}${ACTIVE.includes(l.stage)&&msgTxt?`<div class="msg" style="margin:8px 0;font-size:13px;padding:10px"><b>Msg ${s.msg} · ${MSGS[s.msg][0]}</b>\n${esc(msgTxt)}</div>
        <div class="filters"><button class="btn sm" data-copytxt="1">Copiar</button><a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/55${l.phone.replace(/\D/g,'')}?text=${encodeURIComponent(msgTxt)}">Abrir no WhatsApp</a></div>`:`<p class="note">${ACTIVE.includes(l.stage)?'Sem mensagem pronta para este passo.':'Lead encerrado nesta etapa.'}</p>`}
       ${ACTIVE.includes(l.stage)?`<div class="bt" style="margin-top:14px">Registrar contato</div>
        <div class="filters"><button class="btn sm pri" data-a="contato" ${today>=2?'disabled':''}>Mandou WhatsApp${s&&s.msg?' (Msg '+s.msg+')':''}</button><button class="btn sm" data-a="ligacao" ${today>=2?'disabled':''}>Ligou</button><button class="btn sm" data-a="respondeu">Respondeu</button><button class="btn sm" data-a="outro">Outro</button></div>
@@ -1327,7 +1329,41 @@ function renderModal(){
       <button class="btn pri" data-a="salvar">Salvar</button>
       ${ACTIVE.includes(l.stage)?`<div class="bt" style="margin-top:6px">Mover de coluna</div><div class="filters"><select class="sel" id="mvTo" style="flex:1;max-width:none"><option value="">Mover para…</option>${MOVE.filter(x=>x[0]!==l.stage&&!(x[0]==='Em negociação'&&l.stage!=='Em aberto'&&l.stage!=='Sem retorno')).map(x=>`<option value="${x[1]}">${x[0]}</option>`).join('')}</select><button class="btn" data-a="mover">Mover</button></div><div id="sub"></div>`:`<p class="note">Lead encerrado nesta etapa.</p>`}</div></div>`}
   $('#modal').innerHTML=`<div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start"><div>${FROMLIST?`<button class="btn sm" data-backlist style="margin-bottom:8px">← Voltar à lista · ${esc(LIST.title)}</button>`:''}<h2 style="font-size:22px">${esc(l.name)}</h2><div class="note">${stagePill(l.stage)} · ${esc(l.unit)} · entrou em ${fD(l.d0)} (D${-l.d0}) · <span style="color:var(--s2)">${stars(mt.stars)}</span></div></div><button class="btn sm" data-close aria-label="Fechar">✕</button></div>
-  <div class="mtabs">${T('resumo','Resumo')}${T('hist','Histórico ('+H.length+')')}${T('fu','Follow-ups'+(fus.filter(f=>!f.done).length?' ('+fus.filter(f=>!f.done).length+')':''))}${T('ctt','Contatos e guia')}</div>${body}`}
+  <div class="mtabs">${T('resumo','Resumo')}${T('hist','Histórico ('+H.length+')')}${T('fu','Follow-ups'+(fus.filter(f=>!f.done).length?' ('+fus.filter(f=>!f.done).length+')':''))}${T('ctt','Contatos e guia')}${T('wa','WhatsApp (modelo)')}</div>${body}`}
+/* CRM v2: Enviar WhatsApp por modelo aprovado (igual ao diálogo da V1: GET /whatsapp/modelos?lead=, POST /leads/:id/whatsapp) */
+const WA={};
+function abaModeloWA(l){
+  let W=WA[l.id];
+  if(!W){WA[l.id]=W={carregando:true};fetch(API_BASE+'api/whatsapp/modelos?lead='+encodeURIComponent(l.id),{credentials:'same-origin',cache:'no-store'}).then(r=>r.json().then(j=>{if(!r.ok)throw new Error(j.mensagem||('erro '+r.status));return j}))
+    .then(j=>{const px=l._v&&l._v.passo;const doPasso=px&&px.msg?j.modelos.find(x=>x.msg===px.msg):null;const at=doPasso||j.modelos[0];WA[l.id]={ok:true,st:j.status,modelos:j.modelos,id:at.id,vals:at.variaveis.map(v=>v.id==='atendente'&&USERS.atendente?USERS.atendente.split(' ')[0]:v.valor),conf:false};if(cur&&cur.id===l.id&&curTab==='wa')renderModal()})
+    .catch(e=>{WA[l.id]={erro:e.message};if(cur&&cur.id===l.id&&curTab==='wa')renderModal()})}
+  if(W.carregando)return'<p class="note">Carregando os modelos aprovados…</p>';
+  if(W.erro)return`<p class="note bad">${esc(W.erro)}</p>`;
+  const at=W.modelos.find(x=>x.id===W.id)||W.modelos[0];const st=W.st||{};
+  const m=at.msg?MSGS[at.msg]:null;let prev='';
+  if(m){let i=0;prev=esc(m[3]).replace(/\[[^\]]*\]/g,x=>{const v=(W.vals[i]||'').trim(),rot=at.variaveis[i]?at.variaveis[i].rotulo:x;i++;return v?`<span class="wa-v">${esc(v)}</span>`:`<span class="wa-vazio">[${esc(rot)}]</span>`})}
+  else prev='Modelo "'+esc(at.titulo)+'": o texto fica na Meta. Variáveis enviadas nesta ordem:'+at.variaveis.map((v,k)=>'<br>{{'+(k+1)+'}} '+((W.vals[k]||'').trim()?`<span class="wa-v">${esc(W.vals[k])}</span>`:`<span class="wa-vazio">[${esc(v.rotulo)}]</span>`)).join('');
+  const botoes=m&&m[4]&&m[4].length?`<div class="wa-bt">${m[4].map(b=>`<span>↩ ${esc(b)}</span>`).join('')}</div>`:'';
+  const falta=W.vals.some(v=>!String(v||'').trim());const pode=st.ativo&&W.conf&&!falta&&!W.enviando;
+  const perto=st.limiteDia&&st.enviadosHoje>=st.limiteDia*.8;
+  return`<div class="wa-g"><div class="form">
+    ${!st.ativo?'<div class="wa-av">O disparo pelo WhatsApp está desligado neste ambiente: dá para ver e preencher o modelo, mas não enviar.</div>':''}
+    ${st.ativo&&st.restrito?'<div class="wa-av">Fase de testes: só números liberados recebem. Os demais são recusados.</div>':''}
+    ${perto?`<div class="wa-av">Limite do dia perto: ${fInt(st.enviadosHoje)} de ${fInt(st.limiteDia)} envios.</div>`:''}
+    <label>1. Modelo aprovado na Meta<select data-wam>${W.modelos.map(x=>`<option value="${esc(x.id)}" ${x.id===at.id?'selected':''}>${x.msg?'Msg '+x.msg+' · ':''}${esc(x.titulo)} (${esc(x.idioma)})</option>`).join('')}</select></label>
+    <div class="bt" style="margin-top:6px">2. Variáveis</div>
+    ${at.variaveis.map((v,k)=>`<label>${k+1}. ${esc(v.rotulo)}<input data-wav="${k}" maxlength="200" value="${esc(W.vals[k]||'')}"></label>`).join('')}
+    <label style="display:flex;gap:8px;align-items:center;flex-direction:row"><input type="checkbox" data-waok ${W.conf?'checked':''} style="width:auto"> Conferi o texto e o paciente: pode enviar</label>
+    <button class="btn pri" data-wasend ${pode?'':'disabled'}>${W.enviando?'Enviando…':'Enviar agora pelo WhatsApp'}</button>
+    <p class="note">Ao enviar, o contato fica registrado no passo atual da cadência (igual à V1).</p></div>
+   <div><div class="bt">3. Como o paciente vai ver</div><div class="wa-fone"><div class="wa-topo"><b>Clinex</b> <small>conta comercial</small></div><div class="wa-bolha">${prev}<small>${hhmmCRM()}</small></div>${botoes}</div></div></div>`}
+const hhmmCRM=()=>{const d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+function enviarModeloWA(){const l=cur;const W=WA[l.id];if(!W||!W.ok||W.enviando)return;const at=W.modelos.find(x=>x.id===W.id);const px=l._v&&l._v.passo;
+  W.enviando=true;renderModal();
+  fetch(API_BASE+'api/leads/'+encodeURIComponent(l.id)+'/whatsapp',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({modelo:at.id,parametros:W.vals,passo:px?px.id:undefined,msg:px?px.msg:undefined})})
+   .then(r=>r.json().then(j=>{if(!r.ok)throw new Error(j.mensagem||('erro '+r.status));return j}))
+   .then(async()=>{delete WA[l.id];await carregar();cur=LEADS.find(x=>x.id===l.id)||null;curTab='hist';if(cur)renderModal();else closeModal();render();toast('Mensagem enviada pelo WhatsApp (modelo '+at.titulo+') e contato registrado')})
+   .catch(e=>{W.enviando=false;renderModal();toast(e.message)})}
 /* CRM v2: toda ação vai para a API real do CRM (POST /painel/crm/api/leads/:id/acao) e a tela recarrega os leads do servidor */
 let SALVANDO=false;
 async function enviar(acoes,msg){if(SALVANDO)return;const id=cur.id;SALVANDO=true;
@@ -1442,6 +1478,7 @@ document.addEventListener('click',e=>{
   if(d.dict)return showDict(d.dict);
   if(d.close!==undefined)return closeModal();
   if(d.mtab){curTab=d.mtab;return renderModal()}
+  if(d.wasend!==undefined)return enviarModeloWA();
   if(d.hf){S.hf=d.hf;return renderModal()}
   if(d.ptab){S.pipTab=d.ptab;return render()}
   if(d.iau){const i=d.iau.indexOf(':');const n=d.iau.slice(0,i),v=d.iau.slice(i+1);return mgrPut({gatilhos:{[GID[n]]:{unidades:v?[v]:[]}}},'Unidade do gatilho')}
@@ -1478,6 +1515,8 @@ document.addEventListener('click',e=>{
 });
 $('#scrim').addEventListener('click',()=>{$('#side').classList.remove('open');$('#scrim').classList.remove('on')});
 document.addEventListener('change',e=>{const t=e.target,d=t.dataset;
+  if(d.wam!==undefined&&cur&&WA[cur.id]){const W=WA[cur.id];const at=W.modelos.find(x=>x.id===t.value);W.id=at.id;W.vals=at.variaveis.map(v=>v.id==='atendente'&&USERS.atendente?USERS.atendente.split(' ')[0]:v.valor);W.conf=false;return renderModal()}
+  if(d.waok!==undefined&&cur&&WA[cur.id]){WA[cur.id].conf=t.checked;return renderModal()}
   if(t.id==='roleSel'){S.role=t.value;S.mine=S.role==='atendente';return go(canSee(S.view)?S.view:'hoje',null)}
   if(d.f){S[d.f]=t.value;S.leadPage=0;return render()}
   if(d.pfstars!==undefined){S.pf.stars=t.value;return render()}
@@ -1493,6 +1532,7 @@ document.addEventListener('change',e=>{const t=e.target,d=t.dataset;
   if(d.m==='value'&&cur){const v=Math.max(0,+t.value||0);if(v)return enviar([{tipo:'editar',campos:{valor:v},atendente:USERS.atendente}],'Valor salvo')}
   if(d.m==='mot')$('#frase').classList.toggle('hidden',t.value!=='Outro')});
 let qt;document.addEventListener('input',e=>{const el=e.target,d=el.dataset;
+  if(d.wav!==undefined&&cur&&WA[cur.id]){WA[cur.id].vals[+d.wav]=el.value;const fone=document.querySelector('#modal .wa-fone');const k=el.selectionStart;renderModal();const n=document.querySelector('[data-wav="'+d.wav+'"]');if(n){n.focus();try{n.setSelectionRange(k,k)}catch(_){}}return}
   if(el.id==='sq')return searchRun(el.value);
   if(d.leadq===undefined&&d.funq===undefined)return;clearTimeout(qt);const v=el.value,k=d.leadq!==undefined?'leadQ':'funQ';
   qt=setTimeout(()=>{S[k]=v;S.leadPage=0;render();const x=document.querySelector(k==='leadQ'?'[data-leadq]':'[data-funq]');if(x){x.focus();x.setSelectionRange(v.length,v.length)}},250)});
