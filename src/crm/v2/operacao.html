@@ -1159,10 +1159,10 @@ const hnum=t=>{const[a,b]=(t||'0:0').split(':');return +a+(+b||0)/60};
 function iaLog(txt){const d=new Date();S.iaLog.unshift({t:String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'),txt,by:USERS[S.role]})}
 V.ia=()=>{
   const tab=S.tab.ia;const on=S.ia==='ligada';const G_=S.iaG;const now=new Date();const hh=now.getHours()+now.getMinutes()/60;const hm=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
-  const sent=sentIn([0,0]).filter(x=>x.by==='IA CRM');const act=snap().active.map(l=>({l,s:nextStep(l)})).filter(x=>x.s&&x.s.msg);
-  const st=n=>{const T=S.iaT[n];const g=act.filter(x=>x.s.msg===n);const ready=g.filter(x=>x.s.due<=0).length;const late=g.filter(x=>x.s.due<0).length;
-    const open=T.on&&hh>=hnum(T.h)&&hh<G_.fim;return{env:sent.filter(x=>x.n===n).length,pront:open?ready-late:0,aguard:open?0:Math.max(0,ready-late),fora:late,hora:hnum(T.h)}};
-  const filaTot=IASTEPS.reduce((t,[n])=>t+st(n).pront,0);const resp=base(null).filter(l=>l.respondDay===0).length;
+  /* CRM v2: números reais do IA Manager (GET /painel/crm/api/ia-manager, os mesmos da V1) */
+  const MG=MGR||{gatilhos:[],hoje:{}};const sent={length:MG.hoje.enviadosIA||0};
+  const st=n=>{const T=S.iaT[n];const g=(MG.gatilhos||[]).find(x=>x.id===GID[n])||{fila:{}};const f=g.fila||{};return{env:g.enviadosHoje||0,pront:f.prontos||0,aguard:f.esperando||0,fora:f.pulados||0,hora:hnum(T.h)}};
+  const filaTot=MG.hoje.fila||0;const resp=MG.hoje.respostas||0;
   const next=IASTEPS.map(([n,t])=>({t,h:hnum(S.iaT[n].h),on:S.iaT[n].on})).filter(x=>x.on&&x.h>hh).sort((a,b)=>a.h-b.h)[0];
   const sub=subtabs('ia',tab);
   let body='';
@@ -1173,10 +1173,10 @@ V.ia=()=>{
     <div class="note" style="margin-top:12px">Motivos de não envio nas rodadas: paciente já tinha contato, lead em atendimento por pessoa, passo atrasado (só pessoa decide).</div></div></div>`;
   }else{
     const ring=Math.min(1,sent.length/G_.dia);
-    const hero=`<div class="card iah"><div class="iapow"><div class="power ${on?'':'off'}">${ico('power',44)}</div><div class="seg" style="justify-content:center">${[['simulacao','Simulação'],['sombra','Sombra'],['ligada','Ligada']].map(([k,t])=>`<button data-ia="${k}" class="${S.ia===k?'on':''}">${t}</button>`).join('')}</div></div>
-     <div class="iamain"><div class="bt" style="color:${on?'var(--ok)':'var(--warn)'}">Centro de comando · ${hm}</div><h2 style="font-size:24px;margin:2px 0 6px">${on?'IA ligada e disparando':S.ia==='sombra'?'Modo sombra: gera, mas não envia':'Modo simulação: nada sai de verdade'}</h2>
+    const hero=`<div class="card iah"><div class="iapow"><div class="power ${on?'':'off'}">${ico('power',44)}</div><div class="seg" style="justify-content:center">${[['desligada','Desligada'],['simulacao','Simulação'],['sombra','Sombra'],['ligada','Ligada']].map(([k,t])=>`<button data-ia="${k}" class="${S.ia===k?'on':''}">${t}</button>`).join('')}</div></div>
+     <div class="iamain"><div class="bt" style="color:${on?'var(--ok)':'var(--warn)'}">Centro de comando · ${hm}</div><h2 style="font-size:24px;margin:2px 0 6px">${on?'IA ligada e disparando':S.ia==='sombra'?'Modo sombra: gera, mas não envia':S.ia==='desligada'?'IA desligada: não envia nada':'Modo simulação: nada sai de verdade'}</h2>
      <p class="note">Envia sozinha dentro do horário e das travas do guia.${next?` Próximo disparo às ${S.iaT[IASTEPS.find(x=>x[1]===next.t)[0]].h} (${next.t}).`:' Sem mais disparos hoje.'}</p>
-     <div class="grid g4 mt">${kpi('Enviadas hoje',on?fInt(sent.length):'0','de '+fInt(G_.dia)+' por dia')}${kpi('Na fila agora',on?fInt(filaTot):'—','prontas para enviar')}${kpi('Respostas hoje',fInt(resp),'rastreadas')}${kpi('Simuladas hoje',on?'0':fInt(filaTot),S.ia==='ligada'?'só em modo teste':'nada foi enviado')}</div>
+     <div class="grid g4 mt">${kpi('Enviadas hoje',fInt(sent.length),'de '+fInt(G_.dia)+' por dia')}${kpi('Na fila agora',fInt(filaTot),'prontas para enviar')}${kpi('Respostas hoje',fInt(resp),'rastreadas')}${kpi('Simuladas hoje',fInt(MG.hoje.simulados||0),S.ia==='ligada'?'só em modo teste':'nada foi enviado de verdade')}</div>
      <div class="filters mt"><button class="btn pri" data-iarun>⚡ Rodar agora</button><button class="btn" data-ia="simulacao">Testar com paciente fictício</button></div></div></div>`;
     const tl=IASTEPS.map(([n,t,d])=>({n,t,d,...st(n)})).sort((a,b)=>a.hora-b.hora);
     let placed=false;const rows=[];
@@ -1204,7 +1204,7 @@ V.config=()=>{
    const zero=real.filter(l=>l.value===0),semR=real.filter(l=>ACTIVE.includes(l.stage)&&!l.resp);
    const rates=['hoje','7','30','tudo'].map(p=>M(win(p))).flatMap(m=>[m.taxaResp,m.conv,m.aprov]);const maxRate=Math.max(...rates);
    const sysIn=[...S.team].filter(t=>SYSTEM.includes(t));const outro=real.filter(l=>l.motivo==='Outro'&&!l.motivoTxt).length;
-   const checks=[['Mesmo período e filtros = mesmo valor em todas as telas',true,'Todas as telas leem a mesma função de métricas'],['Nenhuma taxa passa de 100%',maxRate<=100,'Maior taxa calculada agora: '+fP(maxRate)],['Nenhum teste ou usuário de sistema nos números',!S.includeTests&&!sysIn.length,`${tests.length} leads de teste marcados e fora · ${sysIn.length} usuário(s) de sistema na equipe comercial`],['Leads e cards numa base só',true,`${rawRows} linhas de entrada viraram ${all.length} leads (${merged} exames do mesmo dia mesclados)`],['Leads ativos sem responsável',semR.length===0,`${fInt(semR.length)} · use “Distribuir” no Painel geral`],['Orçamentos com R$ 0',zero.length===0,`${zero.length} leads · o card pede o valor antes de converter`],['Descarte “Outro” com frase',outro===0,`${outro} descartes antigos sem explicação`],['Pendências de dados zerada',S.pend===0,S.pend?S.pend+' pendências herdadas':'Nenhuma pendência'],['Falhas técnicas tratadas',S.tech.credito===0&&S.tech.clinilink===0,`IA sem crédito: ${S.tech.credito} falhas em 7 dias · gravação no Clinilink: ${S.tech.clinilink} falhas`],['Nenhum modal ou aviso abre sozinho',true,'Modais só abrem por clique'],['Toda tela abre em até 3 s ou mostra erro',true,'Erro de carregamento mostra aviso e botão de nova tentativa']];
+   const checks=[['Mesmo período e filtros = mesmo valor em todas as telas',true,'Todas as telas leem a mesma função de métricas'],['Nenhuma taxa passa de 100%',maxRate<=100,'Maior taxa calculada agora: '+fP(maxRate)],['Nenhum teste ou usuário de sistema nos números',!S.includeTests&&!sysIn.length,`${tests.length} leads de teste marcados e fora · ${sysIn.length} usuário(s) de sistema na equipe comercial`],['Leads e cards numa base só',true,`${rawRows} linhas de entrada viraram ${all.length} leads (${merged} exames do mesmo dia mesclados)`],['Leads ativos sem responsável',semR.length===0,`${fInt(semR.length)} · use “Distribuir” no Painel geral`],['Orçamentos com R$ 0',zero.length===0,`${zero.length} leads · o card pede o valor antes de converter`],['Descarte “Outro” com frase',outro===0,`${outro} descartes antigos sem explicação`],['Sem erros na última rodada da IA de disparo',!(MGR&&MGR.ultimaRodada&&MGR.ultimaRodada.erros),MGR&&MGR.ultimaRodada?`${fInt(MGR.ultimaRodada.erros||0)} erros · ${fInt(MGR.ultimaRodada.enviados||0)} enviados de ${fInt(MGR.ultimaRodada.avaliados||0)} avaliados na rodada de ${new Date(MGR.ultimaRodada.quando).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}`:'nenhuma rodada registrada'],['Nenhum modal ou aviso abre sozinho',true,'Modais só abrem por clique'],['Toda tela abre em até 3 s ou mostra erro',true,'Erro de carregamento mostra aviso e botão de nova tentativa']];
    body=`<div class="card"><div class="bh"><div><h2>Pronto quando</h2><p class="note">Roda ao vivo sobre a base. ${checks.filter(c=>c[1]).length} de ${checks.length} em dia.</p></div></div><div class="scroll"><table><tbody>${checks.map(([t,ok,d])=>`<tr><td style="width:28px">${ok?'<span class="ok">✓</span>':'<span class="bad">✕</span>'}</td><td><b>${t}</b><div class="note">${esc(d)}</div></td></tr>`).join('')}</tbody></table></div>
    <div class="filters" style="margin-top:12px">${S.pend?`<button class="btn sm" data-pendok>Marcar as ${S.pend} pendências como tratadas</button>`:''}${S.tech.credito||S.tech.clinilink?`<button class="btn sm" data-techok>Registrar reserva de crédito e aviso à recepção</button>`:''}<button class="btn sm" data-sync>Sincronizar Clinilink</button></div>
    <label style="display:flex;gap:8px;align-items:center;margin-top:12px;font-size:13.5px"><input type="checkbox" data-tests ${S.includeTests?'checked':''}> Incluir leads de teste nos números (só para conferência)</label></div>`;
@@ -1213,17 +1213,17 @@ V.config=()=>{
   }else if(tab==='ia'){
    const td=sentIn([0,0]).filter(x=>x.by==='IA CRM');const fila=snap().active.filter(l=>{const s=nextStep(l);return s&&s.msg&&s.msg<=4&&s.due<=0}).length;const respHoje=base(null).filter(l=>l.respondDay===0).length;const on=S.ia==='ligada';
    body=`<div class="card"><div class="bh"><div><h2>IA Manager</h2><p class="note">Liga e desliga a IA de disparo. A IA só pode estreitar as regras do guia, nunca ampliar.</p></div></div>
-   <div style="display:flex;gap:22px;align-items:center;flex-wrap:wrap"><div class="power ${on?'':'off'}">${ico('power',40)}</div><div><h2 style="font-size:20px">${on?'IA ligada e disparando':S.ia==='sombra'?'Modo sombra: gera, mas não envia':'Modo simulação: nada sai de verdade'}</h2><p class="note">Envia sozinha as Msg 1 a 4, das 8h às 19h, sob as travas do guia.</p>
-   <div class="seg">${[['simulacao','Simulação'],['sombra','Sombra'],['ligada','Ligada']].map(([k,t])=>`<button data-ia="${k}" class="${S.ia===k?'on':''}">${t}</button>`).join('')}</div></div></div>
+   <div style="display:flex;gap:22px;align-items:center;flex-wrap:wrap"><div class="power ${on?'':'off'}">${ico('power',40)}</div><div><h2 style="font-size:20px">${on?'IA ligada e disparando':S.ia==='sombra'?'Modo sombra: gera, mas não envia':S.ia==='desligada'?'IA desligada: não envia nada':'Modo simulação: nada sai de verdade'}</h2><p class="note">Envia sozinha as Msg 1 a 4, das 8h às 19h, sob as travas do guia.</p>
+   <div class="seg">${[['desligada','Desligada'],['simulacao','Simulação'],['sombra','Sombra'],['ligada','Ligada']].map(([k,t])=>`<button data-ia="${k}" class="${S.ia===k?'on':''}">${t}</button>`).join('')}</div></div></div>
    <div class="grid g4 mt">${kpi('Enviadas hoje',on?fInt(td.length):'0','de 1.000 por dia')}${kpi('Na fila agora',on?fInt(fila):'—','prontas para enviar')}${kpi('Respostas hoje',fInt(respHoje),'rastreadas')}${kpi('Crédito do Claude',S.tech.credito?'sem saldo':'ok',S.tech.credito?S.tech.credito+' falhas em 7 dias':'sem falhas','')}</div></div>`;
   }else if(tab==='msgs'){
-   body=`<div class="card"><div class="bh"><div><h2>Templates Meta (WhatsApp)</h2><p class="note">São os templates aprovados pela Meta para iniciar conversa no WhatsApp. Trocar o texto aqui muda a Régua e o card do lead, mas um template novo precisa de nova aprovação da Meta. Mantenha os campos entre colchetes. Os passos 5 a 8 saem dentro da janela de 24h, sem template.</p></div></div><div class="grid g2">${Object.entries(MSGS).map(([n,[t,q,h,txt]])=>`<label class="form" style="display:grid;gap:4px"><span class="note"><b>Msg ${n} · ${t}</b> · ${q} ${META[n]?'· <b>'+META[n]+' na Meta</b>':'· janela de 24h'}</span><textarea rows="5" data-msgedit="${n}" style="padding:10px 12px;border-radius:11px;border:1px solid var(--line);background:var(--panel2);font-size:14px">${esc(txt)}</textarea></label>`).join('')}</div></div>`;
+   body=`<div class="card"><div class="bh"><div><h2>Templates Meta (WhatsApp)</h2><p class="note">São os templates aprovados pela Meta para iniciar conversa no WhatsApp. Trocar o texto aqui muda a Régua e o card do lead, mas um template novo precisa de nova aprovação da Meta. Mantenha os campos entre colchetes. Os passos 5 a 8 saem dentro da janela de 24h, sem template.</p></div></div><div class="grid g2">${Object.entries(MSGS).map(([n,[t,q,h,txt]])=>`<label class="form" style="display:grid;gap:4px"><span class="note"><b>Msg ${n} · ${t}</b> · ${q} ${META[n]?'· <b>'+META[n]+' na Meta</b>':'· janela de 24h'}</span><textarea rows="5" readonly data-msgedit="${n}" style="padding:10px 12px;border-radius:11px;border:1px solid var(--line);background:var(--panel2);font-size:14px">${esc(txt)}</textarea></label>`).join('')}</div></div>`;
   }else if(tab==='prazos'){
    const w=win(S.period);const al=base(null);
    const autoDesc=al.filter(l=>l.motivo==='Sem retorno'&&l.discardDay>=w[0]&&l.discardDay<=w[1]).length;
    const toSR=al.filter(l=>l.contactDay!=null&&l.d0+3>=w[0]&&l.d0+3<=w[1]&&(l.respondDay==null||l.respondDay>l.d0+3)).length;
    const conf=al.filter(l=>l.bookDay!=null&&l.bookDay>=w[0]&&l.bookDay<=w[1]).length;const iaMsgs=sentIn(w).filter(x=>x.by==='IA CRM').length;
-   body=`<div class="card"><div class="bh"><div><h2>Prazos por etapa</h2><p class="note">Acima do limite o lead entra em “Acima do prazo” no Funil e no Painel.</p></div></div><div class="grid g3">${['Em aberto','Sem retorno','Em negociação'].map(k=>`<label class="form"><span>${k} · dias</span><input type="number" min="1" max="60" value="${LIMIT[k]}" data-limit="${k}"></label>`).join('')}</div></div>
+   body=`<div class="card"><div class="bh"><div><h2>Prazos por etapa</h2><p class="note">Acima do limite o lead entra em “Acima do prazo” no Funil e no Painel.</p></div></div><div class="grid g3">${['Em aberto','Sem retorno','Em negociação'].map(k=>`<label class="form"><span>${k} · dias</span><input type="number" min="1" max="60" value="${LIMIT[k]}" disabled title="Regra do guia (Rubens): muda no código do CRM" data-limit="${k}"></label>`).join('')}</div></div>
    <div class="card mt"><div class="bh"><div><h2>O que o sistema fez sozinho</h2><p class="note">${periodLabel()}</p></div>${periodSeg()}</div><div class="grid g4">${kpi('Mensagens da IA de disparo',fInt(iaMsgs),'Msg 1 a 4, das 8h às 19h')}${kpi('Movidos para Sem retorno',fInt(toSR),'no D3, sem resposta')}${kpi('Descartes automáticos',fInt(autoDesc),'no D8, motivo Sem retorno')}${kpi('Agendamentos registrados',fInt(conf),'confirmação automática')}</div></div>
    <div class="card mt"><div class="bh"><h2>Automações</h2><span class="pill p-warn">texto corrigido</span></div><ul class="insights">
     <li>A IA de disparo envia sozinha as Msg 1 a 4 nos horários da régua (D1 08:30, D3 11:30, D4 16:00, D7 16:00), entre 8h e 19h, quando o passo não foi feito pela equipe.</li>
@@ -1444,9 +1444,9 @@ document.addEventListener('click',e=>{
   if(d.mtab){curTab=d.mtab;return renderModal()}
   if(d.hf){S.hf=d.hf;return renderModal()}
   if(d.ptab){S.pipTab=d.ptab;return render()}
-  if(d.iau){const i=d.iau.indexOf(':');const n=d.iau.slice(0,i),v=d.iau.slice(i+1);S.iaT[n].u=v;iaLog('Gatilho '+(IASTEPS.find(x=>x[0]==n)||[0,n])[1]+': unidade '+(v||'todas'));return render()}
-  if(d.iad){const i=+d.iad;S.iaG.days[i]=S.iaG.days[i]?0:1;iaLog('Dias de envio alterados');return render()}
-  if(d.iarun!==undefined){const on=S.ia==='ligada';const q=IASTEPS.reduce((t,[n])=>{const T=S.iaT[n];const g=snap().active.filter(l=>{const s=nextStep(l);return s&&s.msg===n&&s.due===0});return t+(T.on?g.length:0)},0);S.iaLast={env:on?Math.min(q,S.iaG.rod):0,sim:on?0:Math.min(q,S.iaG.rod),t:'agora',modo:S.ia};iaLog('Rodada manual · '+(on?'enviados ':'simulados ')+Math.min(q,S.iaG.rod));toast(on?'Rodada feita: '+Math.min(q,S.iaG.rod)+' envios':'Rodada em modo '+S.ia+': nada foi enviado');return render()}
+  if(d.iau){const i=d.iau.indexOf(':');const n=d.iau.slice(0,i),v=d.iau.slice(i+1);return mgrPut({gatilhos:{[GID[n]]:{unidades:v?[v]:[]}}},'Unidade do gatilho')}
+  if(d.iad){const i=+d.iad;const dias=S.iaG.days.map((x,j)=>j===i?(x?0:1):x).map((x,j)=>x?j:-1).filter(j=>j>=0);return mgrPut({diasSemana:dias},'Dias de envio')}
+  if(d.iarun!==undefined){toast('Rodando a IA de disparo…');fetch(API_BASE+'api/disparo-auto/rodar',{method:'POST',credentials:'same-origin'}).then(r=>r.json().then(j=>{if(!r.ok)throw new Error(j.mensagem||('erro '+r.status));return j})).then(async j=>{await recarregarMgr();render();toast('Rodada feita: '+fInt(j.enviados||0)+' enviados de '+fInt(j.avaliados||0)+' avaliados')}).catch(e=>toast(e.message));return}
   if(d.backlist!==undefined&&LIST){return openList(LIST.title,LIST.leads)}
   if(d.topipe!==undefined&&LIST){S.pipIds=new Set(LIST.leads.map(l=>l.id));S.pipLabel=LIST.title;S.pipTab='kanban';S.pf={by:'criacao',per:'tudo',sort:'valor',stars:''};S.funQ='';S.person='';closeModal();return go('funil')}
   if(d.clearpip!==undefined){S.pipIds=null;return render()}
@@ -1464,10 +1464,10 @@ document.addEventListener('click',e=>{
   if(d.fv){S.fluxoView=d.fv;return render()}
   if(d.ft){S.fluxoTab=d.ft;return render()}
   if(d.flow){const[k,v]=d.flow.split(':');const A=base(null);const ls=k==='stage'?A.filter(l=>l.stage===v):k==='step'?A.filter(l=>nextStep(l)?.label===v):k==='due'?A.filter(l=>{const s=nextStep(l);return s&&s.label===v&&s.due<=0}):A.filter(l=>l.recovered);return openList(v,[...ls].sort((a,b)=>b.value-a.value))}
-  if(d.ia){S.ia=d.ia;iaLog('IA em modo '+({simulacao:'simulação',sombra:'sombra',ligada:'ligada'}[d.ia]));toast({simulacao:'Modo simulação: nada é enviado',sombra:'Modo sombra: a IA gera, mas não envia',ligada:'IA ligada e disparando'}[d.ia]);return render()}
+  if(d.ia){const modo={desligada:'desligado',simulacao:'simulacao',sombra:'sombra',ligada:'ligado'}[d.ia];fetch(API_BASE+'api/disparo-auto',{method:'PUT',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({modo})}).then(r=>r.json().then(j=>{if(!r.ok)throw new Error(j.mensagem||('erro '+r.status));return j})).then(async()=>{await recarregarMgr();render();toast({desligado:'IA desligada',simulacao:'Modo simulação: nada é enviado',sombra:'Modo sombra: a IA gera, mas não envia',ligado:'IA ligada e disparando'}[modo]+' · salvo')}).catch(e=>toast(e.message));return}
   if(d.pendok!==undefined){S.pend=0;toast('Pendências de dados zeradas');return render()}
   if(d.techok!==undefined){S.tech={credito:0,clinilink:0};toast('Reserva de crédito ativa e recepção avisada');return render()}
-  if(d.sync!==undefined)return toast('Clinilink sincronizado · +0 orçamentos · +0 no-show');
+  if(d.sync!==undefined){toast('Atualizando com o Clinilink…');return Promise.all([carregar(),recarregarMgr()]).then(()=>{render();toast('Dados atualizados do CRM e do Clinilink')}).catch(e=>toast(e.message))}
   if(d.refresh!==undefined){render();return toast('Atualizado')}
   if(d.import!==undefined)return toast('Importação disponível só para administrador');
   if(d.export!==undefined){const rows=base(null);const csv=['nome;telefone;exames;unidade;valor;etapa;responsavel;origem;d0',...rows.map(l=>[l.name,l.phone,l.exams.join(' + '),l.unit,l.value,l.stage,l.resp||'',l.origem,fD(l.d0)].join(';'))].join('\n');return copy(csv,rows.length+' leads copiados em CSV')}
@@ -1481,14 +1481,14 @@ document.addEventListener('change',e=>{const t=e.target,d=t.dataset;
   if(t.id==='roleSel'){S.role=t.value;S.mine=S.role==='atendente';return go(canSee(S.view)?S.view:'hoje',null)}
   if(d.f){S[d.f]=t.value;S.leadPage=0;return render()}
   if(d.pfstars!==undefined){S.pf.stars=t.value;return render()}
-  if(d.iat){const[n,k]=d.iat.split(':');const T=S.iaT[n];T[k]=k==='on'?t.checked:t.value;iaLog('Gatilho '+(IASTEPS.find(x=>x[0]==n)||[0,n])[1]+': '+(k==='on'?(t.checked?'ligado':'desligado'):k==='h'?'horário '+t.value:k==='min'?'valor mínimo R$ '+t.value:'valor máximo R$ '+t.value));return render()}
-  if(d.iag){const k=d.iag;S.iaG[k]=k==='disj'?t.checked:Math.max(1,+t.value||1);iaLog('Ajuste geral: '+k+' = '+(k==='disj'?(t.checked?'ligado':'desligado'):S.iaG[k]));return render()}
+  if(d.iat){const[n,k]=d.iat.split(':');const campo={on:'ativo',h:'hora',min:'valorMin',max:'valorMax'}[k];const v=k==='on'?t.checked:(k==='min'||k==='max')?(t.value===''?null:Math.max(0,+t.value)):t.value;return mgrPut({gatilhos:{[GID[n]]:{[campo]:v}}},'Gatilho '+((IASTEPS.find(x=>x[0]==n)||[0,n])[1]))}
+  if(d.iag){const k=d.iag;const v=k==='disj'?t.checked:Math.max(0,+t.value||0);const cfg=k==='ini'?{janela:{inicio:v,fim:S.iaG.fim}}:k==='fim'?{janela:{inicio:S.iaG.ini,fim:v}}:k==='rod'?{limites:{porRodada:v}}:k==='dia'?{limites:{porDia:v}}:{disjuntor:{ativo:v}};return mgrPut(cfg,'Ajuste geral')}
   if(d.fudone&&cur){const f=(cur.fu||[]).find(x=>x.id==d.fudone);if(f)return mutate(l=>{f.done=t.checked;ev(l,0,'Follow-up '+(t.checked?'feito':'reaberto')+' · '+fD(f.day)+(f.what?' · '+f.what:''),USERS[S.role])},'Follow-up atualizado')}
   if(d.leadstage!==undefined){S.leadStage=t.value;S.leadPage=0;return render()}
   if(d.tests!==undefined){S.includeTests=t.checked;return render()}
   if(d.team){t.checked?S.team.add(d.team):S.team.delete(d.team);if(S.person&&!S.team.has(S.person))S.person='';return render()}
-  if(d.msgedit){MSGS[+d.msgedit][3]=t.value;return toast('Mensagem '+d.msgedit+' salva')}
-  if(d.limit){LIMIT[d.limit]=Math.max(1,Math.min(60,+t.value||1));toast('Prazo atualizado · telas recalculadas');return render()}
+  if(d.msgedit)return;
+  if(d.limit&&false){LIMIT[d.limit]=Math.max(1,Math.min(60,+t.value||1));toast('Prazo atualizado · telas recalculadas');return render()}
   if(d.m==='resp'&&cur){const v=t.value||'';return enviar([{tipo:'editar',campos:{atendente:v},atendente:USERS.atendente}],'Responsável atualizado')}
   if(d.m==='value'&&cur){const v=Math.max(0,+t.value||0);if(v)return enviar([{tipo:'editar',campos:{valor:v},atendente:USERS.atendente}],'Valor salvo')}
   if(d.m==='mot')$('#frase').classList.toggle('hidden',t.value!=='Outro')});
@@ -1516,7 +1516,18 @@ document.addEventListener('click',e=>{if(e.target.closest('[data-home]'))parent.
 /* No lugar do gen() (leads simulados): os leads e cadastros do CRM vêm de /painel/crm/v2/dados.json, já no formato deste motor. */
 async function acaoApi(id,acao){const r=await fetch(API_BASE+'api/leads/'+encodeURIComponent(id)+'/acao',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify(acao)});
   const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.mensagem||('Não foi possível salvar (erro '+r.status+')'));return j}
-async function carregar(){
+const GID={1:'primeiro',10:'noshow',2:'tentativa',3:'desconto',4:'encerramento'};
+let MGR=null;
+const fmtQuando=q=>{const d=new Date(q);return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+function aplicarMgr(M){if(!M||!M.config)return;MGR=M;const c=M.config;
+  S.ia={ligado:'ligada',sombra:'sombra',simulacao:'simulacao',desligado:'desligada'}[M.modo]||'desligada';
+  for(const[n,id]of Object.entries(GID)){const g=(c.gatilhos||{})[id]||{};S.iaT[n]={on:!!g.ativo,h:g.hora||'08:30',min:g.valorMin??'',max:g.valorMax??'',u:(g.unidades||[])[0]||''}}
+  S.iaG={ini:c.janela.inicio,fim:c.janela.fim,rod:c.limites.porRodada,dia:c.limites.porDia,disj:!!(c.disjuntor&&c.disjuntor.ativo),days:[0,1,2,3,4,5,6].map(d=>(c.diasSemana||[]).includes(d)?1:0)};
+  S.iaLog=[...(c.historico||[])].sort((a,b)=>String(b.quando).localeCompare(String(a.quando))).map(h=>({t:fmtQuando(h.quando),txt:h.resumo,by:h.quem}));
+  const u=M.ultimaRodada;S.iaLast=u?{env:u.enviados||0,sim:u.sombra||0,t:fmtQuando(u.quando),modo:u.modo}:null}
+async function recarregarMgr(){try{const r=await fetch(API_BASE+'api/ia-manager',{credentials:'same-origin',cache:'no-store'});if(r.ok)aplicarMgr(await r.json())}catch(_){}}
+async function mgrPut(cfg,msg){try{const r=await fetch(API_BASE+'api/ia-manager',{method:'PUT',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({config:cfg})});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.mensagem||('Não foi possível salvar (erro '+r.status+')'));aplicarMgr(j);toast(msg+' · salvo')}catch(e){toast(e.message);await recarregarMgr()}render()}
+async function carregar(){const pm=recarregarMgr();
   const r=await fetch(API_BASE+'api/v2/dados',{credentials:'same-origin',cache:'no-store'});
   if(r.status===401||r.status===403)throw new Error('Sua sessão expirou ou você não tem acesso ao CRM. Entre de novo no painel.');
   if(!r.ok)throw new Error('Não consegui carregar os leads do CRM (erro '+r.status+').');
@@ -1526,10 +1537,11 @@ async function carregar(){
   troca(TEAM,D.equipe);if(D.unidades.length)troca(UNITS,D.unidades);troca(EXAMS,D.exames.map(([n,q])=>[n,q,0,0]));troca(ORIG,D.origens);
   for(const k of Object.keys(MSGS))delete MSGS[k];Object.assign(MSGS,D.msgs);
   for(const k of Object.keys(META))delete META[k];Object.assign(META,D.meta);
+  troca(SYSTEM,['IA CRM','Sistema','Clinilink']);
   if(D.usuario){USERS.atendente=USERS.gestao=USERS.admin=D.usuario.nome;if(!carregar.feito)S.role=D.usuario.perfil==='admin'?'admin':'gestao'}
   LEADS=D.leads;rawRows=LEADS.length;merged=0;
   if(!carregar.feito){S.team=new Set(TEAM);S.ex.m=HOJE0[1]}else for(const t of TEAM)if(!S.team.has(t))S.team.add(t);
-  carregar.feito=true;CARREGADO_EM=new Date();
+  await pm;carregar.feito=true;CARREGADO_EM=new Date();
 }
 let CARREGADO_EM=null;
 renderTopbar();
