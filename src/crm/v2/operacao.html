@@ -1507,7 +1507,7 @@ window.addEventListener('hashchange',()=>{if(fromHash()){if(!canSee(S.view))S.vi
 /* ---- ponte com a tela inicial "Minha operação geral" ---- */
 const _metrics=per=>{const w=win(per),pw=per==='hoje'?win('hoje').map(x=>x-1):[w[0]-(w[1]-w[0]+1),w[0]-1];
   const g=G(w),p=G(pw),R=recovery();
-  return{per,leads:g.t.rec,leadsPrev:p.t.rec,conv:g.t.conv,convPrev:p.t.conv,val:g.t.val,valPrev:p.t.val,taxa:g.t.taxa,taxaPrev:p.t.taxa,
+  return{per,nome:USERS.atendente,leads:g.t.rec,leadsPrev:p.t.rec,conv:g.t.conv,convPrev:p.t.conv,val:g.t.val,valPrev:p.t.val,taxa:g.t.taxa,taxaPrev:p.t.taxa,
    o:g.o,a:g.a,recN:R.length,recV:sum(R),
    top:R.slice().sort((a,b)=>b.value-a.value).slice(0,3).map(l=>({n:l.name||l.nome||'Lead',v:l.value,s:l.stage}))}};
 window.addEventListener('message',e=>{const d=e.data||{};
@@ -1585,17 +1585,26 @@ const PER=[['hoje','Hoje'],['7','7 dias'],['30','30 dias']];
 const NAVI=[['home','Minha operação geral','home'],['crm','CRM','crm'],['canais','Canais de aquisição','can'],['usuarios','Usuários','usr']];
 const isDark=()=>document.documentElement.dataset.theme?document.documentElement.dataset.theme==='dark':matchMedia('(prefers-color-scheme: dark)').matches;
 
-/* ---------- dados do Receptivo (simulados; trocar pela API real) ---------- */
-const PF={hoje:{d:1,f:1.08,p:.96},'7':{d:7,f:.99,p:.93},'30':{d:30,f:1.01,p:1.04}};
-function recep(per){const {d,f,p}=PF[per];const r=x=>Math.round(x*d*f);
-  const invest=540*d*f,cliques=r(296),conv=r(82),qual=r(52),amanda=r(74),equipe=r(31),ag=r(19),comp=r(13);
-  const cur={invest,cliques,conv,qual,amanda,equipe,ag,comp,cpc:invest/conv,cpa:invest/ag,taxa:ag/conv*100};
-  const prev={conv:conv/p,ag:ag/(p*.98),invest:invest/(p*1.02)};
-  return{cur,prev,tx:ag/conv*100,txP:ag/(p*.98)/(conv/p)*100}}
-const CAN=[ // [canal, cor, share de conversas, custo por conversa, taxa de agendamento]
- ['Meta Ads (Instagram e Facebook)','var(--orc)',.38,5.4,22],['Google Ads (Pesquisa)','var(--agd)',.27,8.1,26],
- ['WhatsApp direto (orgânico)','var(--wa)',.16,0,19],['Site (botão WhatsApp)','var(--rec)',.11,0,24],['Indicação','var(--warn)',.08,0,34]];
-function canais(per){const R=recep(per).cur;return CAN.map(([n,c,sh,cc,tx])=>{const conv=Math.round(R.conv*sh);return{n,c,conv,cc,ag:Math.round(conv*tx/100),tx,inv:conv*cc}})}
+/* ---------- dados do Receptivo: REAIS (BI da Amanda, monitor de conversas e funil dos anúncios) ---------- */
+const BIPER={hoje:'24h','7':'7d','30':'30d'};
+const RD={},RG={},RDET={};
+const ymdL=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const somaD=n=>{const d=new Date();d.setDate(d.getDate()+n);return d};
+function janelaPer(per){const n=per==='hoje'?0:per==='7'?6:29;return[ymdL(somaD(-n)),ymdL(new Date())]}
+function janelaFunil(fp){const h=new Date();if(fp==='mes')return[ymdL(new Date(h.getFullYear(),h.getMonth(),1)),ymdL(h)];if(fp==='passado')return[ymdL(new Date(h.getFullYear(),h.getMonth()-1,1)),ymdL(new Date(h.getFullYear(),h.getMonth(),0))];if(fp==='custom'&&S.fde&&S.fate)return[S.fde,S.fate];return janelaPer(fp==='hoje'?'hoje':fp==='7'?'7':'30')}
+const jget=u=>fetch(u,{credentials:'same-origin',cache:'no-store'}).then(r=>{if(r.status===401||r.status===403)throw new Error('sem acesso a '+u.split('?')[0]+' (entre de novo no painel ou peça o módulo)');if(!r.ok)throw new Error('erro '+r.status+' em '+u.split('?')[0]);return r.json()});
+function carregarRecep(per){const E=RD[per];if(E&&(E.ok||E.carregando||E.erro))return;RD[per]={carregando:true};const[de,ate]=janelaPer(per);
+  Promise.all([jget('/painel/receptivo/bi/dados.json?periodo='+BIPER[per]),jget('/painel/receptivo/bi/conversas.json?periodo='+BIPER[per]),jget('/painel/receptivo/funil/geral.json?desde='+de+'&ate='+ate)])
+   .then(([bi,conv,geral])=>{RD[per]={ok:true,bi,conv,geral,em:new Date()};paint()}).catch(e=>{RD[per]={erro:e.message};paint()})}
+const chaveFunil=()=>S.fp+(S.fp==='custom'?(S.fde||'')+(S.fate||''):'');
+function carregarFunil(){const k=chaveFunil();const E=RG[k];if(E&&(E.ok||E.carregando||E.erro))return;RG[k]={carregando:true};const[de,ate]=janelaFunil(S.fp);
+  jget('/painel/receptivo/funil/geral.json?desde='+de+'&ate='+ate).then(g=>{RG[k]={ok:true,g,em:new Date()};paint()}).catch(e=>{RG[k]={erro:e.message};paint()})}
+const carregando=(erro)=>`<section class="card sec"><h3>${erro?'Não consegui ler os dados reais':'Carregando os dados reais…'}</h3><p class="sub" style="margin:0">${erro?esc(erro):'Lendo as conversas da Amanda, o BI e o funil dos anúncios.'}</p></section>`;
+const hhmm=d=>String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+function recep(per){const X=RD[per];if(!X||!X.ok){carregarRecep(per);return null}
+  const k=X.bi.kpis.atual,a=X.bi.kpis.anterior,g=X.geral.total;
+  const cur={invest:null,cliques:null,conv:k.conversas,qual:(X.bi.funil[1]||{}).chegaram||0,amanda:k.conversas,equipe:k.transferencias,ag:k.agendamentos,comp:g.atendidos,pagaram:g.pagaram,receita:g.receita,cpc:null,cpa:null,taxa:k.conversao||0};
+  const prev=a?{conv:a.conversas,ag:a.agendamentos}:{};return{cur,prev,tx:cur.taxa,txP:a?a.conversao:null,X}}
 
 /* ---------- ponte com o CRM ---------- */
 const crm=$('#crm');
@@ -1605,7 +1614,7 @@ function ask(){if(crm.contentWindow)crm.contentWindow.postMessage({clinex:'getMe
 function sendTheme(){if(crm.contentWindow&&document.documentElement.dataset.theme)crm.contentWindow.postMessage({clinex:'theme',dark:isDark()},'*')}
 window.addEventListener('message',e=>{const d=e.data||{};
   if(d.clinex==='ready'){S.ready=true;sendTheme();ask()}
-  else if(d.clinex==='metrics'){if(d.m){S.crm[d.per]=d.m}else S.err=d.err;if(S.view==='home')paint()}
+  else if(d.clinex==='metrics'){if(d.m){S.crm[d.per]=d.m;if(d.m.nome&&d.m.nome!==S.nome){S.nome=d.m.nome;const w=$('.who');if(w)w.innerHTML='<b>'+esc(S.nome)+'</b>Clinex'}}else S.err=d.err;if(S.view==='home')paint()}
   else if(d.clinex==='home')go('home')
   else if(d.clinex==='theme'){document.documentElement.dataset.theme=d.dark?'dark':'light';renderNav()}});
 
@@ -1658,7 +1667,7 @@ const plab=()=>S.per==='hoje'?'hoje':S.per==='7'?'nos últimos 7 dias':'nos últ
 const vs=()=>S.per==='hoje'?'vs. ontem':'vs. período anterior';
 
 function viewHome(){
-  const m=S.crm[S.per],R=recep(S.per),c=R.cur;
+  const m=S.crm[S.per],R=recep(S.per),c=R?R.cur:null;
   const hr=new Date().getHours(),sau=hr<12?'Bom dia':hr<18?'Boa tarde':'Boa noite';
   const A=m?`<div class="kp">
      ${K('Leads novos',fInt(m.leads),dv(m.leads,m.leadsPrev)+' '+vs())}
@@ -1672,65 +1681,75 @@ function viewHome(){
      <div class="li"><span>Leads na fila de recuperação</span><b>${fInt(m.recN)}</b></div>
      <div class="li"><span>Valor ainda em jogo</span><b>${fBRL(m.recV)}</b></div></div></div>`
    :`<div class="k"><div class="l">Carregando os números do CRM…</div><div class="v">—</div></div>`;
-  const fun=[['Cliques no anúncio',c.cliques],['Conversas no WhatsApp',c.conv],['Conversas qualificadas',c.qual],['Agendamentos',c.ag],['Compareceram',c.comp]];
-  const mx=fun[0][1];
-  const B=`<div class="kp">
-     ${K('Conversas iniciadas',fInt(c.conv),dv(c.conv,R.prev.conv)+' '+vs())}
-     ${K('Agendamentos pela IA e equipe',fInt(c.ag),dv(c.ag,R.prev.ag)+' '+vs())}
-     ${K('Investimento em tráfego',fBRL(c.invest),dv(c.invest,R.prev.invest)+' '+vs())}
-     ${K('Custo por agendamento',fBRL(c.cpa),'Custo por conversa '+'R$ '+c.cpc.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}))}</div>
-   <div class="blk"><div class="bt">Do clique ao comparecimento</div><div class="fun">${fun.map(([n,v])=>`<div class="fr"><span>${n}</span><div class="bar"><i style="width:${v/mx*100}%"></i></div><b>${fInt(v)}</b></div>`).join('')}</div></div>
+  let B;
+  if(!R){const E=RD[S.per];B=`<div class="k"><div class="l">${E&&E.erro?'Não consegui ler os números do Receptivo':'Carregando os números da Amanda…'}</div><div class="v">—</div><div class="s">${E&&E.erro?esc(E.erro):'&nbsp;'}</div></div>`}
+  else{const F=R.X.bi.funil;const mx=Math.max(1,(F[0]||{}).chegaram||0);const G=R.X.geral.total;
+   B=`<div class="kp">
+     ${K('Conversas iniciadas',fInt(c.conv),R.prev.conv!=null?dv(c.conv,R.prev.conv)+' '+vs():'atendidas pela Amanda')}
+     ${K('Agendamentos pela IA e equipe',fInt(c.ag),R.prev.ag!=null?dv(c.ag,R.prev.ag)+' '+vs():fP(c.taxa)+' das conversas')}
+     ${K('Investimento em tráfego','—','investimento dos anúncios ainda não informado')}
+     ${K('Custo por agendamento','—','depende do investimento · '+fInt(G.agendaram)+' agendaram pelos anúncios')}</div>
+   <div class="blk"><div class="bt">Da conversa ao agendamento</div><div class="fun">${F.map(f=>`<div class="fr"><span>${f.etapa}</span><div class="bar"><i style="width:${f.chegaram/mx*100}%"></i></div><b>${fInt(f.chegaram)}</b></div>`).join('')}</div></div>
    <div class="blk"><div class="bt">Atendimento da Amanda</div><div class="lst">
      <div class="li"><span>Conversas atendidas pela IA</span><b>${fInt(c.amanda)}</b></div>
-     <div class="li"><span>Passadas para a equipe</span><b>${fInt(c.equipe)} (${fP(c.equipe/c.amanda*100)})</b></div></div></div>`;
+     <div class="li"><span>Passadas para a equipe</span><b>${fInt(c.equipe)} (${fP(c.amanda?c.equipe/c.amanda*100:0)})</b></div>
+     <div class="li"><span>Anúncios: pagaram na clínica</span><b>${fInt(G.pagaram)} · ${fBRL(G.receita)}</b></div></div></div>`}
   const alerts=[];
   if(m){alerts.push(['a','Leads para recuperar no CRM',`${fInt(m.recN)} leads · ${fBRL(m.recV)} em valor`,'crm','Abrir CRM']);
     if(m.top&&m.top[0])alerts.push(['a','Maior valor parado',`${m.top.map(t=>t.n.toLowerCase().replace(/(^|\s)\S/g,x=>x.toUpperCase())+' ('+fBRL(t.v)+')').join(' · ')}`,'crm','Abrir CRM'])}
-  alerts.push(['r','Conversas esperando a equipe',`${Math.max(2,Math.round(c.equipe*.18))} conversas há mais de 15 min sem resposta humana`,'canais','Ver canais']);
-  alerts.push(['r','Falhas ao gravar no Clinilink',`3 agendamentos da Amanda não foram gravados (HTTP 500)`,'canais','Ver canais']);
-  alerts.push(['r','Meta Ads encareceu',`Custo por conversa subiu 18% nos últimos 7 dias`,'canais','Ver canais']);
-  return head('Minha operação geral',`${sau}, Giovanny. Como estão as duas frentes ${plab()}.`)+
+  if(R){const B0=R.X.bi;const tc=(B0.transferencias.categorias||[])[0];
+    alerts.push(['r','Conversas passadas para a equipe',`${fInt(c.equipe)} no período${tc?' · motivo mais comum: '+tc.nome+' ('+fInt(tc.n)+')':''}`,'canais','Ver canais']);
+    const ne=(B0.demanda.naoEncontrados||[]).slice(0,3);if(ne.length)alerts.push(['r','Buscas que a Amanda não achou',ne.map(x=>x.nome+' ('+x.n+')').join(' · '),'canais','Ver canais']);
+    const fl=(B0.falhas||[]).length;if(fl)alerts.push(['r','Falhas registradas no atendimento',`${fInt(fl)} no período · a mais recente: ${esc((B0.falhas[0]||{}).mensagem||'')}`,'canais','Ver canais'])}
+  return head('Minha operação geral',`${sau}${S.nome?', '+esc(S.nome.split(' ')[0]):''}. Como estão as duas frentes ${plab()}.`)+
   `<div class="fronts">
     <section class="card front" style="--fc:var(--orc)"><div class="fh"><div><span class="tag"><i></i>Ativo</span><h2>CRM</h2><p class="d">A equipe vai atrás dos leads: orçamentos e agendamentos.</p></div><button class="btn" data-go="crm" type="button">Abrir CRM ${ico('arr',15)}</button></div>${A}</section>
-    <section class="card front" style="--fc:var(--wa)"><div class="fh"><div><span class="tag"><i></i>Receptivo</span><h2>WhatsApp e tráfego<span class="sim">dados de exemplo</span></h2><p class="d">O paciente chega pelo anúncio ou pelo WhatsApp e a Amanda atende.</p></div><button class="btn" data-go="canais" type="button">Canais de aquisição ${ico('arr',15)}</button></div>${B}</section>
+    <section class="card front" style="--fc:var(--wa)"><div class="fh"><div><span class="tag"><i></i>Receptivo</span><h2>WhatsApp e tráfego</h2><p class="d">O paciente chega pelo anúncio ou pelo WhatsApp e a Amanda atende.</p></div><button class="btn" data-go="canais" type="button">Canais de aquisição ${ico('arr',15)}</button></div>${B}</section>
   </div>
   <section class="card att"><h3>Precisa de atenção</h3><p class="sub" style="margin:0 0 6px">O que as duas frentes pedem de você agora, do mais valioso ao menos.</p>
    ${alerts.map(([k,t,n,go,b])=>`<div class="al"><span class="pill ${k}">${k==='a'?'Ativo':'Receptivo'}</span><div><div class="t">${t}</div><div class="n">${n}</div></div><button class="btn" data-go="${go}" type="button">${b}</button></div>`).join('')}</section>
-  <p class="note">Os números do Ativo vêm do próprio CRM e mudam junto com ele. Os do Receptivo são de exemplo até ligarmos a API de WhatsApp e tráfego.</p>`}
+  <p class="note">Ativo: leads do CRM. Receptivo: conversas da Amanda (BI) e funil dos anúncios (Clinilink). Investimento e custo por agendamento aparecem quando o gasto dos anúncios for informado.</p>`}
 
 /* ---------- CANAIS DE AQUISIÇÃO · Visão geral aquisição (dados de exemplo) ---------- */
-const ADS=[ // [anúncio, canal, share do canal, custo por conversa, taxa de agendamento]
- ['Dermatologista por R$100','Meta Ads',.30,4.2,31],['Ginecologista por R$100','Meta Ads',.17,5.0,24],['Urologista por R$150','Meta Ads',.17,5.6,18],['Check-up 10 exames por R$60','Meta Ads',.13,4.8,20],['Endocrinologista infantil por R$250','Meta Ads',.09,7.2,12],['Endocrinologista por R$200','Meta Ads',.08,7.0,10],['Anúncio no Status','Meta Ads',.06,3.1,8]];
-const BUSCAS=[['Ultrassom (obstétrico e abdome)',.17],['Hemograma completo',.14],['Consulta ginecológica',.11],['Glicemia e diabetes',.09],['Tireoide (TSH)',.08],['Mamografia',.07],['Preventivo (PCCU)',.06],['Vitamina D',.05],['Check-up completo',.05],['Teste de gravidez (Beta HCG)',.04]];
-const SEMRESP=[['Otorrinolaringologia',5],['Dermatologia',3],['Cirurgia vascular',2],['Pediatria',2]];
 const HORAS=[1,0,0,0,0,1,3,9,16,22,26,22,18,17,19,18,15,14,13,11,7,4,2,1];
-function aq(per){const R=recep(per),c=R.cur;const ticket=310;
-  const ch=CAN.map(([n,col,sh,cc,tx])=>{const conv=Math.round(c.conv*sh);return{n:n.replace(/ \(.*\)/,''),c:col,conv,sh,cc,ag:Math.round(conv*tx/100),tx,inv:conv*cc}});
-  const ads=ADS.map(([n,canal,sh,cc,tx])=>{const base=ch.find(x=>x.n.startsWith(canal.split(' ')[0]));const conv=Math.round(base.conv*sh);const ag=Math.round(conv*tx/100);const inv=conv*cc;return{n,canal,conv,ag,inv,cpa:ag?inv/ag:0,tx,cc,cliques:Math.round(conv*3.6)}});
-  const ads2=ads.filter(x=>x.ag>0);const best=[...ads2].sort((a,b)=>a.cpa-b.cpa)[0],worst=[...ads2].sort((a,b)=>b.cpa-a.cpa)[0];
-  const pago=ch.filter(x=>/Meta|Google/.test(x.n)).reduce((t,x)=>t+x.conv,0);
-  const sozinha=Math.round(c.ag*.72);const resolvidas=c.amanda-c.equipe;
-  const fim=[['Sem resposta do paciente',.47,'var(--mut)'],['Transferida para a equipe',.362,'var(--warn)'],['Agendada',c.taxa/100,'var(--ok)'],['Finalizada sem agendar',.045,'var(--orc)'],['Em andamento',.02,'var(--rec)']];
-  const sf=1-c.taxa/100;const norm=fim.map(([n,v,col],i)=>[n,i===2?v:v/ (1-.103)*sf,col]);
-  const fun=[['Iniciou a conversa',c.conv],['Serviço identificado',Math.round(c.conv*.5)],['Horários oferecidos',Math.round(c.conv*.32)],['Dados do paciente',Math.round(c.conv*.26)],['Agendamento confirmado',c.ag]];
-  const buscas=BUSCAS.map(([n,sh])=>[n,Math.round(c.conv*sh*1.5)]);
-  const f=c.conv/643;const semresp=SEMRESP.map(([n,v])=>[n,Math.max(1,Math.round(v*Math.max(f,.2)))]);
-  const spark=Array.from({length:12},(_,i)=>Math.round(c.ag/ (per==='hoje'?1:per==='7'?7:30)*(0.7+0.5*Math.abs(Math.sin(i*1.7+1)))*(.8+i*.04)));
-  return{R,c,ch,ads,best,worst,pago,sozinha,resolvidas,norm,fun,buscas,semresp,ticket,spark,horas:HORAS.map(v=>Math.round(v*Math.max(f,.1)))}}
+const STATUS_FIM={abandonada:['Sem resposta do paciente','var(--mut)'],transferida:['Transferida para a equipe','var(--warn)'],agendada:['Agendada','var(--ok)'],finalizada:['Finalizada sem agendar','var(--orc)'],andamento:['Em andamento','var(--rec)']};
+const PALAVRA_VAZIA=/^(qual|quais|clinex|oi|ola|bom|boa|dia|tarde|noite|valor|preco|quanto|como|onde|hoje|amanha)$/;
+const cap=t=>t?t[0].toUpperCase()+t.slice(1):t;
+function aq(per){const R=recep(per);if(!R)return null;const c=R.cur,X=R.X,B=X.bi,G=X.geral;
+  const adsP=G.total.pessoas,adsAg=G.total.agendaram;
+  const ch=[{n:'Anúncios (Facebook e Instagram)',c:'var(--orc)',conv:adsP,ag:adsAg},{n:'WhatsApp direto e outros',c:'var(--wa)',conv:Math.max(0,c.conv-adsP),ag:Math.max(0,c.ag-adsAg)}].map(x=>({...x,tx:x.conv?x.ag/x.conv*100:0}));
+  const ads=(G.anuncios||[]).map(a=>({n:a.titulo,canal:a.etiqueta||'Meta Ads',conv:a.pessoas,ag:a.agendaram,inv:null,cpa:null,tx:a.conversao||0,receita:a.receita,pagaram:a.pagaram}));
+  const base=ads.filter(x=>x.conv>=3);const best=[...base].sort((a,b)=>b.tx-a.tx)[0],worst=base.length>1?[...base].sort((a,b)=>a.tx-b.tx)[0]:null;
+  const sozinha=B.ia.agendadas||0;const resolvidas=Math.round(c.conv*(B.kpis.atual.autonomia||0)/100);
+  const tot=B.status.reduce((t,x)=>t+x.n,0)||1;const norm=B.status.map(x=>[(STATUS_FIM[x.nome]||[x.nome])[0],x.n/tot,(STATUS_FIM[x.nome]||[0,'var(--mut)'])[1]]);
+  const fun=B.funil.map(f=>[f.etapa,f.chegaram]);
+  const buscas=(B.demanda.termos||[]).filter(t=>!PALAVRA_VAZIA.test(t.nome)).slice(0,10).map(t=>[cap(t.nome),t.n]);
+  const semresp=(B.demanda.naoEncontrados||[]).slice(0,8).map(t=>[cap(t.nome),t.n]);
+  const spark=(B.serie||[]).map(x=>x.agendamentos);
+  const ticket=G.total.pagaram?G.total.receita/G.total.pagaram:null;
+  return{R,c,ch,ads,best,worst,pago:adsP,sozinha,resolvidas,norm,fun,buscas,semresp,ticket,spark:spark.length>2?spark:[0,0,0],horas:B.horas,B,G,X}}
 function spk(v,col){const mx=Math.max(...v),mn=Math.min(...v);const W=320,H=70;const pts=v.map((x,i)=>[i/(v.length-1)*W,H-8-((x-mn)/Math.max(1,mx-mn))*(H-16)]);const d='M'+pts.map(p=>p.join(' ')).join('L');
   return`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:70px;display:block"><path d="${d}L${W} ${H}L0 ${H}z" fill="${col}" opacity=".14"/><path d="${d}" fill="none" stroke="${col}" stroke-width="2.4" vector-effect="non-scaling-stroke"/></svg>`}
 const bars=(rows,fmt,col)=>{const mx=Math.max(1,...rows.map(r=>r[1]));return`<div class="fun" style="--fc:${col||'var(--acc)'}">${rows.map(r=>`<div class="fr"><span title="${esc(r[0])}">${esc(r[0])}</span><div class="bar"><i style="width:${r[1]/mx*100}%;${r[2]?'background:'+r[2]:''}"></i></div><b>${fmt?fmt(r[1]):fInt(r[1])}</b></div>`).join('')}</div>`};
 function viewVisao(){
-  const D=aq(S.per),c=D.c,R=D.R;const tot=D.ch.reduce((t,x)=>t+x.conv,0);
-  const rank=[...D.ads].sort((a,b)=>S.adSort==='cpa'?(a.cpa||9e9)-(b.cpa||9e9):b.ag-a.ag);
-  const valAg=c.ag*D.ticket;const fora=Math.round(c.conv*.34);
-  const hero=`<div class="card aqhero"><div class="bt">Agendamentos pelo receptivo</div><div class="aqbig">${fInt(c.ag)}</div><div class="sub">${dv(c.ag,R.prev.ag)} ${vs()} · ${plab()}</div>${cvs(78,el=>lineC(el,D.spark))}<p class="sub" style="margin:8px 0 0"><b>${fP(c.taxa)}</b> das ${fInt(c.conv)} conversas viraram agendamento. A Amanda fechou <b>${fInt(D.sozinha)}</b> sozinha, sem ninguém da equipe digitar. Valor estimado: <b>${fBRL(valAg)}</b>.</p></div>`;
-  const tiles=[['Leads no WhatsApp',fInt(c.conv),dv(c.conv,R.prev.conv)+' '+vs()],['Vieram de anúncios',fInt(D.pago),fP(D.pago/tot*100)+' do total · Meta e Google'],['Taxa de agendamento',fP(c.taxa),dv(c.taxa,R.txP,1)+' '+vs()],['Amanda resolveu sozinha',fP(D.resolvidas/c.amanda*100),fInt(D.resolvidas)+' conversas sem a equipe'],['Passaram para a equipe',fInt(c.equipe),fP(c.equipe/c.amanda*100)+' das conversas'],['Custo por agendamento','R$ '+c.cpa.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}),'investido '+fBRL(c.invest)]];
-  const pos=[['Atendeu sozinha',fInt(D.resolvidas),'conversas resolvidas sem a equipe'],['Agendou sozinha',fInt(D.sozinha),'cerca de '+fBRL(D.sozinha*D.ticket)+' em consultas e exames'],['Respondeu em 3,3 min','24h','mediana da primeira à última mensagem, a qualquer hora'],['Atendeu fora do horário',fP(34),fInt(fora)+' conversas à noite e fim de semana, sem custo extra de equipe']];
-  const att=[['Pacientes pedem o que a Amanda não acha','Há buscas por serviços que não estão cadastrados (otorrino, dermatologia). Cadastrar vira agendamento.','Ver buscas sem resposta'],['Muitas conversas passam para a equipe','O motivo mais comum é "paciente pediu atendente". Vale revisar o roteiro dessas conversas.','Ver o funil'],[fP(D.norm[0][1]*100)+' das conversas ficam sem resposta','A maioria para logo na primeira mensagem. Melhorar a abertura traz leads de volta.','Ver o funil'],['Anúncio caro demais','"'+D.worst.n+'" custa R$ '+D.worst.cpa.toLocaleString('pt-BR',{maximumFractionDigits:0})+' por agendamento. Compare com "'+D.best.n+'".','Ver anúncios']];
-  const fimBar=D.norm.map(([n,v,col])=>`<i title="${n}" style="width:${v*100}%;background:${col}"></i>`).join('');
+  const topo=`<div class="crumb">Canais de aquisição <span>/</span> <b>Visão geral aquisição</b></div>`+head('Visão geral aquisição',`Tudo o que chega pelo WhatsApp e pelos anúncios, e o que a Amanda faz com isso ${plab()}.`);
+  const D=aq(S.per);if(!D)return topo+carregando(RD[S.per]&&RD[S.per].erro);
+  const c=D.c,R=D.R,B=D.B,G=D.G;const tot=D.ch.reduce((t,x)=>t+x.conv,0)||1;
+  const rank=[...D.ads].sort((a,b)=>S.adSort==='cpa'?(b.tx-a.tx)||(b.ag-a.ag):(b.ag-a.ag)||(b.tx-a.tx));
+  const hs=D.horas.reduce((t,v)=>t+v,0)||1;const fora=D.horas.reduce((t,v,h)=>t+(h<7||h>=17?v:0),0);
+  const dur=(B.kpis.atual.duracaoMin||0).toLocaleString('pt-BR',{maximumFractionDigits:1});
+  const hero=`<div class="card aqhero"><div class="bt">Agendamentos pelo receptivo</div><div class="aqbig">${fInt(c.ag)}</div><div class="sub">${R.prev.ag!=null?dv(c.ag,R.prev.ag)+' '+vs()+' · ':''}${plab()}</div>${cvs(78,el=>lineC(el,D.spark))}<p class="sub" style="margin:8px 0 0"><b>${fP(c.taxa)}</b> das ${fInt(c.conv)} conversas viraram agendamento. A Amanda fechou <b>${fInt(D.sozinha)}</b> sozinha, sem ninguém da equipe digitar. Dos anúncios, <b>${fInt(G.total.pagaram)}</b> já pagaram na clínica: <b>${fBRL(G.total.receita)}</b>.</p></div>`;
+  const tiles=[['Leads no WhatsApp',fInt(c.conv),R.prev.conv!=null?dv(c.conv,R.prev.conv)+' '+vs():'conversas iniciadas'],['Vieram de anúncios',fInt(D.pago),fP(D.pago/tot*100)+' do total · Facebook e Instagram'],['Taxa de agendamento',fP(c.taxa),R.txP!=null?dv(c.taxa,R.txP,1)+' '+vs():'conversas que viraram agendamento'],['Amanda resolveu sozinha',fP(B.kpis.atual.autonomia||0),fInt(D.resolvidas)+' conversas sem a equipe'],['Passaram para a equipe',fInt(c.equipe),fP(c.amanda?c.equipe/c.amanda*100:0)+' das conversas'],['Custo por agendamento','—','investimento dos anúncios ainda não informado']];
+  const pos=[['Atendeu sozinha',fInt(D.resolvidas),'conversas resolvidas sem a equipe'],['Agendou sozinha',fInt(D.sozinha),'agendamentos feitos pela Amanda'+(D.ticket?' · ticket médio dos anúncios '+fBRL(D.ticket):'')],['Respondeu em '+dur+' min','24h','duração média de cada conversa, a qualquer hora'],['Atendeu fora do horário',fP(fora/hs*100),fInt(fora)+' conversas antes das 7h ou depois das 17h, sem custo extra de equipe']];
+  const ne=D.semresp.slice(0,3).map(x=>x[0].toLowerCase()).join(', ');const tc=(B.transferencias.categorias||[])[0];const ab=D.norm.find(x=>x[0]==='Sem resposta do paciente');
+  const att=[];
+  if(ne)att.push(['Pacientes pedem o que a Amanda não acha','Buscas sem serviço cadastrado: '+ne+'. Cadastrar (ou criar um sinônimo) vira agendamento.','Ver buscas sem resposta']);
+  if(tc)att.push(['Muitas conversas passam para a equipe',`${fInt(c.equipe)} no período. O motivo mais comum é "${tc.nome}" (${fInt(tc.n)}). Vale revisar o roteiro dessas conversas.`,'Ver o funil']);
+  if(ab)att.push([fP(ab[1]*100)+' das conversas ficam sem resposta','O paciente para de responder. Melhorar a primeira resposta traz leads de volta.','Ver o funil']);
+  if(D.worst&&D.best&&D.worst!==D.best)att.push(['Anúncio que menos converte','"'+D.worst.n+'" converte '+fP(D.worst.tx)+'. Compare com "'+D.best.n+'" ('+fP(D.best.tx)+').','Ver anúncios']);
   const hmx=Math.max(...D.horas);const pk=D.horas.indexOf(hmx);
-  return`<div class="crumb">Canais de aquisição <span>/</span> <b>Visão geral aquisição</b></div>`+head('Visão geral aquisição',`Tudo o que chega pelo WhatsApp e pelos anúncios, e o que a Amanda faz com isso ${plab()}. <span class="sim">dados de exemplo</span>`)+
+  const perda=B.funil.slice(1).reduce((m,f)=>f.perdaPct>m.perdaPct?f:m,{perdaPct:-1,etapa:''});
+  return topo+
   `<div class="aqtop">${hero}<div class="aqtiles">${tiles.map(([l,v,sx])=>K(l,v,sx)).join('')}</div></div>
   <section class="card sec aqsec"><h3>O que a Amanda está fazendo de positivo</h3><div class="aqpos">${pos.map(([l,v,t])=>`<div class="pos"><div class="v">${v}</div><b>${l}</b><div class="n">${t}</div></div>`).join('')}</div></section>
   <section class="aqsec"><h3 class="h3">O que pede sua atenção</h3><div class="aqatt">${att.map(([t,n,b])=>`<div class="card att2"><b>${t}</b><p>${n}</p><span class="lnk">${b} →</span></div>`).join('')}</div></section>
@@ -1740,28 +1759,30 @@ function viewVisao(){
    <section class="card sec"><h3>Como as conversas terminam</h3><p class="sub" style="margin:0 0 12px">O resultado final de cada conversa iniciada.</p><div class="dnw">${cvs(200,el=>dnC(el,D.norm,c.conv))}</div>
     <div class="lst">${D.norm.map(([n,v,col])=>`<div class="li"><span><i class="sw" style="background:${col}"></i>${n}</span><b>${fInt(c.conv*v)} · ${fP(v*100)}</b></div>`).join('')}</div></section>
   </div>
-  <section class="card sec aqsec"><div class="fh"><div><h3>Anúncios que mais performam</h3><p class="sub" style="margin:0">Cada anúncio, do que mais traz agendamento ao que menos traz.</p></div><div class="seg"><button data-adsort="ag" class="${S.adSort!=='cpa'?'on':''}">Mais agendamentos</button><button data-adsort="cpa" class="${S.adSort==='cpa'?'on':''}">Menor custo por agendamento</button></div></div>
-   <div class="tw"><table><thead><tr><th>#</th><th>Anúncio</th><th>Conversas</th><th>Agend.</th><th>Taxa</th><th>Investido</th><th>Custo / agend.</th><th></th></tr></thead><tbody>${rank.map((x,i)=>`<tr><td>${i<3?`<span class="mdl2">${i+1}</span>`:i+1}</td><td><b>${esc(x.n)}</b><div class="sub" style="font-weight:500">Meta Ads</div></td><td>${fInt(x.conv)}</td><td><b>${fInt(x.ag)}</b></td><td>${fP(x.tx)}</td><td>${fBRL(x.inv)}</td><td>${x.ag?'R$ '+x.cpa.toLocaleString('pt-BR',{maximumFractionDigits:0}):'—'}</td><td>${x===D.best?'<span class="pill r">Escalar</span>':x===D.worst?'<span class="pill w">Rever</span>':''}</td></tr>`).join('')}</tbody></table></div></section>
+  <section class="card sec aqsec"><div class="fh"><div><h3>Anúncios que mais performam</h3><p class="sub" style="margin:0">Cada anúncio, do que mais traz agendamento ao que menos traz.</p></div><div class="seg"><button data-adsort="ag" class="${S.adSort!=='cpa'?'on':''}">Mais agendamentos</button><button data-adsort="cpa" class="${S.adSort==='cpa'?'on':''}">Maior taxa de agendamento</button></div></div>
+   <div class="tw"><table><thead><tr><th>#</th><th>Anúncio</th><th>Conversas</th><th>Agend.</th><th>Taxa</th><th>Investido</th><th>Custo / agend.</th><th></th></tr></thead><tbody>${rank.map((x,i)=>`<tr><td>${i<3?`<span class="mdl2">${i+1}</span>`:i+1}</td><td><b>${esc(x.n)}</b><div class="sub" style="font-weight:500">${esc(x.canal)}</div></td><td>${fInt(x.conv)}</td><td><b>${fInt(x.ag)}</b></td><td>${fP(x.tx)}</td><td>—</td><td>—</td><td>${x===D.best?'<span class="pill r">Escalar</span>':x===D.worst?'<span class="pill w">Rever</span>':''}</td></tr>`).join('')||'<tr><td colspan="8" class="sub">Nenhuma conversa de anúncio no período.</td></tr>'}</tbody></table></div></section>
   <div class="g2">
-   <section class="card sec"><h3>O que os pacientes mais buscam</h3><p class="sub" style="margin:0 0 12px">Serviços mais citados nas conversas.</p>${cvs(D.buscas.length*32+8,el=>hbar(el,D.buscas,'--rec'))}</section>
-   <section class="card sec"><h3>Buscas que a Amanda não achou</h3><p class="sub" style="margin:0 0 12px">Oportunidade: cadastre estes serviços ou crie um sinônimo para a Amanda encontrar.</p>${cvs(D.semresp.length*40+8,el=>hbar(el,D.semresp,'--acc','×'))}</section>
+   <section class="card sec"><h3>O que os pacientes mais buscam</h3><p class="sub" style="margin:0 0 12px">Serviços mais citados nas conversas.</p>${D.buscas.length?cvs(D.buscas.length*32+8,el=>hbar(el,D.buscas,'--rec')):'<p class="sub">Sem buscas no período.</p>'}</section>
+   <section class="card sec"><h3>Buscas que a Amanda não achou</h3><p class="sub" style="margin:0 0 12px">Oportunidade: cadastre estes serviços ou crie um sinônimo para a Amanda encontrar.</p>${D.semresp.length?cvs(D.semresp.length*40+8,el=>hbar(el,D.semresp,'--acc','×')):'<p class="sub">Nenhuma busca sem resposta no período.</p>'}</section>
   </div>
   <div class="g2">
-   <section class="card sec"><h3>Funil de conversão</h3><p class="sub" style="margin:0 0 12px">Quantas conversas chegaram a cada etapa do agendamento. Onde mais se perde: <b>serviço identificado</b>.</p>${cvs(5*40+8,el=>hbar(el,D.fun,['--rec','--rec','--rec','--rec','--ok']))}</section>
+   <section class="card sec"><h3>Funil de conversão</h3><p class="sub" style="margin:0 0 12px">Quantas conversas chegaram a cada etapa do agendamento.${perda.etapa?' Onde mais se perde: <b>'+esc(perda.etapa.toLowerCase())+'</b>.':''}</p>${cvs(D.fun.length*40+8,el=>hbar(el,D.fun,['--rec','--rec','--rec','--rec','--ok']))}</section>
    <section class="card sec"><h3>Quando os pacientes chamam</h3><p class="sub" style="margin:0 0 12px">Conversas por hora do dia. O pico é às ${pk}h: deixe a equipe disponível nesse horário.</p>${cvs(170,el=>vbar(el,D.horas,pk))}</section>
   </div>
-  <p class="note">Valores de exemplo para validar o desenho. Quando ligarmos o WhatsApp, a Meta e o Google, esta página passa a mostrar os números reais. Avisos técnicos (integrações, créditos, erros) ficam em Configurações.</p>`}
+  <p class="note">Fontes: conversas da Amanda (BI do receptivo) e funil dos anúncios (Clinilink). Investimento e custo por agendamento aparecem quando o gasto dos anúncios for informado. Avisos técnicos (integrações, créditos, erros) ficam em Configurações.</p>`}
 
 /* ---------- Canais · submenu e Conversas ---------- */
 const SUBS=[['visao','Visão geral aquisição'],['conversas','Conversas'],['funil','Funil de aquisição'],['fluxo','IA de atendimento'],['logs','Logs']];
-const CONVS=[['Mariana Souza','Meta Ads','Queria saber o valor do ultrassom obstétrico','ag',9,4.1],['João Pereira','Google Ads','Tem horário para hemograma amanhã?','ag',7,3.2],['Carla Lima','WhatsApp direto','Preciso remarcar minha consulta','eq',12,6.8],['Renata Alves','Meta Ads','Vocês fazem mamografia?','ag',11,5.0],['Paulo Henrique','Site','Qual o endereço da unidade Belém?','par',3,1.1],['Fernanda Costa','Meta Ads','Quanto custa o check-up completo?','par',4,2.0],['Ana Beatriz','Indicação','Quero marcar preventivo','ag',8,3.7],['Lucas Martins','Google Ads','Vocês atendem otorrino?','eq',6,2.9],['Sônia Ribeiro','Meta Ads','Oi, vi o anúncio do exame de sangue','and',2,0.9],['Diego Nunes','WhatsApp direto','Aceitam convênio Unimed?','eq',10,5.4],['Patrícia Gomes','Google Ads','Exame de sangue em jejum precisa agendar?','ag',8,3.0],['Thiago Rocha','Meta Ads','Quero falar com uma atendente','eq',5,2.2],['Juliana Lima','Site','Quais exames de tireoide vocês fazem?','par',3,1.4],['Marcos Vieira','Meta Ads','Ultrassom de abdome total, tem vaga hoje?','ag',9,3.9]];
 const CST={ag:['Agendou','r'],eq:['Foi para a equipe','w'],par:['Parou sem agendar','n'],and:['Em andamento','b']};
-
-function leadFlow(D){const c=D.c;const N=[c.conv,Math.round(c.conv*.5),Math.round(c.conv*.32),Math.round(c.conv*.26),c.ag];
-  const names=['Entrou em contato','Serviço identificado','Horários oferecidos','Dados do paciente','Agendamento confirmado'];
-  const W=1000,H=380,nw=14,top=62,sc=250/N[0],px=i=>14+i*((W-250)/4);
+const STMAP={agendada:'ag',transferida:'eq',abandonada:'par',finalizada:'par',andamento:'and'};
+const fone=t=>{const d=String(t||'').replace(/[^0-9]/g,'').replace(/^55(?=[0-9]{10,11}$)/,'');return d.length===11?'('+d.slice(0,2)+') '+d.slice(2,7)+'-'+d.slice(7):d.length===10?'('+d.slice(0,2)+') '+d.slice(2,6)+'-'+d.slice(6):(t||'')};
+function convsReais(X){const ads=new Map((X.geral.leads||[]).map(l=>[String(l.atendimento||''),l.titulo]));
+  return(X.conv.conversas||[]).map(c=>({id:c.id,nm:c.paciente||c.contato||('Contato '+c.curto),tel:c.telefone||'',org:ads.get(c.id)?'Anúncio · '+ads.get(c.id):'WhatsApp',first:c.primeira||'—',st:STMAP[c.status]||'par',n:c.mensagens,dur:Math.max(0,(c.fim-c.inicio)/60000),etapa:c.etapa,motivo:c.motivo,inicio:c.inicio}))}
+function leadFlow(D){const B=D.B;const N=B.funil.map(f=>f.chegaram);const names=B.funil.map(f=>f.etapa==='Iniciou a conversa'?'Entrou em contato':f.etapa);
+  const porNome=(arr,nome)=>{const x=(arr||[]).find(y=>y.nome===nome||y.nome==='Parou em "'+nome+'"');return x?x.n:0};
+  const W=1000,H=380,nw=14,top=62,sc=250/Math.max(1,N[0]),px=i=>14+i*((W-250)/Math.max(1,N.length-1));
   let out='';const exits=[];
-  for(let i=0;i<4;i++){const d=N[i]-N[i+1];const eq=Math.round(d*.46),pa=Math.round(d*.44),an=d-eq-pa;const parts=[[eq,'para a equipe','var(--warn)'],[pa,'sem agendar','var(--acc)'],[an,'em andamento','var(--mut)']];
+  for(let i=0;i<N.length-1;i++){const d=Math.max(0,N[i]-N[i+1]);const et=B.funil[i].etapa;const eq=Math.min(d,porNome(B.transferencias.porEtapa,et)),pa=Math.min(d-eq,porNome(B.paradas,et)),an=Math.max(0,d-eq-pa);const parts=[[eq,'para a equipe','var(--warn)'],[pa,'sem agendar','var(--acc)'],[an,'em andamento ou encerradas','var(--mut)']];
     const x0=px(i)+nw,x1=px(i+1),xm=(x0+x1)/2;
     const mh=N[i+1]*sc;
     out+=`<path d="M${x0} ${top}C${xm} ${top} ${xm} ${top} ${x1} ${top}L${x1} ${top+mh}C${xm} ${top+mh} ${xm} ${top+mh} ${x0} ${top+mh}Z" style="fill:color-mix(in srgb,var(--rec) 30%,transparent)"/>`;
@@ -1770,72 +1791,71 @@ function leadFlow(D){const c=D.c;const N=[c.conv,Math.round(c.conv*.5),Math.roun
       out+=`<path d="M${x0} ${top+cs}C${xm} ${top+cs} ${xm} ${top+ce} ${x1} ${top+ce}L${x1} ${top+ce+eh}C${xm} ${top+ce+eh} ${xm} ${top+cs+h} ${x0} ${top+cs+h}Z" style="fill:color-mix(in srgb,${col} 30%,transparent)"/>`;
       exits.push(`<rect x="${x1}" y="${top+ce}" width="${nw}" height="${eh}" rx="3" style="fill:${col}"/><text x="${x1+nw+7}" y="${top+ce+Math.max(eh/2,6)+4}" class="sk-t">${fInt(v)} ${l}</text>`);
       cs+=h;ce+=eh+8})}
-  const nodes=N.map((n,i)=>`<text x="${px(i)}" y="20" class="sk-h">${names[i]}</text><text x="${px(i)}" y="42" class="sk-n">${fInt(n)} <tspan class="sk-p">· ${fP(n/N[0]*100)}</tspan></text><rect x="${px(i)}" y="${top}" width="${nw}" height="${Math.max(n*sc,4)}" rx="4" style="fill:${i===4?'var(--ok)':'var(--rec)'}"/>`).join('');
-  return`<svg class="skf" viewBox="0 0 ${W} ${H}" role="img" aria-label="Fluxo de leads">${out}${exits.join('')}${nodes}</svg><div class="sklg"><span><i style="background:var(--rec)"></i>Seguiu no fluxo</span><span><i style="background:var(--warn)"></i>Passou para a equipe</span><span><i style="background:var(--acc)"></i>Parou ou encerrou sem agendar</span><span><i style="background:var(--mut)"></i>Ainda em andamento</span></div>`}
-
-function cTrans(x){const [nm,org,first,st,nmsg,dur]=x;let h=14,m=2;const t=()=>{m+=1+((nmsg+m)%3);if(m>=60){m-=60;h++}return String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')};
-  const [r1,d1]=iaReply(first);const L=[{r:'u',t:first,h:t()},{r:'a',t:r1,h:t(),d:d1}];
-  if(st==='ag'){L.push({r:'u',t:'Pode ser amanhã de manhã',h:t()},{r:'a',t:'Tenho amanhã às 8h, 9h30 e 10h45 na unidade Belém. Qual prefere?',h:t(),d:'Decisão: ofereceu 3 horários'},{r:'u',t:'9h30 está bom',h:t()},{r:'a',t:'Perfeito! Me passa seu nome completo e data de nascimento para eu confirmar.',h:t(),d:'Decisão: coletando dados do paciente'},{r:'u',t:nm+', 14/03/1989',h:t()},{r:'a',t:'Agendado! Amanhã às 9h30, unidade Belém. Enviei a confirmação por WhatsApp. Qualquer coisa é só chamar.',h:t(),d:'Decisão: agendamento confirmado'})}
-  else if(st==='eq'){L.push({r:'u',t:/atendente|remarcar|convênio|convenio/i.test(first)?'Prefiro falar com uma pessoa, por favor':'Pode ver isso pra mim?',h:t()},{r:'a',t:'Claro! Vou passar você para uma pessoa da nossa equipe agora. Já deixei o resumo da conversa para ela.',h:t(),d:'Decisão: passou para a equipe'},{r:'s',t:'Conversa assumida pela equipe (Karla Brito).',h:t()})}
-  else if(st==='par'){L.push({r:'a',t:'Ficou alguma dúvida? Se quiser, já vejo os horários disponíveis para você.',h:t(),d:'Decisão: follow-up automático'},{r:'s',t:'Paciente não respondeu. Conversa encerrada por inatividade.',h:t()})}
-  else{L.push({r:'u',t:'Estou vendo aqui, um minuto',h:t()},{r:'s',t:'Conversa em andamento. Aguardando resposta do paciente.',h:t()})}
-  return L}
-function cmodal(){const i=S.cmo;if(i==null)return'';const x=CONVS[i];const L=cTrans(x);const ph='(91) 9'+(8100+i*173).toString().padStart(4,'0')+'-'+(2000+i*311).toString().slice(0,4);
-  const res={ag:['Agendou','r','Consulta agendada pela Amanda, sem ajuda da equipe.'],eq:['Foi para a equipe','w','A Amanda passou o caso para uma pessoa da equipe.'],par:['Parou sem agendar','n','O paciente deixou de responder depois do follow-up.'],and:['Em andamento','b','Conversa ainda acontecendo agora.']}[x[3]];
-  const dec=L.filter(m=>m.d).map(m=>m.d.replace('Decisão: ',''));
-  return`<div class="fmask" data-cclose><div class="fmod"><div class="fmh"><div><h2>${x[0]}</h2><p class="sub" style="margin:2px 0 0">${ph} · veio de ${x[1]} · ${x[4]} mensagens · ${String(x[5]).replace('.',',')} min</p></div><button class="ibtn" data-cclose aria-label="Fechar">×</button></div>
-  <div class="cdg"><div class="smbox cdchat">${L.map(m=>m.r==='s'?`<div class="csys">${esc(m.t)} · ${m.h}</div>`:`<div class="sm ${m.r}"><div class="sb2">${esc(m.t)}</div><div class="sd">${m.r==='u'?x[0]:'Amanda'} · ${m.h}${m.d?' · '+esc(m.d):''}</div></div>`).join('')}</div>
-   <aside class="cdside"><div class="card"><b class="fl">Resultado</b><div style="margin:6px 0"><span class="pill ${res[1]}">${res[0]}</span></div><p class="sub" style="margin:0">${res[2]}</p></div>
-   <div class="card"><b class="fl">Decisões da Amanda</b><ol class="cdl">${dec.map(d=>`<li>${esc(d)}</li>`).join('')}</ol></div>
-   <div class="card"><b class="fl">Origem</b><p class="sub" style="margin:4px 0 0">${x[1]} · primeira mensagem: “${esc(x[2])}”</p></div>
+  const nodes=N.map((n,i)=>`<text x="${px(i)}" y="20" class="sk-h">${esc(names[i])}</text><text x="${px(i)}" y="42" class="sk-n">${fInt(n)} <tspan class="sk-p">· ${fP(N[0]?n/N[0]*100:0)}</tspan></text><rect x="${px(i)}" y="${top}" width="${nw}" height="${Math.max(n*sc,4)}" rx="4" style="fill:${i===N.length-1?'var(--ok)':'var(--rec)'}"/>`).join('');
+  return`<svg class="skf" viewBox="0 0 ${W} ${H}" role="img" aria-label="Fluxo de leads">${out}${exits.join('')}${nodes}</svg><div class="sklg"><span><i style="background:var(--rec)"></i>Seguiu no fluxo</span><span><i style="background:var(--warn)"></i>Passou para a equipe</span><span><i style="background:var(--acc)"></i>Parou ou encerrou sem agendar</span><span><i style="background:var(--mut)"></i>Ainda em andamento ou encerrada</span></div>`}
+function cmodal(){const id=S.cmo;if(id==null)return'';const X=RD[S.per];if(!X||!X.ok)return'';const x=convsReais(X).find(c=>c.id===id);if(!x)return'';
+  let det=RDET[id];if(!det){RDET[id]=det={carregando:true};jget('/painel/receptivo/bi/conversas.json?periodo='+BIPER[S.per]+'&id='+encodeURIComponent(id)).then(d=>{RDET[id]={ok:true,turnos:d.turnos||[]};paint()}).catch(e=>{RDET[id]={erro:e.message};paint()})}
+  const L=[];(det.turnos||[]).forEach(t=>{const h=hhmm(new Date(t.t));if(t.paciente)L.push({r:'u',t:t.paciente,h});if(t.amanda)L.push({r:'a',t:t.amanda,h,d:t.etapa?'Etapa: '+t.etapa:''});if(t.transferiu)L.push({r:'s',t:'Passou para a equipe'+(t.motivo?': '+t.motivo:''),h})});
+  const res={ag:['Agendou','r','Agendamento feito pela Amanda nesta conversa.'],eq:['Foi para a equipe','w',x.motivo||'A Amanda passou o caso para uma pessoa da equipe.'],par:['Parou sem agendar','n',x.motivo||'O paciente deixou de responder ou a conversa foi encerrada sem agendar.'],and:['Em andamento','b','Conversa ainda acontecendo.']}[x.st];
+  const dec=[...new Set(L.filter(m=>m.d).map(m=>m.d.replace('Etapa: ','')))];
+  const corpo=det.carregando?'<p class="sub" style="padding:18px">Carregando a conversa…</p>':det.erro?`<p class="sub" style="padding:18px">${esc(det.erro)}</p>`:(L.map(m=>m.r==='s'?`<div class="csys">${esc(m.t)} · ${m.h}</div>`:`<div class="sm ${m.r}"><div class="sb2">${esc(m.t)}</div><div class="sd">${m.r==='u'?esc(x.nm):'Amanda'} · ${m.h}${m.d?' · '+esc(m.d):''}</div></div>`).join('')||'<p class="sub" style="padding:18px">Sem mensagens registradas.</p>');
+  return`<div class="fmask" data-cclose><div class="fmod"><div class="fmh"><div><h2>${esc(x.nm)}</h2><p class="sub" style="margin:2px 0 0">${esc(fone(x.tel))} · veio de ${esc(x.org)} · ${x.n} mensagens · ${x.dur.toLocaleString('pt-BR',{maximumFractionDigits:1})} min</p></div><button class="ibtn" data-cclose aria-label="Fechar">×</button></div>
+  <div class="cdg"><div class="smbox cdchat">${corpo}</div>
+   <aside class="cdside"><div class="card"><b class="fl">Resultado</b><div style="margin:6px 0"><span class="pill ${res[1]}">${res[0]}</span></div><p class="sub" style="margin:0">${esc(res[2])}</p></div>
+   <div class="card"><b class="fl">Decisões da Amanda</b><ol class="cdl">${dec.map(d=>`<li>${esc(d)}</li>`).join('')||'<li>'+esc(x.etapa||'—')+'</li>'}</ol></div>
+   <div class="card"><b class="fl">Origem</b><p class="sub" style="margin:4px 0 0">${esc(x.org)} · primeira mensagem: “${esc(x.first)}”</p></div>
    <button class="btn pri" data-ccrm type="button">Abrir lead no CRM</button></aside></div></div></div>`}
 function viewConversas(){
-  const D=aq(S.per),c=D.c,R=D.R;const eq=c.equipe,ag=c.ag,and=Math.round(c.conv*.017),par=c.conv-eq-ag-and;
-  const f=S.cf||'all';const rows=CONVS.filter(x=>f==='all'||x[3]===f);
-  const tabs=[['all','Todas',c.conv,'no período'],['ag','Com êxito',ag,fP(ag/(c.conv-and)*100)+' das que terminaram'],['eq','Foram para a equipe',eq,fP(eq/c.conv*100)+' das conversas'],['par','Pararam sem agendar',par,fP(par/c.conv*100)+' das conversas'],['and','Em andamento',and,'acontecendo agora']];
-  const st=D.fun;const stg=[['Entrou em contato',st[0][1],0],['Serviço identificado',st[1][1],0],['Horários oferecidos',st[2][1],0],['Dados do paciente',st[3][1],0],['Agendamento confirmado',st[4][1],0]];
-  const mx=st[0][1];
-  return`<div class="crumb">Canais de aquisição <span>/</span> <b>Conversas</b></div>`+head('Conversas monitoradas',`Cada conversa que a Amanda atendeu: quais deram certo, quais não deram e quais ainda estão acontecendo. <span class="sim">dados de exemplo</span>`)+
+  const topo=`<div class="crumb">Canais de aquisição <span>/</span> <b>Conversas</b></div>`+head('Conversas monitoradas','Cada conversa que a Amanda atendeu: quais deram certo, quais não deram e quais ainda estão acontecendo.');
+  const D=aq(S.per);if(!D)return topo+carregando(RD[S.per]&&RD[S.per].erro);
+  const B=D.B;const sN=n=>(B.status.find(x=>x.nome===n)||{n:0}).n;
+  const ag=sN('agendada'),eq=sN('transferida'),and=sN('andamento'),par=sN('abandonada')+sN('finalizada'),total=ag+eq+and+par;
+  const f=S.cf||'all';const todas=convsReais(D.X);const rows=todas.filter(x=>f==='all'||x.st===f).slice(0,80);
+  const tabs=[['all','Todas',total,'no período'],['ag','Com êxito',ag,fP(total-and?ag/(total-and)*100:0)+' das que terminaram'],['eq','Foram para a equipe',eq,fP(total?eq/total*100:0)+' das conversas'],['par','Pararam sem agendar',par,fP(total?par/total*100:0)+' das conversas'],['and','Em andamento',and,'acontecendo agora']];
+  return topo+
   `<div class="cvtabs">${tabs.map(([k,l,v,t])=>`<button type="button" data-cf="${k}" class="cvt ${f===k?'on':''}"><span>${l}</span><b>${fInt(v)}</b><em>${t}</em></button>`).join('')}</div>
   <section class="card sec aqsec"><h3>Fluxo das conversas</h3><p class="sub" style="margin:0 0 8px">Até onde cada conversa chegou no caminho do agendamento, onde parou e onde passou para a equipe.</p>${leadFlow(D)}</section>
-  <section class="card sec aqsec"><h3>${f==='all'?'Todas as conversas':CST[f][0]}</h3><p class="sub" style="margin:0 0 10px">Amostra das conversas mais recentes.</p>
-   <div class="tw"><table class="cvt2"><thead><tr><th>Paciente</th><th>Origem</th><th>Primeira mensagem</th><th>Situação</th><th>Mensagens</th><th>Duração</th></tr></thead><tbody>${rows.map(x=>`<tr class="clk" data-cv="${CONVS.indexOf(x)}"><td><b>${x[0]}</b></td><td>${x[1]}</td><td>${esc(x[2])}</td><td><span class="pill ${CST[x[3]][1]}">${CST[x[3]][0]}</span></td><td>${x[4]}</td><td>${String(x[5]).replace('.',',')} min</td></tr>`).join('')}</tbody></table></div></section>`+cmodal()}
+  <section class="card sec aqsec"><h3>${f==='all'?'Todas as conversas':CST[f][0]}</h3><p class="sub" style="margin:0 0 10px">As mais recentes do período${rows.length<todas.filter(x=>f==='all'||x.st===f).length?' (mostrando 80 de '+fInt(todas.filter(x=>f==='all'||x.st===f).length)+')':''}. Clique numa conversa para ler.</p>
+   <div class="tw"><table class="cvt2"><thead><tr><th>Paciente</th><th>Origem</th><th>Primeira mensagem</th><th>Situação</th><th>Mensagens</th><th>Duração</th></tr></thead><tbody>${rows.map(x=>`<tr class="clk" data-cv="${esc(x.id)}"><td><b>${esc(x.nm)}</b></td><td>${esc(x.org)}</td><td>${esc(x.first)}</td><td><span class="pill ${CST[x.st][1]}">${CST[x.st][0]}</span></td><td>${x.n}</td><td>${x.dur.toLocaleString('pt-BR',{maximumFractionDigits:1})} min</td></tr>`).join('')||'<tr><td colspan="6" class="sub">Nenhuma conversa neste filtro.</td></tr>'}</tbody></table></div></section>`+cmodal()}
 function viewSoon(t){return`<div class="crumb">Canais de aquisição <span>/</span> <b>${t}</b></div>`+head(t,'Esta tela continua como está hoje no sistema e entra no protótipo na próxima etapa.')+`<section class="card sec"><p class="sub" style="margin:0">Por enquanto, use <b>Visão geral aquisição</b> e <b>Conversas</b>.</p></section>`}
 
-/* ---------- Funil de aquisição (dados de exemplo) ---------- */
-const FADS=[['Dermatologista por R$100','AD - DERMATO',7,3,4,3,3,300,600,{fb:6,wa:1}],['Ginecologista por R$100','AD - OUTROS',4,1,3,2,1,100,200,{wa:3,ig:1}],['Urologista por R$150','AD - UROLOGIA',4,0,4,2,2,0,240,{fb:4}],['Check-up 10 exames por R$60','AD - Checkp10',3,0,3,0,0,0,0,{wa:1,ig:1,fb:1}],['Endocrinologista infantil por R$250','AD - OUTROS',2,0,2,0,0,0,0,{ig:2}],['Endocrinologista por R$200','AD - OUTROS',2,0,2,0,0,0,0,{fb:2}],['Anúncio no Status','AD - OUTROS',1,0,1,0,0,0,0,{wa:1}]];
-const FPER=[['hoje','Hoje',1],['7','7 dias',5.5],['30','30 dias',20],['mes','Este mês',20],['passado','Mês passado',26]];
+/* ---------- Funil de aquisição: REAL (mesmo /painel/receptivo/funil/geral.json da tela atual) ---------- */
+const FPER=[['hoje','Hoje'],['7','7 dias'],['30','30 dias'],['mes','Este mês'],['passado','Mês passado']];
 const FCH={fb:['Facebook','#1877f2','f'],ig:['Instagram','#d6249f','◎'],wa:['WhatsApp','#25d366','✆']};
-const FNAMES=['Lucidalva Freire','Estevam Silva','Pedro Canavarro','Franklin Dias','Marta Oliveira','Rosângela Pinto','Carlos Menezes','Tatiane Souza','Wellington Ramos','Elisa Barbosa','Neuza Cardoso','Raimundo Tavares'];
 const fch=o=>Object.entries(o).map(([k,v])=>`<span class="fc"><i style="background:${FCH[k][1]}">${FCH[k][2]}</i>${v}</span>`).join('');
-function fdata(){const f=(FPER.find(x=>x[0]===S.fp)||FPER[0])[2];const R=x=>Math.round(x*f);
-  let ads=FADS.map(([n,tag,m,ag,na,pg,at,pj,ef,ch])=>({n,tag,m:R(m),ag:R(ag),agc:R(ag)?Math.max(1,Math.round(R(ag)*1.33)):0,na:R(na),pg:R(pg),at:R(at),pj:R(pj),ef:R(ef),ch:Object.fromEntries(Object.entries(ch).map(([k,v])=>[k,R(v)]))}));
+const chDe=o=>/insta/i.test(o||'')?'ig':/whats|status/i.test(o||'')?'wa':'fb';
+const ORIGCH=o=>{const r={};Object.entries(o||{}).forEach(([k,v])=>{const kk=chDe(k);r[kk]=(r[kk]||0)+v});return r};
+function fdata(){const E=RG[chaveFunil()];if(!E||!E.ok){carregarFunil();return null}const G=E.g;
+  let ads=(G.anuncios||[]).map(a=>({n:a.titulo,tag:a.etiqueta||'AD - OUTROS',m:a.pessoas,ag:a.agendaram,agc:a.agendamentos||a.agendaram,na:a.naoAgendaram,pg:a.pagaram,at:a.atendidos,pj:a.projecao,ef:a.receita,ch:ORIGCH(a.origens)}));
   if(S.ft==='camp'){const g={};ads.forEach(a=>{const x=g[a.tag]||(g[a.tag]={n:a.tag,tag:'campanha',m:0,ag:0,agc:0,na:0,pg:0,at:0,pj:0,ef:0,ch:{}});['m','ag','agc','na','pg','at','pj','ef'].forEach(k=>x[k]+=a[k]);Object.entries(a.ch).forEach(([k,v])=>x.ch[k]=(x.ch[k]||0)+v)});ads=Object.values(g)}
-  const T={m:0,ag:0,agc:0,na:0,pg:0,at:0,pj:0,ef:0};FADS.length&&ads.forEach(a=>Object.keys(T).forEach(k=>T[k]+=a[k]));return{ads,T,f}}
-const fm$=v=>'R$ '+v.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
-const MOTV=[['Parou de responder depois do valor','Serviço identificado','Quanto fica com o convênio?'],['Achou caro','Serviço identificado','Nossa, achei um pouco caro'],['Horário não serviu','Horários oferecidos','Só tenho à tarde, não dá'],['Passou para a equipe (retorno)','Dados do paciente','Prefiro falar com uma pessoa'],['Serviço não cadastrado','Serviço identificado','Vocês fazem esse exame?'],['Só queria informação','Iniciou a conversa','Obrigado, era só isso'],['Parou de responder na primeira mensagem','Iniciou a conversa','Oi, vi o anúncio'],['Foi para a equipe (a equipe agenda)','Horários oferecidos','Pode ser pelo atendente?']];
-function fppl(label,n,ad){const out=[];const st=label;for(let i=0;i<Math.min(n,label==='na'?24:12);i++){const nm=FNAMES[(i+(ad?ad.length:0))%FNAMES.length];const ch=['fb','wa','ig'][(i+(ad?ad.length:1))%3];
-  const stt=st==='ag'||(st==='all'&&i%2===0)?'ag':st==='pg'?'pg':st==='at'?'at':'na';
-  const mv=MOTV[(i*3+ad.length)%MOTV.length];out.push({mt:mv[0],stop:mv[1],last:mv[2],nm,ph:'(91) 9'+(8000+i*137+ad.length*11).toString().padStart(4,'0')+'-'+(1000+i*731).toString().slice(0,4),h:'chegou 01/12 '+String(8+i%10).padStart(2,'0')+':'+String((i*17)%60).padStart(2,'0'),ch,stt})}return out}
-function naSum(ps){const cnt=(k)=>{const o={};ps.forEach(x=>{if(x.stt==='na')o[x[k]||x[k]]=(o[x[k]]||0)+1});return Object.entries(o).sort((a,b)=>b[1]-a[1])};const m=cnt('mt'),e=cnt('stop');const chips=a=>a.map(([n,v])=>`<span class="nchip"><b>${v}</b> ${n}</span>`).join('');return`<div class="nsum"><div><b class="fl">Por que não agendaram</b><div class="nch">${chips(m)}</div></div><div><b class="fl">Onde a conversa parou</b><div class="nch">${chips(e)}</div></div></div>`}
-function fmodal(){const M=S.fmo;if(!M)return'';const ps=fppl(M.k,M.n,M.t);
+  const t=G.total;const T={m:t.pessoas,ag:t.agendaram,agc:t.agendamentos,na:t.naoAgendaram,pg:t.pagaram,at:t.atendidos,pj:t.projecao,ef:t.receita};return{ads,T,G,em:E.em}}
+const fm$=v=>'R$ '+(v||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+function catMot(m){m=m||'';if(/SEM RESPOSTA|encerrado sem resposta/i.test(m))return'Sem resposta nossa';if(/depois que a Amanda/i.test(m))return'Parou após a Amanda';if(/depois da equipe/i.test(m))return'Parou após a equipe';if(/Amanda se despediu/i.test(m))return'Amanda se despediu';if(/falha t[eé]cnica/i.test(m))return'Falha técnica da IA';if(/^Passou para a equipe/i.test(m))return'Passou para a equipe';if(/Atendida direto/i.test(m))return'Só a equipe atendeu';return m?'Outros':'—'}
+const ddmmL=iso=>{if(!iso)return'';const d=new Date(iso);return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')};
+function fppl(label,n,ad){const F=fdata();if(!F)return[];const np={m:'mensagem',ag:'agendou',na:'naoAgendou',pg:'pagou',at:'atendido'}[label];
+  return(F.G.leads||[]).filter(l=>(!ad||ad==='Todos os anúncios'||l.titulo===ad||l.etiqueta===ad)&&(np?l.noPeriodo&&l.noPeriodo[np]:Object.values(l.noPeriodo||{}).some(Boolean))).map(l=>{
+    const ag=l.agendamento||{};const quem=l.ultima?(l.ultima.de==='paciente'?'Parou no paciente':l.ultima.de==='amanda'?'Parou na Amanda':'Parou na equipe'):'—';
+    return{nm:l.contato||'—',ph:l.telefone||'',h:'chegou '+ddmmL(l.quando)+' '+hhmm(new Date(l.quando)),ch:chDe(l.origem),stt:l.atendido?'at':l.pagou?'pg':l.agendou?'ag':'na',mt:catMot(l.motivo),mtx:l.motivo||'',stop:quem,last:l.ultima?l.ultima.texto:'',serv:ag.servico||'',dag:ag.data?ddmmL(ag.data):'',valor:l.valorAgendado||0,pago:l.valorPago||0,ad:l.titulo}})}
+function naSum(ps){const cnt=(k)=>{const o={};ps.forEach(x=>{if(x.stt==='na')o[x[k]]=(o[x[k]]||0)+1});return Object.entries(o).sort((a,b)=>b[1]-a[1])};const m=cnt('mt'),e=cnt('stop');const chips=a=>a.map(([n,v])=>`<span class="nchip"><b>${v}</b> ${esc(n)}</span>`).join('');return`<div class="nsum"><div><b class="fl">Por que não agendaram</b><div class="nch">${chips(m)}</div></div><div><b class="fl">Onde a conversa parou</b><div class="nch">${chips(e)}</div></div></div>`}
+function fmodal(){const M=S.fmo;if(!M)return'';const ps=fppl(M.k,M.n,M.ad);
   const chs=M.ch||{};
   return`<div class="fmask" data-fclose><div class="fmod"><div class="fmh"><div><h2>${esc(M.t)}</h2><p class="sub" style="margin:2px 0 0">${esc(M.sub)}</p></div><button class="ibtn" data-fclose aria-label="Fechar">×</button></div>
   ${M.k==='na'?naSum(ps):''}
-  ${Object.keys(chs).length?`<div class="fmch">${Object.entries(FCH).map(([k,[nm,col,ic]])=>`<div class="card fmc ${chs[k]?'':'off'}"><i class="fci" style="background:${col}">${ic}</i><div><b>${nm}</b><div><span class="fb">${chs[k]||0}</span> mensagens</div><em>${chs[k]&&M.k!=='na'?'agendamentos no período':'nenhum agendamento'}</em></div></div>`).join('')}</div>`:''}
-  <div class="tw"><table><thead><tr><th>Pessoa</th><th>Anúncio</th><th>Agendamento</th><th>Motivo e onde parou</th><th>Valor</th><th>Pagamento</th><th>Consulta</th></tr></thead><tbody>${ps.map(x=>`<tr><td><b>${x.nm}</b><div class="sub">${x.ph}</div><div class="sub">${x.h}</div></td><td>${esc(M.t.includes('anún')||M.k!=='x'&&M.ad?M.ad:M.t)}<div class="sub">${FCH[x.ch][0]}</div></td><td>${x.stt==='na'?'<span class="pill r2">Não agendou</span>':'<span class="pill r">Agendou</span><div><b>Consulta</b></div><div class="sub">consulta 22/12</div>'}</td><td>${x.stt==='na'?`<b>${x.mt}</b><div class="sub">Parou em: ${x.stop}</div><div class="sub">Última mensagem: “${esc(x.last)}”</div>`:'—'}</td><td>${x.stt==='na'?'—':'R$ 100,00'}</td><td>${x.stt==='pg'||x.stt==='at'?'Pagou':'—'}</td><td>${x.stt==='at'?'Atendido':'—'}</td></tr>`).join('')}</tbody></table></div></div></div>`}
+  ${Object.keys(chs).length?`<div class="fmch">${Object.entries(FCH).map(([k,[nm,col,ic]])=>`<div class="card fmc ${chs[k]?'':'off'}"><i class="fci" style="background:${col}">${ic}</i><div><b>${nm}</b><div><span class="fb">${chs[k]||0}</span> mensagens</div><em>${chs[k]?'pessoas que vieram por aqui':'nenhuma pessoa'}</em></div></div>`).join('')}</div>`:''}
+  <div class="tw"><table><thead><tr><th>Pessoa</th><th>Anúncio</th><th>Agendamento</th><th>Motivo e onde parou</th><th>Valor</th><th>Pagamento</th><th>Consulta</th></tr></thead><tbody>${ps.map(x=>`<tr><td><b>${esc(x.nm)}</b><div class="sub">${esc(x.ph)}</div><div class="sub">${x.h}</div></td><td>${esc(x.ad||'')}<div class="sub">${FCH[x.ch][0]}</div></td><td>${x.stt==='na'?'<span class="pill r2">Não agendou</span>':`<span class="pill r">Agendou</span>${x.serv?`<div><b>${esc(x.serv)}</b></div>`:''}${x.dag?`<div class="sub">consulta ${x.dag}</div>`:''}`}</td><td>${x.stt==='na'?`<b>${esc(x.mt)}</b><div class="sub">${esc(x.stop)}</div>${x.last?`<div class="sub">Última mensagem: “${esc(x.last.slice(0,120))}”</div>`:''}`:'—'}</td><td>${x.valor?fm$(x.valor):'—'}</td><td>${x.stt==='pg'||x.stt==='at'?'Pagou'+(x.pago?' '+fm$(x.pago):''):'—'}</td><td>${x.stt==='at'?'Atendido':'—'}</td></tr>`).join('')||'<tr><td colspan="7" class="sub">Ninguém nesta lista no período.</td></tr>'}</tbody></table></div></div></div>`}
 const fseg=()=>`<div class="seg" style="margin-bottom:12px"><button data-ft="geral" class="${S.ft!=='camp'&&S.ft!=='site'?'on':''}">Visão geral (anúncios)</button><button data-ft="camp" class="${S.ft==='camp'?'on':''}">Por campanha</button></div>`.replace('Por campanha</button>','Por campanha</button><button data-ft="site" class="'+(S.ft==='site'?'on':'')+'">Site clinex.com.br</button>');
-const fper=()=>`<div class="card fper"><div class="seg">${FPER.map(([k,t])=>`<button data-fp="${k}" class="${S.fp===k?'on':''}">${t}</button>`).join('')}</div><label>De <input type="date" value="2026-12-01"></label><label>Até <input type="date" value="2026-12-01"></label><button class="btn" data-fupd type="button">Aplicar</button></div>`;
+const fper=()=>{const[de,ate]=janelaFunil(S.fp);return`<div class="card fper"><div class="seg">${FPER.map(([k,t])=>`<button data-fp="${k}" class="${S.fp===k?'on':''}">${t}</button>`).join('')}</div><label>De <input id="fde" type="date" value="${de}"></label><label>Até <input id="fate" type="date" value="${ate}"></label><button class="btn" data-fupd type="button">Aplicar</button></div>`};
 function viewFunil(){if(S.ft==='site')return viewSite();
-  const {ads,T,f}=fdata();const conv=T.m?Math.round(T.ag/T.m*1000)/10:0;const naP=T.m?(T.na/T.m*100):0;const proj=T.pj,ef=T.ef;
+  const FD=fdata();if(!FD)return`<div class="crumb">Canais de aquisição <span>/</span> <b>Funil de aquisição</b></div>`+fseg()+fper()+carregando(RG[chaveFunil()]&&RG[chaveFunil()].erro);
+  const {ads,T}=FD;const[fde,fate]=janelaFunil(S.fp);const fdd=x=>x.split('-').reverse().join('/');const conv=T.m?Math.round(T.ag/T.m*1000)/10:0;const naP=T.m?(T.na/T.m*100):0;const proj=T.pj,ef=T.ef;
   const per=FPER.find(x=>x[0]===S.fp)||FPER[0];
   const card=(c,l,v,sub,extra,k,n)=>`<div class="card fk" style="--fk:${c}"><b class="fl">${l}</b><div class="fv">${v}</div><div class="sub">${sub}</div>${extra||''}<button class="flk" type="button" data-fk="${k}" data-n="${n}">Ver quem →</button></div>`;
   const bars=[['1. Vieram do anúncio e mandaram mensagem',T.m,T.m?100:0,''],[`2. Agendamentos (${fInt(T.ag)} conversas)`,T.agc,T.m?T.ag/T.m*100:0,conv],['3. Pagaram na clínica',T.pg,T.ag?T.pg/T.ag*100:0,''],['4. Atendidos pelo médico',T.at,T.pg?T.at/T.pg*100:0,'']];
   const bmx=Math.max(T.m,1);
-  return`<div class="crumb">Canais de aquisição <span>/</span> <b>Funil de aquisição</b></div><div class="top"><div style="display:flex;gap:12px;align-items:center"><button class="ibtn burger" data-burger aria-label="Abrir menu">${ico('menu')}</button><div><h1>Funil de aquisição</h1><p class="sub">Quem veio dos anúncios até a consulta: mensagem, agendamento, pagamento e atendimento pelo médico. Visão geral de todos os anúncios ou por campanha. <span class="sim">dados de exemplo</span></p></div></div><div class="tools"><button class="btn" data-fupd type="button">⟳ Atualizar</button></div></div>
+  return`<div class="crumb">Canais de aquisição <span>/</span> <b>Funil de aquisição</b></div><div class="top"><div style="display:flex;gap:12px;align-items:center"><button class="ibtn burger" data-burger aria-label="Abrir menu">${ico('menu')}</button><div><h1>Funil de aquisição</h1><p class="sub">Quem veio dos anúncios até a consulta: mensagem, agendamento, pagamento e atendimento pelo médico. Visão geral de todos os anúncios ou por campanha.</p></div></div><div class="tools"><button class="btn" data-fupd type="button">⟳ Atualizar</button></div></div>
   ${fseg()}
   ${fper()}
-  <p class="sub" style="margin:10px 0 16px">01/12/2026 · cada etapa conta no dia em que aconteceu · atualizado às 16:02 <span style="float:right"><i class="dot"></i> Ao vivo</span></p>
+  <p class="sub" style="margin:10px 0 16px">${fde===fate?fdd(fde):fdd(fde)+" a "+fdd(fate)} · cada etapa conta no dia em que aconteceu · atualizado às ${hhmm(FD.em||new Date())} <span style="float:right"><i class="dot"></i> Ao vivo</span></p>
   <div class="fgrid">${card('var(--rec)','Mandaram mensagem',fInt(T.m),'vieram do anúncio','','m',T.m)}${card('var(--ok)','Agendaram',`${fInt(T.agc)} <small>agendamentos</small>`,fInt(T.ag)+' conversas agendaram',`<div class="fconv">${fP(conv)} de conversão (${T.ag} de ${T.m})</div>`,'ag',T.agc)}${card('var(--acc)','Não agendaram',fInt(T.na),fP(naP)+' das conversas','','na',T.na)}${card('#7c3aed','Pagaram na clínica',fInt(T.pg),'no dia do pagamento','','pg',T.pg)}${card('#0e9f8e','Atendidos pelo médico',fInt(T.at),'no dia da consulta','','at',T.at)}</div>
   <div class="g2"><div class="card sec"><b class="fl">Projeção de receita</b><div class="fbig">${fm$(proj)}</div><p class="sub" style="margin:0">valor do que foi agendado no período · ${fInt(T.agc)} agendamento(s)</p></div><div class="card sec"><b class="fl">Receita efetivada</b><div class="fbig">${fm$(ef)}</div><p class="sub" style="margin:0 0 8px">faturado no Clinilink no período · ${proj?Math.min(100,Math.round(ef/proj*100)):0}% da projeção</p><div class="bar"><i style="width:${Math.min(100,proj?ef/proj*100:0)}%;background:var(--ok)"></i></div></div></div>
   <section class="card sec aqsec"><h3>Funil geral dos anúncios</h3><p class="sub" style="margin:0 0 14px">Cada etapa conta no dia em que aconteceu no período escolhido (quem agendou hoje pode ter escrito antes). Não agendaram: ${fInt(T.na)} das conversas do período.</p>
@@ -1877,7 +1897,7 @@ function viewIA(){if(!S.iaTxt)S.iaTxt=IATXT;
 
 /* ---------- Site clinex.com.br (analytics interno · dados de exemplo) ---------- */
 const SP={hoje:1,'7':7,'30':30,mes:30,passado:30};
-function sdata(){const f=(FPER.find(x=>x[0]===S.fp)||FPER[0])[2];const R=x=>Math.round(x*f);
+function sdata(){const f=({hoje:1,'7':5.5,'30':20,mes:20,passado:26}[S.fp]||20);const R=x=>Math.round(x*f);
   const vis=R(520),ses=R(640),pv=R(1830),wa=R(74),tel=R(21),frm=R(9),ag=R(12);
   const n=S.fp==='hoje'?24:SP[S.fp];const lab=[],v1=[],v2=[];
   for(let i=0;i<n;i++){const sh=S.fp==='hoje'?HORAS[i]/ (HORAS.reduce((a,b)=>a+b,0)/24):(0.82+0.3*Math.abs(Math.sin(i*1.3+.5))+(i%7>4?-.25:0));
@@ -1923,7 +1943,7 @@ function paint(){if(S.view==='crm')return;INST.forEach(c=>{try{c.destroy()}catch
   if(window.Chart)CH.forEach(f=>{try{INST.push(f())}catch(e){console.error(e)}})}
 
 /* ---------- eventos ---------- */
-document.addEventListener('click',e=>{if(e.target.classList.contains('fmask')){S.cmo=null;S.fmo=null;return paint()}const cr=e.target.closest('tr[data-cv]');if(cr){S.cmo=+cr.dataset.cv;paint();const b=$('.cdchat');if(b)b.scrollTop=0;return}const tr=e.target.closest('tr[data-fad]');if(tr&&!e.target.closest('button')){const {ads}=fdata();const a=ads[+tr.dataset.fad];S.fmo={k:'all',n:a.m,t:a.n,ad:a.n,ch:a.ch,sub:a.m+' mandaram mensagem · '+a.ag+' agendaram no período'+(a.tag!=='campanha'?' · '+a.tag:'')};return paint()}const t=e.target.closest('button,a');if(!t)return;const d=t.dataset;
+document.addEventListener('click',e=>{if(e.target.classList.contains('fmask')){S.cmo=null;S.fmo=null;return paint()}const cr=e.target.closest('tr[data-cv]');if(cr){S.cmo=cr.dataset.cv;paint();const b=$('.cdchat');if(b)b.scrollTop=0;return}const tr=e.target.closest('tr[data-fad]');if(tr&&!e.target.closest('button')){const FD=fdata();if(!FD)return;const a=FD.ads[+tr.dataset.fad];if(!a)return;S.fmo={k:'all',n:a.m,t:a.n,ad:a.n,ch:a.ch,sub:a.m+' mandaram mensagem · '+a.ag+' agendaram no período'+(a.tag!=='campanha'?' · '+a.tag:'')};return paint()}const t=e.target.closest('button,a');if(!t)return;const d=t.dataset;
   if(d.go)return go(d.go);
   if(d.iasave!==undefined){S.iaTxt=$('#iatxt').value;S.iaSaved=true;paint();return toast('Instruções salvas (simulação)')}
   if(d.iareset!==undefined){S.iaTxt=IATXT;S.iaSaved=true;return paint()}
@@ -1934,7 +1954,7 @@ document.addEventListener('click',e=>{if(e.target.classList.contains('fmask')){S
   if(d.fclose!==undefined){S.fmo=null;return paint()}
   if(d.ft){S.ft=d.ft;return paint()}
   if(d.fp){S.fp=d.fp;return paint()}
-  if(d.fupd!==undefined)return toast('Atualizado');
+  if(d.fupd!==undefined){const de=$('#fde'),at=$('#fate');const[d0,d1]=janelaFunil(S.fp);if(de&&at&&de.value&&at.value&&(de.value!==d0||at.value!==d1)){S.fp='custom';S.fde=de.value;S.fate=at.value}delete RG[chaveFunil()];paint();return toast('Atualizado')}
   if(d.fk){const L={m:'Mandaram mensagem',ag:'Agendaram',na:'Não agendaram',pg:'Pagaram na clínica',at:'Atendidos pelo médico'};S.fmo={k:d.fk,n:+d.n,t:L[d.fk],ad:'Todos os anúncios',sub:d.n+' pessoas · todos os anúncios'};return paint()}
   if(d.sub){S.sub=d.sub;$('#side').classList.remove('open');$('#scrim').classList.remove('on');renderNav();paint();return window.scrollTo(0,0)}
   if(d.cf){S.cf=d.cf;return paint()}
