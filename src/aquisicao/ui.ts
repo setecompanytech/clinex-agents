@@ -110,6 +110,8 @@ const css = `
 .fn-ag-item{display:flex;flex-direction:column;gap:1px;padding-left:2px}
 .fn-ag-item b{font-weight:650}
 .fn-ag-item small{font-size:12px;color:var(--ink2)}
+.fn-ag-extra{margin-top:4px;padding:4px 0 4px 8px;border-left:3px solid var(--line, #d9dee8)}
+.fn-ag-extra b{font-weight:600;color:var(--ink2)}
 .fn-kpi-btn{all:unset;display:block;cursor:pointer;border-radius:16px;min-width:0}
 .fn-kpi-btn:hover .kpi2,.fn-kpi-btn:focus-visible .kpi2{border-color:var(--line2);box-shadow:var(--shadow)}
 .fn-kpi-btn:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
@@ -681,8 +683,12 @@ function blocoAgendou(l) {
   if (!l.agendou) return h('div', { class: 'fn-p' }, [etiquetaSit(false, 'Não agendou'), l.motivo ? h('small', { class: 'fn-p-mut', text: l.motivo }) : null]);
   var lista = l.confirmacoes && l.confirmacoes.length ? l.confirmacoes : l.agendamento ? [{ servico: l.agendamento.servico, data: l.agendamento.data ? qDia(l.agendamento.data) : '', quem: 'Clinilink', paciente: '' }] : [];
   var quem = l.confirmacoes && l.confirmacoes.length ? 'confirmado por ' + capitaliza(l.confirmacoes[0].quem) : 'achado no Clinilink';
+  // agendamentos que contam no cartão e não vieram nas confirmações (ex.: retorno marcado pela equipe depois da consulta): aparecem aqui,
+  // identificados, para a lista bater com o número do cartão (pedido do usuário 02/12/2026)
+  var extras = (l.outrosAgendamentos || []).slice(0, Math.max(0, (l.agendamentos || 0) - lista.length));
+  var total = lista.length + extras.length;
   return h('div', { class: 'fn-p' }, [
-    etiquetaSit(true, lista.length > 1 ? lista.length + ' agendamentos' : 'Agendou')
+    etiquetaSit(true, total > 1 ? total + ' agendamentos' : 'Agendou')
   ].concat(lista.map(function (c) {
     // vários itens (coleta de exames): "HEMOGRAMA - COLETA, GLICEMIA - COLETA" -> "Hemograma, Glicemia" (sem profissional)
     var varios = /,/.test(c.servico || '');
@@ -691,6 +697,12 @@ function blocoAgendou(l) {
     return h('div', { class: 'fn-ag-item' }, [
       h('b', { text: (lista.length > 1 && c.paciente ? nomeCurto(c.paciente) + ': ' : '') + serv }),
       h('small', { text: [prof ? capitaliza(prof) : '', c.data ? 'consulta ' + String(c.data).slice(0, 5) : ''].filter(Boolean).join(' · ') })
+    ]);
+  })).concat(extras.map(function (a) {
+    var serv = capitaliza(String(a.servico || '').replace(/\s*-?\s*\(?retorno\)?\s*/i, ' ').trim());
+    return h('div', { class: 'fn-ag-item fn-ag-extra' }, [
+      h('b', { text: '+ ' + (a.retorno ? 'Retorno: ' : '') + serv }),
+      h('small', { text: [a.profissional ? capitaliza(a.profissional) : '', a.data ? 'consulta ' + qDia(a.data) : '', a.retorno || !a.valor ? 'sem custo' : reais(a.valor), a.retorno ? 'marcado pela equipe no Clinilink' : 'achado no Clinilink'].filter(Boolean).join(' · ') })
     ]);
   })).concat([h('small', { class: 'fn-p-mut', text: quem + (l.agendadoEm ? ' em ' + qDiaHora(l.agendadoEm) + (l.agendadoEmAprox ? ' (aprox.)' : '') : '') })]));
 }
@@ -763,7 +775,11 @@ function tabelaNaoAgendou(leads) {
 function abrirMetrica(chave, rotulo) {
   var leads = (GER.d.leads || []).filter(function (l) { return l.noPeriodo && l.noPeriodo[chave]; });
   if (chave === 'naoAgendou') { modal({ titulo: rotulo, sub: inteiro(leads.length) + ' pessoa(s) que escreveram em ' + textoPeriodo(GER.d.desde, GER.d.ate) + ' e não agendaram', largura: 1000, gaveta: true, corpo: tabelaNaoAgendou(leads) }); return; }
-  modal({ titulo: rotulo, sub: inteiro(leads.length) + ' pessoa(s) que ' + METRICA[chave] + ' em ' + textoPeriodo(GER.d.desde, GER.d.ate), largura: 1200, gaveta: true, corpo: tabelaPessoas(leads) });
+  // agendaram: diz também quantos AGENDAMENTOS (o cartão mostra os dois números; uma pessoa pode ter mais de um, ex.: consulta + retorno)
+  var nAg = 0, nRet = 0;
+  if (chave === 'agendou') leads.forEach(function (l) { nAg += l.agendamentos || 0; (l.outrosAgendamentos || []).forEach(function (a) { if (a.retorno) nRet++; }); });
+  var extraSub = chave === 'agendou' && nAg > leads.length ? ' · ' + inteiro(nAg) + ' agendamentos' + (nRet ? ' (' + nRet + (nRet > 1 ? ' retornos' : ' retorno') + ')' : '') : '';
+  modal({ titulo: rotulo, sub: inteiro(leads.length) + ' pessoa(s) que ' + METRICA[chave] + ' em ' + textoPeriodo(GER.d.desde, GER.d.ate) + extraSub, largura: 1200, gaveta: true, corpo: tabelaPessoas(leads) });
 }
 function abrirAnuncio(a) {
   var leads = (GER.d.leads || []).filter(function (l) { return l.titulo === a.titulo; });

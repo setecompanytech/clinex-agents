@@ -216,6 +216,8 @@ export type LeadGeral = {
   agendou: boolean; agendadoEm?: string; agendadoEmAprox?: boolean; confirmacao?: Confirmacao;
   /** todas as confirmações da conversa (uma por paciente/agendamento) e quantos agendamentos a pessoa fez */
   confirmacoes: Confirmacao[]; agendamentos: number;
+  /** agendamentos do Clinilink que CONTAM no número mas não estão nas confirmações (ex.: retorno marcado pela equipe depois da consulta): a lista mostra para bater com o cartão */
+  outrosAgendamentos?: { data: string; servico: string; profissional?: string; status: string; valor: number; retorno: boolean }[];
   /** quem não agendou: o motivo (última mensagem + o que o BI registrou) */
   motivo?: string;
   ultima?: Ultima;
@@ -236,6 +238,9 @@ const somaDias = (ymd: string, n: number) => { const d = new Date(`${ymd}T12:00:
 /** quem escreveu até 60 dias antes do período pode ter agendado, pago ou sido atendido dentro dele */
 const JANELA_ANTES = 60;
 
+const semAc = (t: string) => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+/** dd/mm do agendamento no fuso de Belém */
+const diaMes = (iso: string) => diaBelem(iso).slice(5).split('-').reverse().join('/');
 type AgNorm = { telefone: string; quando: string; criadoEm?: string; status: string; valor: number; servico: string; profissional?: string; especialidade?: string | null; unidade?: string | null; pago: number; pagoEm?: string | null; operadora?: string | null; temOsPaga: boolean };
 let cache: { chave: string; em: number; dados: FunilGeral } | null = null;
 
@@ -310,6 +315,11 @@ export async function montarFunilGeral(desde: string, ate: string): Promise<Funi
       agendou, agendadoEm, agendadoEmAprox: Boolean(agendou && !d.confirmacao && !valido?.criadoEm), confirmacao: d.confirmacao,
       agendamento: valido ? { data: valido.quando, servico: valido.servico, profissional: valido.profissional, especialidade: valido.especialidade, unidade: valido.unidade, status: valido.status, valor: valido.valor } : undefined,
       confirmacoes: confs,
+      // os agendamentos que entram na conta e não aparecem nas confirmações (pedido do usuário 02/12: o cartão dizia 5 e a lista mostrava 4;
+      // era o retorno da paciente, marcado pela equipe depois da consulta). Sem confirmação, o 1º já é o `agendamento` da linha.
+      outrosAgendamentos: agendou ? meus.filter((a) => a.status !== 'cancelado').filter((a, i) => confs.length
+        ? !confs.some((c) => c.data && c.data.slice(0, 5) === diaMes(a.quando) && semAc(c.servico).startsWith(semAc(a.servico).slice(0, 14)))
+        : i > 0).map((a) => ({ data: a.quando, servico: a.servico, profissional: a.profissional, status: a.status, valor: a.valor, retorno: /retorno/i.test(a.servico) })) : undefined,
       // nº de agendamentos: as confirmações (uma por paciente); sem confirmação, os agendamentos do Clinilink pelo telefone
       agendamentos: agendou ? Math.max(confs.length, meus.filter((a) => a.status !== 'cancelado').length, 1) : 0,
       // valor: soma das confirmações que têm valor; sem isso, a soma dos agendamentos do Clinilink
