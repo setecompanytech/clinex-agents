@@ -3,6 +3,8 @@ import { estadoArmazem, eventosDaMemoria } from './armazem.js';
 import { analisar, construirConversas } from './analise.js';
 import { gerarDemo } from './demo.js';
 import { lerContatos } from '../lib/estado.js';
+import { sbLer, supabaseConfigurado } from '../lib/supabase.js';
+import { T_EVENTOS, type EventoAq } from '../aquisicao/campanhas.js';
 
 const HORA = 3_600_000;
 export const PERIODOS = { '24h': 24 * HORA, '7d': 7 * 24 * HORA, '30d': 30 * 24 * HORA } as const;
@@ -62,6 +64,33 @@ export async function conversasDoPeriodo(periodo: Periodo, agora = Date.now()) {
   return construirConversas(r.todos, agora).filter((c) => c.fim >= agora - janela).map((c) => ({ id: c.id, status: c.status as string, estagio: c.estagio, etapa: c.etapaFinal, motivo: c.motivo }));
 }
 
+/**
+ * Conversas que vieram de ANÚNCIO (filtro "Anúncios" da tela Conversas, pedido do usuário em 03/12/2026):
+ * o webhook grava um lead "ads:" com o id do atendimento quando a 1ª mensagem chega com o referral da Meta.
+ * Casa pelo atendimento; se não houver, pelo telefone com o lead registrado até 1 dia antes do início da conversa.
+ */
+async function anunciosDasConversas(lista: { id: string; inicio: number; fim: number; tel?: string }[], desde: number): Promise<Record<string, string>> {
+  const out: Record<string, string> = {};
+  if (!lista.length || !supabaseConfigurado()) return out;
+  try {
+    const leads = await sbLer<EventoAq>(T_EVENTOS, { filtro: { campanha: 'like.ads:*', etapa: 'eq.lead', t: `gte.${new Date(desde - 2 * 86_400_000).toISOString()}` }, ordem: 'id', max: 5000 });
+    const tel8 = (t?: string | null) => String(t ?? '').replace(/\D/g, '').slice(-8);
+    const porAt = new Map<string, string>(); const porTel = new Map<string, { t: number; titulo: string }[]>();
+    for (const l of leads) {
+      const titulo = String((l.dados as { titulo?: string } | null)?.titulo ?? 'Anúncio');
+      if (l.atendimento) porAt.set(l.atendimento, titulo);
+      const k = tel8(l.telefone); if (k.length === 8) (porTel.get(k) ?? porTel.set(k, []).get(k)!).push({ t: Date.parse(l.t), titulo });
+    }
+    for (const c of lista) {
+      const viaAt = porAt.get(c.id);
+      if (viaAt) { out[c.id] = viaAt; continue; }
+      const k = tel8(c.tel); const hit = k.length === 8 ? porTel.get(k)?.find((x) => x.t >= c.inicio - 86_400_000 && x.t <= c.fim) : undefined;
+      if (hit) out[c.id] = hit.titulo;
+    }
+  } catch (e) { console.error('[bi] anuncios das conversas:', (e as Error).message); }
+  return out;
+}
+
 export async function montarMonitor(periodo: Periodo, id?: string, agora = Date.now()) {
   const janela = PERIODOS[periodo];
   const r = await eventosReais(agora, janela);
@@ -72,12 +101,13 @@ export async function montarMonitor(periodo: Periodo, id?: string, agora = Date.
   }
   const lista = convs.slice(0, 500);
   const contatos = await lerContatos(lista.map((c) => c.id));
+  const anuncios = await anunciosDasConversas(lista.map((c) => ({ id: c.id, inicio: c.inicio, fim: c.fim, tel: contatos[c.id]?.telefone })), agora - janela);
   return {
     geradoEm: agora, periodo, origens: r.origens, avisos: r.avisos, total: convs.length,
     conversas: lista.map((c) => ({
       contato: contatos[c.id]?.contato, telefone: contatos[c.id]?.telefone, paciente: contatos[c.id]?.paciente,
       id: c.id, curto: c.id.slice(-6), inicio: c.inicio, fim: c.fim, status: c.status, mensagens: c.turnos.length, etapa: c.etapaFinal,
-      motivo: c.motivo?.slice(0, 200), problemas: c.problemas, estagio: c.estagio, motor: c.motor, simulada: c.simulada, primeira: (c.turnos.find((t) => t.paciente)?.paciente ?? '').slice(0, 140),
+      motivo: c.motivo?.slice(0, 200), problemas: c.problemas, estagio: c.estagio, motor: c.motor, anuncio: anuncios[c.id], simulada: c.simulada, primeira: (c.turnos.find((t) => t.paciente)?.paciente ?? '').slice(0, 140),
     })),
   };
 }

@@ -30,6 +30,7 @@ export type Campanha = {
   urlSite?: string; // página de destino quando o anúncio leva ao site
   mensagem?: string; // texto que já vem escrito no WhatsApp (o código é acrescentado no fim)
   frases?: string[]; // anúncio direto pro WhatsApp sem o código: frase da mensagem pronta do anúncio que identifica a campanha
+  anuncios?: string[]; // títulos dos anúncios da Meta vinculados à campanha (funil geral): entram no custo por lead por etapa do CRM V2
   observacao?: string;
   criadoEm: string;
   criadoPor?: string;

@@ -4,6 +4,7 @@ import { sbFaltantes, supabaseConfigurado } from '../lib/supabase.js';
 import { DS_CSP } from '../ui/ds.js';
 import { codigoValido, gerarCodigo, listarCampanhas, MENSAGEM_PADRAO, novaId, NUMERO_WHATSAPP, salvarCampanha, SITE_PADRAO, T_CAMPANHAS, T_EVENTOS, textoWhats, type Campanha, type Canal, type StatusCampanha } from './campanhas.js';
 import { montarFunil } from './funil.js';
+import { custosDasCampanhas, limparCacheCustos } from './custos.js';
 import { importarConversasDeAnuncio, montarFunilGeral, sincronizarConfirmacoes } from './geral.js';
 import { funilClienteJs, paginaFunil } from './ui.js';
 
@@ -55,6 +56,16 @@ router.get('/dados.json', async (req, res) => {
 });
 
 // funil GERAL: todas as conversas que vieram de anúncio da Meta (etiquetas AD da Inovstar), separado das campanhas
+// custo por lead por etapa de cada campanha (valor investido ÷ leads de cada etapa), para o CRM V2
+router.get('/custos.json', async (_req, res) => {
+  if (!supabaseConfigurado()) return res.json({ aviso: 'semBanco', campanhas: [], anunciosConhecidos: [] });
+  const hoje = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Belem' }).format(new Date());
+  try {
+    const dados = (await custosDasCampanhas(hoje)) as { campanhas: { campanha: Campanha }[] };
+    res.json({ config: { base: base(_req) }, ...dados, campanhas: dados.campanhas.map((x) => ({ ...x, links: { site: `${base(_req)}/c/${x.campanha.codigo}?d=site`, whatsapp: `${base(_req)}/c/${x.campanha.codigo}?d=wa`, mensagemAnuncio: textoWhats(x.campanha) } })) });
+  } catch (e) { console.error('[aquisicao] custos falhou:', (e as Error).message); res.status(500).json({ erro: 'custos', mensagem: `Não consegui calcular os custos: ${(e as Error).message}` }); }
+});
+
 router.get('/geral.json', async (req, res) => {
   const hoje = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Belem' }).format(new Date());
   const { desde, ate } = periodoDaQuery(req.query, hoje);
@@ -109,8 +120,9 @@ function validar(b: Record<string, unknown>, atual: Campanha | undefined, todas:
   if (urlSite) { try { const u = new URL(urlSite); if (!/^https?:$/.test(u.protocol)) throw new Error(); } catch { return 'A página do site precisa ser um endereço completo (https://...).'; } }
   const mensagem = b.mensagem !== undefined ? txt(b.mensagem, 200) || undefined : atual?.mensagem;
   const frases = b.frases !== undefined ? (Array.isArray(b.frases) ? b.frases : String(b.frases ?? '').split('\n')).map((f) => String(f).trim().slice(0, 120)).filter((f) => f.length >= 12).slice(0, 5) : atual?.frases;
+  const anuncios = b.anuncios !== undefined ? (Array.isArray(b.anuncios) ? b.anuncios : []).map((a) => String(a ?? '').trim().slice(0, 160)).filter(Boolean).slice(0, 40) : atual?.anuncios;
   const observacao = b.observacao !== undefined ? txt(b.observacao, 500) || undefined : atual?.observacao;
-  return { id: atual?.id ?? novaId(), nome, codigo, canal, status, inicio, fim, investimento, cliquesInformados, urlSite, mensagem, frases, observacao, criadoEm: atual?.criadoEm ?? new Date().toISOString(), criadoPor: atual?.criadoPor ?? quem };
+  return { id: atual?.id ?? novaId(), nome, codigo, canal, status, inicio, fim, investimento, cliquesInformados, urlSite, mensagem, frases, anuncios, observacao, criadoEm: atual?.criadoEm ?? new Date().toISOString(), criadoPor: atual?.criadoPor ?? quem };
 }
 
 router.post('/campanhas', async (req, res) => {
@@ -118,7 +130,7 @@ router.post('/campanhas', async (req, res) => {
     const todas = await listarCampanhas(true);
     const c = validar((req.body ?? {}) as Record<string, unknown>, undefined, todas, req.sessao?.nome ?? 'painel');
     if (typeof c === 'string') return res.status(400).json({ erro: 'campo', mensagem: c });
-    await salvarCampanha(c);
+    await salvarCampanha(c); limparCacheCustos();
     res.status(201).json({ ok: true, campanha: c });
   } catch (e) { res.status(500).json({ erro: 'gravar', mensagem: `Não consegui salvar: ${(e as Error).message}` }); }
 });
@@ -130,7 +142,7 @@ router.put('/campanhas/:id', async (req, res) => {
     if (!atual) return res.status(404).json({ erro: 'nao_encontrada', mensagem: 'Campanha não encontrada.' });
     const c = validar((req.body ?? {}) as Record<string, unknown>, atual, todas, req.sessao?.nome ?? 'painel');
     if (typeof c === 'string') return res.status(400).json({ erro: 'campo', mensagem: c });
-    await salvarCampanha(c);
+    await salvarCampanha(c); limparCacheCustos();
     res.json({ ok: true, campanha: c });
   } catch (e) { res.status(500).json({ erro: 'gravar', mensagem: `Não consegui salvar: ${(e as Error).message}` }); }
 });

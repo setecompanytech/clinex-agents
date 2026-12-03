@@ -1551,7 +1551,7 @@ document.addEventListener('change',e=>{const t=e.target,d=t.dataset;
   if(d.m==='resp'&&cur){const v=t.value||'';return enviar([{tipo:'editar',campos:{atendente:v},atendente:USERS.atendente}],'Responsável atualizado')}
   if(d.m==='value'&&cur){const v=Math.max(0,+t.value||0);if(v)return enviar([{tipo:'editar',campos:{valor:v},atendente:USERS.atendente}],'Valor salvo')}
   if(d.m==='mot')$('#frase').classList.toggle('hidden',t.value!=='Outro')});
-let qt;document.addEventListener('input',e=>{const el=e.target,d=el.dataset;
+let qt;document.addEventListener('input',e=>{if(e.target.id==='lgq'){clearTimeout(S.lgt);S.lgt=setTimeout(()=>{S.lgq=e.target.value;S.lgo=null;paint();const q=$('#lgq');if(q){q.focus();q.setSelectionRange(q.value.length,q.value.length)}},350)}const el=e.target,d=el.dataset;
   if(d.wav!==undefined&&cur&&WA[cur.id]){WA[cur.id].vals[+d.wav]=el.value;const fone=document.querySelector('#modal .wa-fone');const k=el.selectionStart;renderModal();const n=document.querySelector('[data-wav="'+d.wav+'"]');if(n){n.focus();try{n.setSelectionRange(k,k)}catch(_){}}return}
   if(el.id==='sq')return searchRun(el.value);
   if(d.leadq===undefined&&d.funq===undefined)return;clearTimeout(qt);const v=el.value,k=d.leadq!==undefined?'leadQ':'funQ';
@@ -1917,7 +1917,7 @@ function fmodal(){const M=S.fmo;if(!M)return'';const ps=fppl(M.k,M.n,M.ad);
   <div class="tw"><table><thead><tr><th>Pessoa</th><th>Anúncio</th><th>Agendamento</th><th>Motivo e onde parou</th><th>Valor</th><th>Pagamento</th><th>Consulta</th></tr></thead><tbody>${ps.map(x=>`<tr><td><b>${esc(x.nm)}</b><div class="sub">${esc(x.ph)}</div><div class="sub">${x.h}</div></td><td>${esc(x.ad||'')}<div class="sub">${FCH[x.ch][0]}</div></td><td>${x.stt==='na'?'<span class="pill r2">Não agendou</span>':`<span class="pill r">Agendou</span>${x.serv?`<div><b>${esc(x.serv)}</b></div>`:''}${x.dag?`<div class="sub">consulta ${x.dag}</div>`:''}`}</td><td>${x.stt==='na'?`<b>${esc(x.mt)}</b><div class="sub">${esc(x.stop)}</div>${x.last?`<div class="sub">Última mensagem: “${esc(x.last.slice(0,120))}”</div>`:''}`:'—'}</td><td>${x.valor?fm$(x.valor):'—'}</td><td>${x.stt==='pg'||x.stt==='at'?'Pagou'+(x.pago?' '+fm$(x.pago):''):'—'}</td><td>${x.stt==='at'?'Atendido':'—'}</td></tr>`).join('')||'<tr><td colspan="7" class="sub">Ninguém nesta lista no período.</td></tr>'}</tbody></table></div></div></div>`}
 const fseg=()=>`<div class="seg" style="margin-bottom:12px"><button data-ft="geral" class="${S.ft!=='camp'&&S.ft!=='site'?'on':''}">Visão geral (anúncios)</button><button data-ft="camp" class="${S.ft==='camp'?'on':''}">Por campanha</button></div>`.replace('Por campanha</button>','Por campanha</button><button data-ft="site" class="'+(S.ft==='site'?'on':'')+'">Site clinex.com.br</button>');
 const fper=()=>{const[de,ate]=janelaFunil(S.fp);return`<div class="card fper"><div class="seg">${FPER.map(([k,t])=>`<button data-fp="${k}" class="${S.fp===k?'on':''}">${t}</button>`).join('')}</div><label>De <input id="fde" type="date" value="${de}"></label><label>Até <input id="fate" type="date" value="${ate}"></label><button class="btn" data-fupd type="button">Aplicar</button></div>`};
-function viewFunil(){if(S.ft==='site')return viewSite();
+function viewFunil(){if(S.ft==='site')return viewSite();if(S.ft==='camp')return viewCamp();
   const FD=fdata();if(!FD)return`<div class="crumb">Canais de aquisição <span>/</span> <b>Funil de aquisição</b></div>`+fseg()+fper()+carregando(RG[chaveFunil()]&&RG[chaveFunil()].erro);
   const {ads,T}=FD;const[fde,fate]=janelaFunil(S.fp);const fdd=x=>x.split('-').reverse().join('/');const conv=T.m?Math.round(T.ag/T.m*1000)/10:0;const naP=T.m?(T.na/T.m*100):0;const proj=T.pj,ef=T.ef;
   const per=FPER.find(x=>x[0]===S.fp)||FPER[0];
@@ -1935,6 +1935,83 @@ function viewFunil(){if(S.ft==='site')return viewSite();
   <section class="card sec aqsec"><h3>${S.ft==='camp'?'Por campanha':'Por anúncio'}</h3><p class="sub" style="margin:0 0 10px">Mesma regra: mensagens pelo dia em que chegaram, agendamentos pelo dia do agendamento. Clique num ${S.ft==='camp'?'item':'anúncio'} para ver cada pessoa.</p>
    <div class="tw"><table class="ftab"><thead><tr><th>${S.ft==='camp'?'Campanha':'Anúncio'}</th><th>Mensagens</th><th>Agendaram</th><th>Não agend.</th><th>Conversão</th><th>Pagaram</th><th>Atendidos</th><th>Projeção</th><th>Efetivado</th></tr></thead><tbody>${ads.map((a,i)=>{const cv=a.m?Math.round(a.ag/a.m*100):0;return`<tr data-fad="${i}" class="clk"><td><b>${esc(a.n)}</b><div>${a.tag!=='campanha'?`<span class="ftag">${a.tag}</span>`:''}${fch(a.ch)}</div></td><td class="b1">${fInt(a.m)}</td><td class="${a.ag?'g1':'z'}">${fInt(a.ag)}${a.ag?`<div class="sub">${a.agc} ag.</div>`:''}</td><td class="r1">${fInt(a.na)}</td><td><b style="color:${cv>=40?'var(--ok)':cv?'var(--acc)':'var(--acc)'}">${cv}%</b><span class="mini"><i style="width:${Math.min(100,cv)}%"></i></span></td><td class="${a.pg?'':'z'}">${fInt(a.pg)}</td><td class="${a.at?'':'z'}">${fInt(a.at)}</td><td>${a.pj?fm$(a.pj):'—'}</td><td>${a.ef?fm$(a.ef):'—'}</td></tr>`}).join('')}<tr class="tot"><td><b>Total</b></td><td class="b1">${fInt(T.m)}</td><td class="g1">${fInt(T.ag)}<div class="sub">${T.agc} ag.</div></td><td class="r1">${fInt(T.na)}</td><td><b>${Math.round(conv)}%</b></td><td>${fInt(T.pg)}</td><td>${fInt(T.at)}</td><td>${fm$(T.pj)}</td><td>${fm$(T.ef)}</td></tr></tbody></table></div></section>`+fmodal()}
 
+const headS=(t,x)=>head(t,x).replace(/<div class="tools">[\s\S]*$/,'</div>');
+/* ---------- Campanhas reais: custo por etapa do funil (aquisicao_campanhas + /custos.json) ---------- */
+const CUST={};
+const jsend=(m,u,b)=>fetch(u,{method:m,credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify(b||{})}).then(r=>r.json().catch(()=>({})).then(j=>{if(!r.ok)throw new Error(j.mensagem||('erro '+r.status));return j}));
+function carregarCustos(){if(CUST.carregando)return;CUST.carregando=true;CUST.erro=null;
+  jget('/painel/receptivo/funil/custos.json').then(d=>{Object.assign(CUST,{ok:true,d,em:new Date()})}).catch(e=>{CUST.erro=e.message}).then(()=>{CUST.carregando=false;paint()})}
+const cR=v=>v==null?'—':fm$(v);
+const CANAL={meta:'Meta (Facebook/Instagram)',google:'Google',tiktok:'TikTok',outro:'Outro'};
+const STC={ativa:['Ativa','r'],pausada:['Pausada','r2'],encerrada:['Encerrada','n']};
+const ddmmA=s=>s?s.split('-').reverse().join('/'):'';
+function viewCamp(){
+  const top=`<div class="crumb">Canais de aquisição <span>/</span> <b>Funil de aquisição</b></div>`+headS('Funil de aquisição','Custo de cada etapa do funil por campanha: valor investido ÷ pessoas que chegaram na etapa.')+fseg();
+  if(!CUST.ok){if(!CUST.carregando&&!CUST.erro)carregarCustos();return top+carregando(CUST.erro)}
+  const L=CUST.d.campanhas||[];
+  const T=L.reduce((a,x)=>{a.inv+=x.investimento||0;['leads','agendaram','pagaram','atendidos','receita'].forEach(k=>a[k]+=x.totais[k]||0);return a},{inv:0,leads:0,agendaram:0,pagaram:0,atendidos:0,receita:0});
+  const dv=(a,b)=>b>0?a/b:null;
+  const cel=(n,c)=>`<td><b>${fInt(n)}</b><div class="sub">${cR(c)}</div></td>`;
+  const linhas=L.map((x,i)=>{const c=x.campanha,st=STC[c.status]||[c.status,''];const f=x.fontes||{};
+    return`<tr><td><b>${esc(c.nome)}</b> <span class="pill ${st[1]}">${st[0]}</span><div class="sub">${esc(CANAL[c.canal]||c.canal)} · código ${esc(c.codigo)} · ${ddmmA(x.janela.de)} a ${ddmmA(x.janela.ate)}</div><div class="sub">link rastreado: ${fInt(f.link&&f.link.leads)} lead(s) · anúncios vinculados (${(c.anuncios||[]).length}): ${fInt(f.anuncios&&f.anuncios.leads)} lead(s)</div></td>
+     <td><b>${x.investimento?fm$(x.investimento):'<span class="pill r2">informar</span>'}</b></td>${cel(x.totais.leads,x.custos.lead)}${cel(x.totais.agendaram,x.custos.agendamento)}${cel(x.totais.pagaram,x.custos.pagamento)}${cel(x.totais.atendidos,x.custos.atendido)}
+     <td><b>${fm$(x.totais.receita)}</b><div class="sub">ROAS ${x.custos.roas==null?'—':x.custos.roas.toLocaleString('pt-BR',{maximumFractionDigits:2})+'x'}</div></td><td><button class="btn" type="button" data-cped="${i}">Editar</button></td></tr>`}).join('');
+  const tot=`<tr><td><b>Total das campanhas</b></td><td><b>${fm$(T.inv)}</b></td>${cel(T.leads,dv(T.inv,T.leads))}${cel(T.agendaram,dv(T.inv,T.agendaram))}${cel(T.pagaram,dv(T.inv,T.pagaram))}${cel(T.atendidos,dv(T.inv,T.atendidos))}<td><b>${fm$(T.receita)}</b><div class="sub">ROAS ${T.inv?(T.receita/T.inv).toLocaleString('pt-BR',{maximumFractionDigits:2})+'x':'—'}</div></td><td></td></tr>`;
+  return top+`<p class="sub" style="margin:10px 0 16px">Cada campanha é contada do início até o fim (ou hoje) · cada etapa conta no dia em que aconteceu · atualizado às ${hhmm(CUST.em)} <button class="btn" type="button" data-cpreload style="margin-left:8px">Atualizar</button></p>
+  <section class="card sec aqsec"><div class="fh"><div><h3 style="margin:0">Custo por etapa do funil</h3><p class="sub" style="margin:2px 0 10px">Embaixo de cada número: quanto custou cada pessoa naquela etapa (investido ÷ pessoas). Os leads somam o link rastreado da campanha e os anúncios da Meta vinculados a ela.</p></div><button class="btn pri" type="button" data-cpnew>+ Nova campanha</button></div>
+   ${L.length?`<div class="tw"><table class="ftab"><thead><tr><th>Campanha</th><th class="n">Investido</th><th class="n">Leads<br><small>custo por lead</small></th><th class="n">Agendaram<br><small>custo por agendamento</small></th><th class="n">Pagaram<br><small>custo por pagamento</small></th><th class="n">Atendidos<br><small>custo por atendido</small></th><th class="n">Receita<br><small>retorno</small></th><th></th></tr></thead><tbody>${linhas}${tot}</tbody></table></div>`:'<p class="sub">Nenhuma campanha cadastrada ainda. Clique em <b>+ Nova campanha</b>.</p>'}</section>`+cpModal()}
+function cpModal(){const M=S.cpo;if(!M)return'';const c=M.c||{};const hoje=new Date().toISOString().slice(0,10);
+  const conhecidos=(CUST.d&&CUST.d.anunciosConhecidos)||[];const sel=new Set(c.anuncios||[]);
+  const lista=[...conhecidos.map(a=>a.titulo),...[...sel].filter(t=>!conhecidos.some(a=>a.titulo===t))];
+  const opt=(o,v)=>Object.entries(o).map(([k,t])=>`<option value="${k}" ${k===v?'selected':''}>${esc(Array.isArray(t)?t[0]:t)}</option>`).join('');
+  const lk=M.links;
+  return`<div class="fmask" data-cpclose><div class="fmod" style="width:min(760px,100%)"><div class="fmh"><div><h2>${c.id?'Editar campanha':'Nova campanha'}</h2><p class="sub" style="margin:2px 0 0">Salva na mesma lista de campanhas da V1 (Funil de aquisição).</p></div><button class="ibtn" type="button" data-cpclose aria-label="Fechar">×</button></div>
+  <div class="cpf" style="display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:4px 0 10px">
+   <label style="grid-column:1/-1">Nome<input id="cpNome" class="iat" value="${esc(c.nome||'')}" maxlength="60"></label>
+   <label>Canal<select id="cpCanal" class="iat">${opt(CANAL,c.canal||'meta')}</select></label>
+   <label>Situação<select id="cpStatus" class="iat">${opt(STC,c.status||'ativa')}</select></label>
+   <label>Início<input id="cpIni" type="date" class="iat" value="${esc(c.inicio||hoje)}"></label>
+   <label>Fim (opcional)<input id="cpFim" type="date" class="iat" value="${esc(c.fim||'')}"></label>
+   <label style="grid-column:1/-1">Valor investido (R$)<input id="cpInv" class="iat" inputmode="decimal" placeholder="ex.: 1500,00" value="${c.investimento!=null?String(c.investimento).replace('.',','):''}"></label>
+   <div style="grid-column:1/-1"><b class="fl">Anúncios da Meta desta campanha</b><p class="sub" style="margin:2px 0 6px">Marque os anúncios cujas conversas entram no custo desta campanha (os que a Amanda já recebeu, com quantas pessoas).</p>
+    <div style="max-height:190px;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:8px 10px">${lista.length?lista.map(t=>{const k=conhecidos.find(a=>a.titulo===t);return`<label style="display:flex;gap:8px;align-items:center;padding:3px 0;font-weight:500"><input type="checkbox" class="cpAd" value="${esc(t)}" ${sel.has(t)?'checked':''}> ${esc(t)} <span class="sub">${k?fInt(k.pessoas)+' pessoa(s)'+(k.etiqueta?' · '+esc(k.etiqueta):''):'sem conversas recentes'}</span></label>`}).join(''):'<span class="sub">Nenhum anúncio recebido ainda.</span>'}</div></div>
+   <label style="grid-column:1/-1">Observação<textarea id="cpObs" class="iat" rows="2" maxlength="500">${esc(c.observacao||'')}</textarea></label>
+   ${lk?`<div style="grid-column:1/-1"><b class="fl">Links rastreados desta campanha</b>${[['Site',lk.site],['WhatsApp',lk.whatsapp]].map(([n,u])=>`<div style="display:flex;gap:8px;align-items:center;margin-top:6px"><span class="sub" style="width:70px">${n}</span><input class="iat" readonly value="${esc(u)}"><button class="btn" type="button" data-cpcopy="${esc(u)}">Copiar</button></div>`).join('')}</div>`:''}
+  </div>
+  <div style="display:flex;gap:10px;justify-content:flex-end"><button class="btn" type="button" data-cpclose>Cancelar</button><button class="btn pri" type="button" data-cpsave>${M.salvando?'Salvando…':'Salvar campanha'}</button></div></div></div>`}
+function cpGuardar(){const M=S.cpo;if(!M||!$('#cpNome'))return;const v=id=>($('#'+id)||{}).value||'';const inv=v('cpInv').trim();
+  Object.assign(M.c,{nome:v('cpNome'),canal:v('cpCanal'),status:v('cpStatus'),inicio:v('cpIni'),fim:v('cpFim'),observacao:v('cpObs'),anuncios:[...document.querySelectorAll('.cpAd:checked')].map(x=>x.value)});M.c.investimento=inv?inv.replace(/\./g,'').replace(',','.'):undefined}
+function cpSalvar(){const M=S.cpo;if(!M||M.salvando)return;const v=id=>($('#'+id)||{}).value||'';
+  const b={nome:v('cpNome').trim(),canal:v('cpCanal'),status:v('cpStatus'),inicio:v('cpIni'),fim:v('cpFim'),investimento:v('cpInv').trim(),observacao:v('cpObs'),anuncios:[...document.querySelectorAll('.cpAd:checked')].map(x=>x.value)};
+  M.salvando=true;const id=M.c&&M.c.id;
+  jsend(id?'PUT':'POST','/painel/receptivo/funil/campanhas'+(id?'/'+encodeURIComponent(id):''),b).then(()=>{S.cpo=null;CUST.ok=false;toast('Campanha salva');carregarCustos()}).catch(e=>{M.salvando=false;toast(e.message);paint()})}
+
+/* ---------- Logs reais (/painel/receptivo/logs/data.json) ---------- */
+const LOGS={min:60};
+function carregarLogs(){if(LOGS.carregando)return;LOGS.carregando=true;LOGS.erro=null;const m=LOGS.min;
+  jget('/painel/receptivo/logs/data.json?min='+m).then(d=>{Object.assign(LOGS,{ok:true,d,k:m,em:new Date()})}).catch(e=>{LOGS.erro=e.message}).then(()=>{LOGS.carregando=false;paint()})}
+const lgTxt=v=>v==null?'':typeof v==='string'?v:JSON.stringify(v);
+function lgResumo(e){return lgTxt(e.etapa?('['+e.etapa+'] '):'')+lgTxt(e.paciente_disse?('Paciente: '+lgTxt(e.paciente_disse)):e.enviado?('Amanda: '+lgTxt(e.enviado)):e.motivo_transferencia||e.erro||e.mensagem||e.motivo||'')}
+function viewLogs(){const top=`<div class="crumb">Canais de aquisição <span>/</span> <b>Logs</b></div>`+headS('Logs','Tudo o que a Amanda registrou: mensagens recebidas, respostas, transferências e erros, ao vivo.');
+  if(!LOGS.carregando&&!LOGS.erro&&(!LOGS.ok||LOGS.k!==LOGS.min))carregarLogs();
+  const seg=`<div class="seg" style="margin-bottom:12px">${[[60,'Última hora'],[240,'4 horas'],[1440,'24 horas']].map(([m,t])=>`<button type="button" data-lgmin="${m}" class="${LOGS.min===m?'on':''}">${t}</button>`).join('')}<button type="button" data-lgerr class="${LOGS.soErros?'on':''}">Só erros</button></div>`;
+  if(!LOGS.ok||LOGS.k!==LOGS.min)return top+seg+carregando(LOGS.erro);
+  const q=(S.lgq||'').toLowerCase();
+  const ev=(LOGS.d.eventos||[]).filter(e=>(!LOGS.soErros||e.evt==='erro'||e.ok===false)&&(!q||JSON.stringify(e).toLowerCase().includes(q)));
+  const hr=t=>{const d=new Date(t);return isNaN(d)?esc(String(t)):ddmmL(d.toISOString())+' '+hhmm(d)+':'+String(d.getSeconds()).padStart(2,'0')};
+  return top+seg+`<p class="sub" style="margin:0 0 10px">${fInt(ev.length)} evento(s) · fonte: ${esc(LOGS.d.fonte||'')} ${LOGS.d.erro?'· <b>aviso:</b> '+esc(LOGS.d.erro):''} · atualizado às ${hhmm(LOGS.em)} <button class="btn" type="button" data-lgreload style="margin-left:8px">Atualizar</button></p>
+  <section class="card sec"><input id="lgq" class="iat" placeholder="Filtrar por texto, atendimento, etapa…" value="${esc(S.lgq||'')}" style="margin-bottom:10px">
+  <div class="tw"><table><thead><tr><th>Quando</th><th>Evento</th><th>Atendimento</th><th>Resumo</th></tr></thead><tbody>${ev.slice(0,300).map((e,i)=>`<tr data-lgi="${i}" style="cursor:pointer"><td style="white-space:nowrap">${hr(e.t)}</td><td><span class="pill ${e.evt==='erro'||e.ok===false?'r2':''}">${esc(e.evt||'')}</span></td><td>${esc(String(e.atendimento||'').slice(-6))}</td><td>${esc(lgResumo(e).slice(0,220))}</td></tr>${S.lgo===i?`<tr><td colspan="4"><pre style="white-space:pre-wrap;word-break:break-word;font-size:12px;margin:0">${esc(JSON.stringify(e,null,2))}</pre></td></tr>`:''}`).join('')||'<tr><td colspan="4" class="sub">Nenhum evento neste filtro.</td></tr>'}</tbody></table></div></section>`}
+
+/* ---------- Usuários reais (/painel/api/usuarios, só administrador) ---------- */
+const USR={};
+function viewUsuariosReal(){const top=headS('Usuários','Quem acessa o painel, com qual perfil e quais módulos.');
+  if(!USR.ok&&!USR.carregando&&!USR.erro){USR.carregando=true;jget('/painel/api/usuarios').then(d=>{USR.ok=true;USR.d=d}).catch(e=>{USR.erro=e.message}).then(()=>{USR.carregando=false;paint()})}
+  if(!USR.ok)return top+(USR.erro&&/sem acesso/.test(USR.erro)?`<section class="card sec"><h3>Só administradores veem a lista de usuários</h3><p class="sub" style="margin:0">Seu perfil não gerencia usuários.</p></section>`:carregando(USR.erro));
+  const P=USR.d.perfis||{};const MOD={crm:'CRM',agente:'Agente receptivo'};
+  return top+`<section class="card sec"><div class="tw"><table><thead><tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th>Módulos</th><th>Situação</th><th>Último acesso</th></tr></thead><tbody>${(USR.d.usuarios||[]).map(u=>`<tr><td><b>${esc(u.nome)}</b></td><td>${esc(u.email||'')}</td><td>${esc((P[u.perfil]||{}).rotulo||u.perfil)}</td><td>${u.perfil==='admin'?'Tudo':esc((u.modulos||[]).map(m=>MOD[m]||m).join(', ')||'—')}</td><td><span class="pill ${u.ativo?'r':'n'}">${u.ativo?'Ativo':'Inativo'}</span></td><td>${u.ultimoAcesso?ddmmL(u.ultimoAcesso)+' '+hhmm(new Date(u.ultimoAcesso)):'—'}</td></tr>`).join('')||'<tr><td colspan="6" class="sub">Nenhum usuário cadastrado além do acesso mestre.</td></tr>'}</tbody></table></div>
+   <p class="note">Para criar usuário, trocar perfil, liberar módulo ou redefinir senha: <a href="/painel/usuarios">abrir a tela de usuários</a>.</p></section>`}
+
 /* ---------- IA de atendimento ---------- */
 const IATXT='Você é a Amanda, recepcionista virtual da Clinex.\n- Seja cordial, objetiva e fale em português do Brasil.\n- Descubra o que o paciente precisa antes de oferecer horários.\n- Nunca dê orientação clínica; se houver sintoma ou urgência, passe para a equipe.\n- Se o serviço não estiver cadastrado, diga que vai verificar e chame a equipe.\n- Ofereça no máximo 3 horários por vez e confirme nome e data de nascimento antes de agendar.';
 const IASTEP=[['1','Cumprimenta e entende o pedido','Pergunta o que o paciente precisa e de qual unidade.'],['2','Identifica o serviço','Procura o exame ou consulta no catálogo da Clinex.'],['3','Informa valor e preparo','Passa preço, jejum e documentos necessários.'],['4','Oferece horários','Mostra até 3 opções na unidade mais próxima.'],['5','Coleta os dados','Nome completo, data de nascimento e convênio.'],['6','Confirma o agendamento','Resume tudo e envia a confirmação por WhatsApp.']];
@@ -1951,21 +2028,25 @@ function iaReply(t){const x=t.toLowerCase();
  if(/endereço|endereco|onde|fica/.test(x))return['Temos unidades em Belém e Ananindeua. Qual fica mais perto de você? Assim te mando a localização.','Decisão: perguntou a unidade'];
  if(/obrigad|valeu|ok|certo|fechado/.test(x))return['Por nada! Qualquer coisa é só chamar. Até breve!','Decisão: encerrou a conversa'];
  return['Oi! Sou a Amanda, da Clinex. Me conta o que você precisa: consulta, exame ou outra dúvida?','Decisão: cumprimentou e perguntou o pedido'];}
-function viewIA(){if(!S.iaTxt)S.iaTxt=IATXT;
-  const msgs=S.sim.map(m=>`<div class="sm ${m.r}"><div class="sb2">${esc(m.t)}</div>${m.d?`<div class="sd">${esc(m.d)}</div>`:''}</div>`).join('');
-  return`<div class="crumb">Canais de aquisição <span>/</span> <b>IA de atendimento</b></div><div class="top"><div style="display:flex;gap:12px;align-items:center"><button class="ibtn burger" data-burger aria-label="Abrir menu">${ico('menu')}</button><div><h1>IA de atendimento</h1><p class="sub">As decisões que a Amanda percorre em cada conversa, as instruções do time e um simulador para testar as respostas.</p></div></div></div>
+const IAREG=[['Fonte da verdade','Serviço, preço, unidade, médico e horários vêm sempre do Clinilink, ao vivo. Se o Clinilink não mostra, ela não afirma e chama a equipe.'],['Quem vem de anúncio','Resposta direta logo na 1ª mensagem: valor e horários por unidade, fechando com "Qual fica melhor pra você?".'],['Cadastro sem duplicidade','Mesmo telefone + nascimento + nome parecido: usa o cadastro existente. Nome parecido + nascimento com outro telefone: pergunta "é você?". Se a busca falhar, não cadastra.'],['Quando passa para a equipe','Paciente pede atendente, sintoma/urgência/reclamação, serviço não encontrado ou falha técnica: transfere com o resumo da conversa.']];
+const ASS={msgs:[]};
+function carregarAlertas(){if(ASS.carregando||ASS.ok||ASS.erro)return;ASS.carregando=true;jget('/painel/receptivo/agente/alertas').then(d=>{ASS.ok=true;ASS.d=d}).catch(e=>{ASS.erro=e.message}).then(()=>{ASS.carregando=false;paint()})}
+function perguntarAss(q){if(!q||ASS.esperando)return;ASS.msgs.push({r:'u',t:q});ASS.esperando=true;paint();
+  const hist=ASS.msgs.slice(-9,-1).map(m=>({papel:m.r==='u'?'user':'agent',texto:m.t}));
+  jsend('POST','/painel/receptivo/agente',{pergunta:q,historico:hist}).then(r=>{ASS.msgs.push({r:'a',t:r.texto||'(sem resposta)',d:(r.itens||[]).map(x=>typeof x==='string'?x:[x.titulo||x.rotulo||x.nome,x.texto||x.valor||x.detalhe].filter(Boolean).join(': ')).filter(Boolean).slice(0,8).join('\n'),f:r.fonte})}).catch(e=>{ASS.msgs.push({r:'a',t:'Não consegui responder agora: '+e.message})}).then(()=>{ASS.esperando=false;paint();const b=$('#smbox');if(b)b.scrollTop=b.scrollHeight})}
+function viewIA(){carregarAlertas();const A=(ASS.d&&ASS.d.alertas)||[];const sug=(ASS.d&&ASS.d.sugestoes)||[];
+  const msgs=ASS.msgs.map(m=>`<div class="sm ${m.r}"><div class="sb2" style="white-space:pre-wrap">${esc(m.t)}</div>${m.d?`<div class="sd" style="white-space:pre-wrap">${esc(m.d)}</div>`:''}</div>`).join('')+(ASS.esperando?'<div class="sm a"><div class="sb2">Pensando…</div></div>':'');
+  return`<div class="crumb">Canais de aquisição <span>/</span> <b>IA de atendimento</b></div>`+headS('IA de atendimento','Como a Amanda atende hoje, os alertas do agente e um assistente que responde com os dados reais.')+`
   <div class="iag"><div class="iacol">
-   <section class="card sec"><h3>Instruções para a Amanda</h3><p class="sub" style="margin:0 0 10px">Escreva aqui como o time da Clinex quer que ela atenda. Vale para as próximas conversas e para o simulador.</p>
-    <textarea id="iatxt" class="iat" rows="9">${esc(S.iaTxt)}</textarea>
-    <div class="iaact"><button class="btn pri" data-iasave type="button">Salvar instruções</button><button class="btn" data-iareset type="button">Restaurar padrão</button><span class="sub">${S.iaSaved?'Salvo agora (simulação)':'Alterações ainda não salvas'}</span></div></section>
-   <section class="card sec"><h3>Decisões que ela percorre</h3><p class="sub" style="margin:0 0 12px">Do primeiro oi até o agendamento confirmado.</p>
-    <ol class="iast">${IASTEP.map(([n,t,d])=>`<li><span class="n">${n}</span><div><b>${t}</b><div class="sub">${d}</div></div></li>`).join('')}</ol>
-    <h4 class="iah">Quando ela passa para a equipe</h4>${IAOUT.map(([t,d])=>`<div class="iao"><b>${t}</b><div class="sub">${d}</div></div>`).join('')}</section>
+   <section class="card sec"><h3>Alertas do agente</h3><p class="sub" style="margin:0 0 10px">Calculados agora a partir das conversas e dos logs reais.</p>
+    ${ASS.ok?(A.length?A.map(a=>`<div class="iao"><b><span class="pill ${a.nivel==='risco'?'r2':a.nivel==='atencao'?'w':'b'}">${a.nivel==='risco'?'Risco':a.nivel==='atencao'?'Atenção':'Info'}</span> ${esc(a.titulo||'')}</b><div class="sub">${esc(a.texto||'')}</div></div>`).join(''):'<p class="sub" style="margin:0">Nenhum alerta agora.</p>'):`<p class="sub" style="margin:0">${ASS.erro?'Não consegui ler os alertas: '+esc(ASS.erro):'Carregando…'}</p>`}</section>
+   <section class="card sec"><h3>Regras que ela segue</h3><p class="sub" style="margin:0 0 12px">As instruções ficam no código do agente (versionadas); mudanças são feitas pela equipe técnica.</p>
+    ${IAREG.map(([t,d])=>`<div class="iao"><b>${t}</b><div class="sub">${d}</div></div>`).join('')}</section>
   </div>
-  <section class="card sec simc"><div class="fh"><div><h3 style="margin:0">Simulador de conversa</h3><p class="sub" style="margin:2px 0 0">Converse como se fosse o paciente e veja como ela responde.</p></div><button class="btn" data-simreset type="button">Nova conversa</button></div>
-   <div class="smbox" id="smbox">${msgs||'<p class="sub" style="padding:18px">Escreva uma mensagem abaixo ou escolha uma sugestão.</p>'}</div>
-   <div class="smchips">${['Oi, quanto custa o ultrassom?','Quero marcar hemograma amanhã','Vocês atendem otorrino?','Quero falar com uma atendente','Estou com dor forte'].map(t=>`<button type="button" data-simq="${esc(t)}">${esc(t)}</button>`).join('')}</div>
-   <div class="smin"><input id="simin" placeholder="Escreva como o paciente…" autocomplete="off"><button class="btn pri" data-simsend type="button">Enviar</button></div></section></div>`}
+  <section class="card sec simc"><div class="fh"><div><h3 style="margin:0">Pergunte sobre a Amanda</h3><p class="sub" style="margin:2px 0 0">Respostas com os números e conversas reais${ASS.d&&ASS.d.ia?' (com IA)':''}. Não fala com pacientes nem agenda nada.</p></div><button class="btn" data-simreset type="button">Nova conversa</button></div>
+   <div class="smbox" id="smbox">${msgs||'<p class="sub" style="padding:18px">Escreva uma pergunta abaixo ou escolha uma sugestão.</p>'}</div>
+   <div class="smchips">${sug.slice(0,6).map(t=>`<button type="button" data-simq="${esc(t)}">${esc(t)}</button>`).join('')}</div>
+   <div class="smin"><input id="simin" placeholder="Ex.: quantas conversas viraram agendamento hoje?" autocomplete="off"><button class="btn pri" data-simsend type="button">Enviar</button></div></section></div>`}
 
 /* ---------- Site clinex.com.br (analytics interno · dados de exemplo) ---------- */
 const SP={hoje:1,'7':7,'30':30,mes:30,passado:30};
@@ -1980,47 +2061,47 @@ function sdata(){const f=({hoje:1,'7':5.5,'30':20,mes:20,passado:26}[S.fp]||20);
    dev:[['Celular',.74,'var(--rec)'],['Computador',.23,'var(--ok)'],['Tablet',.03,'var(--orc)']],
    cid:[['Belém',.46],['Ananindeua',.22],['Marituba',.08],['Castanhal',.06],['Benevides',.04],['Outras cidades',.14]],
    utm:[['dermatologista-100','Meta Ads',.22,31],['ginecologista-100','Meta Ads',.12,24],['urologista-150','Meta Ads',.10,18],['checkup-60','Meta Ads',.09,20],['exame-sangue-belem','Google Ads',.10,29],['ultrassom-perto-de-mim','Google Ads',.08,26]]}}
-function viewSite(){const D=sdata();const rej=44.6,tm='2:18';const cv1=D.ses?D.wa/D.ses*100:0;
-  const K2=(l,v,sx)=>K(l,v,sx);
-  const k=[['Visitantes',fInt(D.vis),'pessoas diferentes'],['Sessões',fInt(D.ses),'visitas ao site'],['Páginas vistas',fInt(D.pv),(D.pv/D.ses).toFixed(1).replace('.',',')+' por sessão'],['Tempo médio','2m18s','por sessão'],['Taxa de rejeição',fP(rej),'saíram sem interagir'],['Cliques no WhatsApp',fInt(D.wa),fP(cv1)+' das sessões'],['Agendamentos pelo site',fInt(D.ag),'online + via WhatsApp']];
-  const fun=[['Visitaram o site',D.ses],['Viram um serviço ou preço',Math.round(D.ses*.58)],['Clicaram em agendar ou WhatsApp',Math.round(D.ses*.17)],['Conversa iniciada',D.wa],['Agendaram',D.ag]];
-  const dias=['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'];const heat=dias.map((d,i)=>`<div class="hm"><span>${d}</span>${Array.from({length:12},(_,h)=>{const v=HORAS[h*2]+HORAS[h*2+1];const w=(v/40)*(i>4?.55:1)*(0.85+0.25*Math.sin(i+h));return`<i title="${d} ${h*2}h–${h*2+2}h · ${Math.round(w*D.f*6)} sessões" style="background:color-mix(in srgb,var(--rec) ${Math.min(95,Math.round(w*90))}%,var(--panel2))"></i>`}).join('')}</div>`).join('');
-  const ev=[['Clique no WhatsApp',D.wa],['Clique em "Agendar"',Math.round(D.wa*.62)],['Clique no telefone',D.tel],['Formulário enviado',D.frm],['Resultado de exame baixado',Math.round(D.f*38)]];
-  return`<div class="crumb">Canais de aquisição <span>/</span> <b>Funil de aquisição</b></div><div class="top"><div style="display:flex;gap:12px;align-items:center"><button class="ibtn burger" data-burger aria-label="Abrir menu">${ico('menu')}</button><div><h1>Site clinex.com.br</h1><p class="sub">O que acontece no site da Clinex, de onde vem cada visita e quantas viram conversa e agendamento. <span class="sim">dados de exemplo</span></p></div></div><div class="tools"><button class="btn" data-fupd type="button">⟳ Atualizar</button></div></div>
-  ${fseg()}${fper()}
-  <p class="sub" style="margin:10px 0 16px"><i class="dot"></i> Agora no site: <b>${3+Math.round(D.f%5)+4} pessoas</b> · rastreamento próprio da Clinex, sem depender do Google Analytics</p>
-  <div class="sgrid">${k.map(([l,v,sx])=>K2(l,v,sx)).join('')}</div>
-  <section class="card sec aqsec"><h3>Visitas ao site</h3><p class="sub" style="margin:0 0 10px">Visitantes (linha) e cliques no WhatsApp (barras) ${S.fp==='hoje'?'por hora':'por dia'}.</p>${cvs(260,el=>mixC(el,D.lab,D.v1,D.v2))}</section>
-  <div class="g2"><section class="card sec"><h3>De onde vêm as visitas</h3><p class="sub" style="margin:0 0 10px">Origem das sessões e quanto cada uma vira clique no WhatsApp.</p><div class="dnw">${cvs(200,el=>dnC(el,D.src,D.ses,'sessões'))}</div>
-    <div class="lst">${D.src.map(([n,sh,col,tx])=>`<div class="li"><span><i class="sw" style="background:${col}"></i>${n}</span><b>${fInt(D.ses*sh)} · ${fP(sh*100)} · ${fP(tx)} conv.</b></div>`).join('')}</div></section>
-   <section class="card sec"><h3>Funil do site</h3><p class="sub" style="margin:0 0 12px">Da visita ao agendamento. A maior perda está entre ver o serviço e clicar para agendar.</p>${cvs(5*44+8,el=>hbar(el,fun.map(([n,v],i)=>[n,v,fInt(v)+(i?'  ·  '+fP(v/D.ses*100):'')]),['--rec','--rec','--rec','--wa','--ok']))}</section></div>
-  <section class="card sec aqsec"><h3>Páginas mais visitadas</h3><div class="tw"><table class="ptab"><thead><tr><th>Página</th><th>Visualizações</th><th>Tempo médio</th><th>Saída</th></tr></thead><tbody>${D.pages.map(([u,t,sh,tm2,ex])=>`<tr><td><b>${t}</b><div class="sub">clinex.com.br${u}</div></td><td>${fInt(D.pv*sh)}</td><td>${tm2}</td><td>${ex}%</td></tr>`).join('')}</tbody></table></div></section>
-  <div class="g2"><section class="card sec"><h3>Campanhas que trouxeram visitas</h3><p class="sub" style="margin:0 0 10px">Visitas com marcação de campanha (UTM) e quantas chamaram no WhatsApp.</p><div class="tw"><table class="ptab"><thead><tr><th>Campanha</th><th>Sessões</th><th>Conversas</th><th>Taxa</th></tr></thead><tbody>${D.utm.map(([n,c,sh,tx])=>`<tr><td><b>${n}</b><div class="sub">${c}</div></td><td>${fInt(D.ses*sh)}</td><td>${fInt(D.ses*sh*tx/100)}</td><td>${tx}%</td></tr>`).join('')}</tbody></table></div></section>
-   <section class="card sec"><h3>Ações dos visitantes</h3><p class="sub" style="margin:0 0 10px">Eventos que contam como interesse em agendar.</p>${cvs(5*40+8,el=>hbar(el,ev,['--wa','--rec','--orc','--acc','--ok']))}</section></div>
-  <div class="g2"><section class="card sec"><h3>Aparelho</h3><div class="dnw">${cvs(190,el=>dnC(el,D.dev,D.ses,'sessões'))}</div><div class="lst">${D.dev.map(([n,sh,col])=>`<div class="li"><span><i class="sw" style="background:${col}"></i>${n}</span><b>${fP(sh*100)}</b></div>`).join('')}</div></section>
-   <section class="card sec"><h3>Cidades</h3><p class="sub" style="margin:0 0 10px">De onde as pessoas acessam.</p>${cvs(6*38+8,el=>hbar(el,D.cid.map(([n,sh])=>[n,Math.round(D.vis*sh),fInt(D.vis*sh)+'  ·  '+fP(sh*100)]),'--rec'))}</section></div>
-  <section class="card sec aqsec"><h3>Quando o site recebe mais visitas</h3><p class="sub" style="margin:0 0 10px">Quanto mais escuro, mais sessões. Use para decidir o horário dos anúncios.</p><div class="heat">${heat}<div class="hm hx"><span></span>${Array.from({length:12},(_,h)=>`<em>${h*2}h</em>`).join('')}</div></div></section>
-  <section class="card sec aqsec"><h3>Instalar o rastreamento no site</h3><p class="sub" style="margin:0 0 10px">Cole este código antes do fechamento do <code>&lt;/head&gt;</code> em todas as páginas de clinex.com.br. Exemplo ilustrativo.</p><pre class="code">&lt;script async src="https://clinex-agentes-ia.vercel.app/track.js" data-site="clinex.com.br"&gt;&lt;/script&gt;</pre></section>`}
+const SITE={};
+function viewSite(){const[de,ate]=janelaFunil(S.fp);const k=de+'_'+ate;
+  const top=`<div class="crumb">Canais de aquisição <span>/</span> <b>Funil de aquisição</b></div>`+headS('Site clinex.com.br','Quem chegou ao site pelos links rastreados das campanhas e quantos foram para o WhatsApp.')+fseg()+fper();
+  if(SITE.k!==k&&!SITE.carregando){SITE.carregando=true;SITE.erro=null;jget('/painel/receptivo/funil/dados.json?desde='+de+'&ate='+ate).then(d=>{SITE.d=d;SITE.k=k;SITE.em=new Date()}).catch(e=>{SITE.erro=e.message;SITE.k=k}).then(()=>{SITE.carregando=false;paint()})}
+  if(SITE.k!==k||!SITE.d)return top+carregando(SITE.erro);
+  const L=(SITE.d.campanhas||[]).map(x=>({n:x.campanha.nome,c:x.campanha.codigo,m:x.metricas}));
+  const T=L.reduce((a,x)=>{['cliques','cliquesSite','visitasSite','cliquesSiteParaWhats','leadsSite','leads','agendaram'].forEach(q=>a[q]=(a[q]||0)+(x.m[q]||0));return a},{});
+  const K3=(l,v,sx)=>`<div class="card fk" style="--fk:var(--rec)"><b class="fl">${l}</b><div class="fv">${fInt(v)}</div><div class="sub">${sx}</div></div>`;
+  return top+`<p class="sub" style="margin:10px 0 16px">${de===ate?ddmmA(de):ddmmA(de)+' a '+ddmmA(ate)} · atualizado às ${hhmm(SITE.em)}</p>
+  <div class="fgrid">${K3('Cliques no anúncio',T.cliques||0,'nos links das campanhas')}${K3('Foram para o site',T.cliquesSite||0,'clicaram no link do site')}${K3('Visitas registradas',T.visitasSite||0,'o site.js registrou a visita')}${K3('Do site para o WhatsApp',T.cliquesSiteParaWhats||0,'clicaram no botão do WhatsApp')}${K3('Leads pelo site',T.leadsSite||0,'conversas que vieram do site')}</div>
+  <section class="card sec aqsec"><h3>Por campanha</h3><div class="tw"><table class="ftab"><thead><tr><th>Campanha</th><th>Cliques</th><th>Para o site</th><th>Visitas</th><th>Site → WhatsApp</th><th>Leads pelo site</th><th>Leads (total)</th><th>Agendaram</th></tr></thead><tbody>${L.map(x=>`<tr><td><b>${esc(x.n)}</b><div class="sub">${esc(x.c)}</div></td><td>${fInt(x.m.cliques)}</td><td>${fInt(x.m.cliquesSite)}</td><td>${fInt(x.m.visitasSite)}</td><td>${fInt(x.m.cliquesSiteParaWhats)}</td><td>${fInt(x.m.leadsSite)}</td><td>${fInt(x.m.leads)}</td><td>${fInt(x.m.agendaram)}</td></tr>`).join('')||'<tr><td colspan="8" class="sub">Nenhuma campanha no período.</td></tr>'}</tbody></table></div>
+  <p class="note">Visitantes, páginas mais vistas, dispositivos e cidades do site inteiro <b>não são medidos hoje</b>: o rastreador (site.js) só registra quem chega pelos links das campanhas. Para medir tudo, é preciso instalar um analytics no clinex.com.br.</p></section>`}
 function mixC(el,lab,v1,v2){cjSetup();const c=cv('--rec'),w=cv('--wa'),mut=cv('--mut');
  return new Chart(el,{data:{labels:lab,datasets:[{type:'bar',label:'Cliques no WhatsApp',data:v2,yAxisID:'y1',backgroundColor:A(w,.55),hoverBackgroundColor:w,borderRadius:6,borderSkipped:false,order:2},{type:'line',label:'Visitantes',data:v1,borderColor:c,borderWidth:3,tension:.4,pointRadius:0,pointHoverRadius:6,pointHoverBackgroundColor:c,fill:true,order:1,backgroundColor:ctx=>{const a=ctx.chart.chartArea;if(!a)return A(c,.15);const g=ctx.chart.ctx.createLinearGradient(0,a.top,0,a.bottom);g.addColorStop(0,A(c,.3));g.addColorStop(1,A(c,0));return g}}]},
   options:{interaction:{mode:'index',intersect:false},plugins:{legend:{position:'top',align:'end',labels:{usePointStyle:true,boxWidth:8,color:mut}},tooltip:{...tip(),displayColors:true}},scales:{x:{grid:{display:false},border:{display:false},ticks:{color:mut,maxTicksLimit:12,maxRotation:0}},y:{beginAtZero:true,grid:{color:A(mut,.15)},border:{display:false},ticks:{color:mut}},y1:{display:false,beginAtZero:true,max:Math.max(...v2)*4}}}})}
-function viewCanais(){return S.sub==='conversas'?viewConversas():S.sub==='visao'?viewVisao():S.sub==='funil'?viewFunil():S.sub==='fluxo'?viewIA():viewSoon((SUBS.find(x=>x[0]===S.sub)||[0,''])[1])}
+function viewCanais(){return S.sub==='conversas'?viewConversas():S.sub==='visao'?viewVisao():S.sub==='funil'?viewFunil():S.sub==='fluxo'?viewIA():S.sub==='logs'?viewLogs():viewSoon((SUBS.find(x=>x[0]===S.sub)||[0,''])[1])}
 function viewUsuarios(){return head('Usuários','Quem acessa o painel e com qual perfil.').replace(/<div class="tools">[\s\S]*$/,'</div>')+
   `<section class="card sec"><div class="tw"><table><thead><tr><th>Nome</th><th>Perfil</th><th>Acesso</th></tr></thead><tbody>
    <tr><td>Giovanny</td><td>Administrador</td><td>Tudo</td></tr><tr><td>Armando</td><td>Gestão</td><td>CRM, canais e análises</td></tr><tr><td>Karla</td><td>Atendente</td><td>Fila do dia e leads</td></tr></tbody></table></div>
    <p class="note">Esta tela segue como está hoje no sistema; aqui está só como lugar no menu.</p></section>`}
 
 function paint(){if(S.view==='crm')return;INST.forEach(c=>{try{c.destroy()}catch(_){}});INST=[];CH=[];const p=$('#page');
-  p.innerHTML=S.view==='home'?viewHome():S.view==='canais'?viewCanais():viewUsuarios();
+  cpGuardar();p.innerHTML=S.view==='home'?viewHome():S.view==='canais'?viewCanais():viewUsuariosReal();
   if(window.Chart)CH.forEach(f=>{try{INST.push(f())}catch(e){console.error(e)}})}
 
 /* ---------- eventos ---------- */
-document.addEventListener('click',e=>{if(e.target.classList.contains('fmask')){S.cmo=null;S.fmo=null;return paint()}const cr=e.target.closest('tr[data-cv]');if(cr){S.cmo=cr.dataset.cv;paint();const b=$('.cdchat');if(b)b.scrollTop=0;return}const tr=e.target.closest('tr[data-fad]');if(tr&&!e.target.closest('button')){const FD=fdata();if(!FD)return;const a=FD.ads[+tr.dataset.fad];if(!a)return;S.fmo={k:'all',n:a.m,t:a.n,ad:a.n,ch:a.ch,sub:a.m+' mandaram mensagem · '+a.ag+' agendaram no período'+(a.tag!=='campanha'?' · '+a.tag:'')};return paint()}const t=e.target.closest('button,a');if(!t)return;const d=t.dataset;
+document.addEventListener('click',e=>{if(e.target.classList.contains('fmask')){S.cmo=null;S.fmo=null;S.cpo=null;return paint()}const lr=e.target.closest('tr[data-lgi]');if(lr){const i=+lr.dataset.lgi;S.lgo=S.lgo===i?null:i;return paint()}const cr=e.target.closest('tr[data-cv]');if(cr){S.cmo=cr.dataset.cv;paint();const b=$('.cdchat');if(b)b.scrollTop=0;return}const tr=e.target.closest('tr[data-fad]');if(tr&&!e.target.closest('button')){const FD=fdata();if(!FD)return;const a=FD.ads[+tr.dataset.fad];if(!a)return;S.fmo={k:'all',n:a.m,t:a.n,ad:a.n,ch:a.ch,sub:a.m+' mandaram mensagem · '+a.ag+' agendaram no período'+(a.tag!=='campanha'?' · '+a.tag:'')};return paint()}const t=e.target.closest('button,a');if(!t)return;const d=t.dataset;
   if(d.go)return go(d.go);
+  if(d.cpnew!==undefined){S.cpo={c:{}};return paint()}
+  if(d.cped!==undefined){const x=(CUST.d.campanhas||[])[+d.cped];if(x){S.cpo={c:JSON.parse(JSON.stringify(x.campanha)),links:x.links};paint()}return}
+  if(d.cpclose!==undefined){S.cpo=null;return paint()}
+  if(d.cpsave!==undefined){cpGuardar();return cpSalvar()}
+  if(d.cpcopy!==undefined){navigator.clipboard&&navigator.clipboard.writeText(d.cpcopy).then(()=>toast('Link copiado'),()=>toast('Não consegui copiar'));return}
+  if(d.cpreload!==undefined){CUST.ok=false;return carregarCustos()}
+  if(d.lgmin){LOGS.min=+d.lgmin;S.lgo=null;return paint()}
+  if(d.lgerr!==undefined){LOGS.soErros=!LOGS.soErros;S.lgo=null;return paint()}
+  if(d.lgreload!==undefined){LOGS.ok=false;return paint()}
   if(d.iasave!==undefined){S.iaTxt=$('#iatxt').value;S.iaSaved=true;paint();return toast('Instruções salvas (simulação)')}
   if(d.iareset!==undefined){S.iaTxt=IATXT;S.iaSaved=true;return paint()}
-  if(d.simreset!==undefined){S.sim=[];return paint()}
-  if(d.simq!==undefined||d.simsend!==undefined){const inp=$('#simin');const t=d.simq!==undefined?d.simq:inp.value.trim();if(!t)return;if($('#iatxt'))S.iaTxt=$('#iatxt').value;const [r,dc]=iaReply(t);S.sim.push({r:'u',t},{r:'a',t:r,d:dc});paint();const b=$('#smbox');if(b)b.scrollTop=b.scrollHeight;return}
+  if(d.simreset!==undefined){ASS.msgs=[];return paint()}
+  if(d.simq!==undefined||d.simsend!==undefined){const inp=$('#simin');const q=d.simq!==undefined?d.simq:(inp?inp.value.trim():'');return perguntarAss(q)}
   if(d.cclose!==undefined){S.cmo=null;return paint()}
   if(d.ccrm!==undefined){S.cmo=null;go('crm');return toast('Abrindo o lead no CRM')}
   if(d.fclose!==undefined){S.fmo=null;return paint()}
@@ -2036,7 +2117,7 @@ document.addEventListener('click',e=>{if(e.target.classList.contains('fmask')){S
   if(d.theme!==undefined){document.documentElement.dataset.theme=isDark()?'light':'dark';renderNav();paint();return sendTheme()}
   if(d.burger!==undefined){$('#side').classList.toggle('open');return $('#scrim').classList.toggle('on')}});
 $('#scrim').addEventListener('click',()=>{$('#side').classList.remove('open');$('#scrim').classList.remove('on')});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&(S.cmo!=null||S.fmo)){S.cmo=null;S.fmo=null;paint()}});document.addEventListener('input',e=>{if(e.target.id==='iatxt'){S.iaTxt=e.target.value;S.iaSaved=false}});document.addEventListener('keydown',e=>{if(e.target.id==='simin'&&e.key==='Enter'){e.preventDefault();const b=$('[data-simsend]');b&&b.click()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&(S.cmo!=null||S.fmo||S.cpo)){S.cmo=null;S.fmo=null;S.cpo=null;paint()}});document.addEventListener('input',e=>{if(e.target.id==='iatxt'){S.iaTxt=e.target.value;S.iaSaved=false}});document.addEventListener('keydown',e=>{if(e.target.id==='simin'&&e.key==='Enter'){e.preventDefault();const b=$('[data-simsend]');b&&b.click()}});
 const h=location.hash.slice(1);
 renderNav();if(['home','crm','canais','usuarios'].includes(h))go(h);else paint();
 })();

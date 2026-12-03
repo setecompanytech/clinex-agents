@@ -84,7 +84,7 @@ function porque(c) {
 
 // ---------------------------------------------------------------- leadflow: até onde as conversas chegam, onde param e onde vão para a equipe
 if (['todos', 'ia', 'roteiro'].indexOf(lerLS('mon-motor') || 'todos') < 0) gravarLS('mon-motor', 'todos');
-MON.motor = lerLS('mon-motor') || 'todos';
+MON.motor = lerLS('mon-motor') === 'anuncios' ? 'anuncios' : 'geral';
 var ESTAGIOS = ['Entrou em contato', 'Serviço identificado', 'Horários oferecidos', 'Dados do paciente', 'Agendou'];
 var SAIDAS = [['equipe', 'passaram para a equipe', 'var(--warn)', 'passou para a equipe'], ['parou', 'pararam ou encerraram sem agendar', 'var(--bad)', 'parou ou encerrou sem agendar'], ['andamento', 'ainda em andamento', 'var(--mut)', 'ainda em andamento']];
 function saidaDe(c) { return c.status === 'transferida' || c.status === 'emergencia' ? 'equipe' : c.status === 'andamento' ? 'andamento' : 'parou'; }
@@ -114,7 +114,7 @@ function faixa(x1, a1, x2, a2, t) {
 }
 function desenharFluxo(cs) {
   var caixa = h('section', { class: 'fx', 'aria-label': 'Fluxo das conversas' });
-  var seg = h('div', { class: 'seg', role: 'group', 'aria-label': 'Quem atendeu' }, [['todos', 'Todas'], ['ia', 'Amanda IA'], ['roteiro', 'Roteiro antigo']].map(function (o) {
+  var seg = h('div', { class: 'seg', role: 'group', 'aria-label': 'Origem das conversas' }, [['geral', 'Geral (atendido pela IA)'], ['anuncios', 'Anúncios']].map(function (o) {
     return h('button', { type: 'button', text: o[1], 'aria-pressed': MON.motor === o[0] ? 'true' : 'false', onclick: function () { MON.motor = o[0]; gravarLS('mon-motor', o[0]); desenharMon(); } });
   }));
   caixa.appendChild(h('div', { class: 'fx-cab' }, [
@@ -295,7 +295,7 @@ function desenharMon() {
   meta.textContent = 'Atualizado às ' + fmtHora(d.geradoEm) + ' · ' + (d.origens || []).join(' + ') + ' · atualiza sozinho a cada 30 s';
   var avisos = document.getElementById('avisos'); avisos.textContent = '';
   (d.avisos || []).forEach(function (a) { avisos.appendChild(h('div', { class: 'faixa' }, [chip('atencao', 'Atenção'), a])); });
-  var cs = (d.conversas || []).filter(function (c) { return MON.motor === 'todos' || (c.motor || 'roteiro') === MON.motor; });
+  var cs = (d.conversas || []).filter(function (c) { return MON.motor === 'anuncios' ? !!c.anuncio : (c.motor || 'roteiro') === 'ia'; });
   var n = { todas: cs.length, exito: 0, sem: 0, andamento: 0 };
   cs.forEach(function (c) { n[grupoDe(c.status)]++; });
   var fechadas = n.exito + n.sem;
@@ -328,7 +328,7 @@ function desenharMon() {
       var tr = h('tr', { class: 'clic', tabindex: '0', onclick: function () { abrirConversa(c, tr); }, onkeydown: function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrirConversa(c, tr); } } }, [
         h('td', null, chipStatus(c.status)),
         h('td', null, [h('span', { text: quemE(c) || '#' + c.curto }), c.telefone ? h('span', { class: 'mon-tel', text: fmtTel(c.telefone) }) : null]),
-        h('td', { class: 'mon-1a', text: c.primeira || '–' }),
+        h('td', { class: 'mon-1a', title: c.anuncio ? 'Veio do anúncio: ' + c.anuncio : '', text: (c.anuncio ? '[Anúncio] ' : '') + (c.primeira || '–') }),
         h('td', { text: fmtDiaHora(c.inicio) }),
         h('td', { text: haQuanto(c.fim) }),
         h('td', { text: c.etapa || '–' }),
