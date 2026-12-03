@@ -1991,7 +1991,8 @@ const LOGS={min:60};
 function carregarLogs(){if(LOGS.carregando)return;LOGS.carregando=true;LOGS.erro=null;const m=LOGS.min;
   jget('/painel/receptivo/logs/data.json?min='+m).then(d=>{Object.assign(LOGS,{ok:true,d,k:m,em:new Date()})}).catch(e=>{LOGS.erro=e.message}).then(()=>{LOGS.carregando=false;paint()})}
 const lgTxt=v=>v==null?'':typeof v==='string'?v:JSON.stringify(v);
-function lgResumo(e){return lgTxt(e.etapa?('['+e.etapa+'] '):'')+lgTxt(e.paciente_disse?('Paciente: '+lgTxt(e.paciente_disse)):e.enviado?('Amanda: '+lgTxt(e.enviado)):e.motivo_transferencia||e.erro||e.mensagem||e.motivo||'')}
+function lgResumo(e){const r=lgResumo0(e);if(r.trim())return r;return Object.entries(e).filter(([k,v])=>!['t','evt','atendimento','ts','nivel'].includes(k)&&v!=null&&v!=='').slice(0,6).map(([k,v])=>k+': '+lgTxt(v)).join(' · ')}
+function lgResumo0(e){return lgTxt(e.etapa?('['+e.etapa+'] '):'')+lgTxt(e.paciente_disse?('Paciente: '+lgTxt(e.paciente_disse)):e.enviado?('Amanda: '+lgTxt(e.enviado)):e.motivo_transferencia||e.erro||e.mensagem||e.motivo||'')}
 function viewLogs(){const top=`<div class="crumb">Canais de aquisição <span>/</span> <b>Logs</b></div>`+headS('Logs','Tudo o que a Amanda registrou: mensagens recebidas, respostas, transferências e erros, ao vivo.');
   if(!LOGS.carregando&&!LOGS.erro&&(!LOGS.ok||LOGS.k!==LOGS.min))carregarLogs();
   const seg=`<div class="seg" style="margin-bottom:12px">${[[60,'Última hora'],[240,'4 horas'],[1440,'24 horas']].map(([m,t])=>`<button type="button" data-lgmin="${m}" class="${LOGS.min===m?'on':''}">${t}</button>`).join('')}<button type="button" data-lgerr class="${LOGS.soErros?'on':''}">Só erros</button></div>`;
@@ -2035,7 +2036,7 @@ function perguntarAss(q){if(!q||ASS.esperando)return;ASS.msgs.push({r:'u',t:q});
   const hist=ASS.msgs.slice(-9,-1).map(m=>({papel:m.r==='u'?'user':'agent',texto:m.t}));
   jsend('POST','/painel/receptivo/agente',{pergunta:q,historico:hist}).then(r=>{ASS.msgs.push({r:'a',t:r.texto||'(sem resposta)',d:(r.itens||[]).map(x=>typeof x==='string'?x:[x.titulo||x.rotulo||x.nome,x.texto||x.valor||x.detalhe].filter(Boolean).join(': ')).filter(Boolean).slice(0,8).join('\n'),f:r.fonte})}).catch(e=>{ASS.msgs.push({r:'a',t:'Não consegui responder agora: '+e.message})}).then(()=>{ASS.esperando=false;paint();const b=$('#smbox');if(b)b.scrollTop=b.scrollHeight})}
 function viewIA(){carregarAlertas();const A=(ASS.d&&ASS.d.alertas)||[];const sug=(ASS.d&&ASS.d.sugestoes)||[];
-  const msgs=ASS.msgs.map(m=>`<div class="sm ${m.r}"><div class="sb2" style="white-space:pre-wrap">${esc(m.t)}</div>${m.d?`<div class="sd" style="white-space:pre-wrap">${esc(m.d)}</div>`:''}</div>`).join('')+(ASS.esperando?'<div class="sm a"><div class="sb2">Pensando…</div></div>':'');
+  const msgs=ASS.msgs.map(m=>`<div class="sm ${m.r}"><div class="sb2" style="white-space:pre-wrap">${esc(m.t).replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>')}</div>${m.d?`<div class="sd" style="white-space:pre-wrap">${esc(m.d)}</div>`:''}</div>`).join('')+(ASS.esperando?'<div class="sm a"><div class="sb2">Pensando…</div></div>':'');
   return`<div class="crumb">Canais de aquisição <span>/</span> <b>IA de atendimento</b></div>`+headS('IA de atendimento','Como a Amanda atende hoje, os alertas do agente e um assistente que responde com os dados reais.')+`
   <div class="iag"><div class="iacol">
    <section class="card sec"><h3>Alertas do agente</h3><p class="sub" style="margin:0 0 10px">Calculados agora a partir das conversas e dos logs reais.</p>
