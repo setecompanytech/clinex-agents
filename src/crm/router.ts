@@ -56,18 +56,26 @@ router.use('/api', exigirEscrita, api);
  * arrastar, automações e regras). Só some o menu lateral e o topo da V1; pode ser aberta em iframe do próprio painel.
  * Sem ?embed a V1 é a de sempre.
  */
-const CSS_EMBED = '<style>.side,.topo,.tela-h>div:first-child,.tabs-an,label.fv-f:has(.seg[aria-label="Recorte"]){display:none!important}.app{display:block!important}.corpo{margin:0!important;padding:0!important}#main,#main.larga{max-width:none!important;margin:0!important;padding:4px 14px 8px!important}html,body,.app,.corpo,#main{background:transparent!important;background-image:none!important}body::before,body::after{display:none!important}</style>';
+const CSS_EMBED = '<style>.side,.topo,.tela-h>div:first-child,html.emb-pipe .tabs-an,label.fv-f:has(.seg[aria-label="Recorte"]){display:none!important}.app{display:block!important}.corpo{margin:0!important;padding:0!important}#main,#main.larga{max-width:none!important;margin:0!important;padding:4px 14px 8px!important}html,body,.app,.corpo,#main{background:transparent!important;background-image:none!important}body::before,body::after{display:none!important}</style>';
 const paginaEmbutida = pagina.replace('</head>', `${CSS_EMBED}</head>`);
-router.get('/', (req, res) => {
+/**
+ * Desde 04/12/2026 a V2 é o CRM padrão: /painel/crm abre a V2. A V1 continua inteira, mas fora do menu:
+ *   /painel/crm/v1            a V1 de sempre (acesso oculto, só pelo endereço)
+ *   /painel/crm?embed=1       a V1 sem menu/topo, usada DENTRO da V2 (Pipeline com Kanban/Log/Relatório/Painel executivo e IA Manager)
+ *   /painel/crm/v2            continua abrindo a V2 (links antigos)
+ */
+const v1 = (req: { query: Record<string, unknown> }, res: import('express').Response) => {
   const embutida = req.query.embed === '1';
   res.setHeader('Content-Security-Policy', embutida ? CSP.replace("frame-ancestors 'none'", "frame-ancestors 'self'") : CSP);
   res.type('text/html; charset=utf-8').send(embutida ? paginaEmbutida : pagina);
-});
-/** Tela nova (branch feat/crm-novo-layout): "Minha operação geral" + CRM com o layout do protótipo, sobre os leads reais. */
-router.get('/v2', (_req, res) => {
+};
+const v2 = (_req: unknown, res: import('express').Response) => {
   res.setHeader('Cache-Control', 'no-store');
   res.type('text/html; charset=utf-8').send(HTML_V2);
-});
+};
+router.get('/', (req, res) => (req.query.embed === '1' ? v1(req, res) : v2(req, res)));
+router.get('/v1', v1);
+router.get('/v2', v2);
 router.get('/app.js', (_req, res) => res.type('application/javascript; charset=utf-8').send(clientJs));
 router.get('/logo.jpg', (_req, res) => res.type('image/jpeg').set('Cache-Control', 'public, max-age=86400').send(LOGO_CLINEX));
 

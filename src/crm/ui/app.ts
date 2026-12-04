@@ -89,7 +89,7 @@ function construirChrome() {
     h('button', { class: 'busca-b', type: 'button', onclick: paleta, 'aria-label': 'Buscar (Ctrl+K)' }, [ico('search', 16), h('span', { text: 'Buscar…' }), h('kbd', { text: 'Ctrl K' })]),
     euEl,
     // CRM V2 (layout novo, /painel/crm/v2): só um atalho; a V1 continua igual
-    h('a', { class: 'btn', href: '/painel/crm/v2', title: 'Abrir a nova versão do CRM (V2)' }, [ico('bolt', 16), 'Abrir V2']),
+    h('a', { class: 'btn', href: '/painel/crm', title: 'Voltar para o CRM (V2, a versão padrão)' }, [ico('bolt', 16), 'Ir para a V2']),
     h('button', { class: 'btn pri', type: 'button', onclick: function () { dialogoNovoLead(); } }, [ico('plus', 16), 'Novo lead']),
     h('button', { class: 'ic-btn', type: 'button', 'aria-label': 'Alternar tema claro e escuro', onclick: function () {
       var atual = document.documentElement.getAttribute('data-theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
@@ -159,7 +159,15 @@ function identificar() {
   construirChrome();
   /* embutida na V2 (/painel/crm?embed=1): segue o tema da V2 e avisa quando um card (modal) abre/fecha, para a V2 centralizar o modal na tela */
   if (/[?&]embed=1/.test(location.search)) {
-    if (typeof FV !== 'undefined') FV.sub = 'kanban'; // na V2 o Pipelines aparece só com o Kanban (Log, Relatório e Painel executivo ficam ocultos)
+    /* a V2 escolhe a aba do Pipelines (Kanban, Log de movimentações, Relatório, Painel executivo) pelos botões dela: ?sub= e depois por mensagem */
+    var subE = /[?&]sub=(kanban|log|relatorio|executivo)/.exec(location.search);
+    if (typeof FV !== 'undefined') FV.sub = subE ? subE[1] : 'kanban';
+    if (/^#pipelines/.test(location.hash)) document.documentElement.classList.add('emb-pipe');
+    window.addEventListener('message', function (e) {
+      if (e.origin !== location.origin || !e.data || e.data.clinexEmbed !== 'sub' || typeof FV === 'undefined') return;
+      if (['kanban', 'log', 'relatorio', 'executivo'].indexOf(e.data.sub) < 0 || FV.sub === e.data.sub) return;
+      FV.sub = e.data.sub; desenhar(true);
+    });
     var tmE = /[?&]tema=(dark|light)/.exec(location.search); if (tmE) document.documentElement.setAttribute('data-theme', tmE[1]);
     var abertoE = false;
     new MutationObserver(function () { var a = !!document.querySelector('.m-fundo'); if (a !== abertoE) { abertoE = a; try { parent.postMessage({ clinexEmbed: 'modal', aberto: a }, location.origin); } catch (e) { /* sem V2 por fora */ } } }).observe(document.body, { childList: true, subtree: true });
