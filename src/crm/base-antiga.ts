@@ -22,7 +22,13 @@ export const recebeuPelaBaseAntiga = (l: Lead) => l.eventos.some((e) => envioAnt
 export const enviadosAntigosHoje = (estado: Estado, hoje: string) => estado.leads.reduce((s, l) => s + l.eventos.filter((e) => envioAntigo(l, e) && diaDoInstante(e.quando) === hoje).length, 0);
 
 const mexido = (l: Lead) => l.eventos.some((e) => e.tipo === 'contato' || e.tipo === 'resposta');
-const EM_ANDAMENTO = new Set<string>(['agendado', 'convertido_ativo', 'convertido_organico']);
+/**
+ * O outro registro do mesmo número está em atendimento AGORA: ativo e já trabalhado, ou mexido (contato, resposta, agendamento,
+ * comparecimento) depois deste orçamento. Histórico antigo (fechou ou foi descartado antes) não segura mais o paciente que voltou.
+ */
+const ATIVOS = new Set<string>(['aberto', 'sem_retorno', 'negociacao', 'agendado']);
+const MOVE = new Set<string>(['contato', 'resposta', 'agendamento', 'comparecimento']);
+const emAtendimento = (o: Lead, d0: string) => (ATIVOS.has(o.status) && mexido(o)) || o.eventos.some((e) => MOVE.has(e.tipo) && diaDoInstante(e.quando) >= d0);
 
 /** Por que este lead atrasado em Em aberto NÃO entra na base antiga (null = entra). */
 export function motivoForaDaBase(estado: Estado, l: Lead, hoje: string, cfg: AntigosCfg): string | null {
@@ -33,7 +39,7 @@ export function motivoForaDaBase(estado: Estado, l: Lead, hoje: string, cfg: Ant
   const funil = card && estado.pipelines.funis.find((f) => f.id === card.funilId);
   if (card && funil && (card.caseStatus !== 'aberto' || card.stageId !== topo(funil).id)) return 'Base antiga: a equipe já moveu o card';
   const fim = l.telefone.slice(-4), chave = chaveFone(l.telefone);
-  if (estado.leads.some((o) => o.id !== l.id && o.telefone.slice(-4) === fim && chaveFone(o.telefone) === chave && (mexido(o) || EM_ANDAMENTO.has(o.status)))) return 'Base antiga: o paciente já está em atendimento em outro registro';
+  if (estado.leads.some((o) => o.id !== l.id && o.telefone.slice(-4) === fim && chaveFone(o.telefone) === chave && emAtendimento(o, l.d0))) return 'Base antiga: o paciente já está em atendimento em outro registro';
   return null;
 }
 

@@ -455,6 +455,18 @@ await teste('base antiga: quem já teve contato, respondeu ou está agendado em 
   assert.equal(b.status, 'aberto');
   assert.equal((await rodarDisparoAuto(e, MANHA, { conferirAntigo: LIVRE })).enviados, 0);
 });
+await teste('base antiga: paciente que voltou depois de fechar outro orçamento recebe; com o outro em andamento, não', async () => {
+  pedidos.length = 0; const e = novo(); ligarBase(e);
+  const velho = antigo(e, 'VOLTOU', '91988880019', 40); aplicar(velho, { tipo: 'contato', canal: 'whatsapp', naoFoiRecepcao: true, atendente: 'Carla' }, em(somaDias(HOJE, -39), '10:00'));
+  velho.status = 'convertido_ativo';
+  antigo(e, 'VOLTOU', '91988880019', 6);
+  assert.equal((await rodarDisparoAuto(e, MANHA, { conferirAntigo: LIVRE })).enviados, 1, 'fechou antes: recebe');
+  pedidos.length = 0; const e2 = novo(); ligarBase(e2);
+  const ativo = antigo(e2, 'EM CONVERSA', '91988880020', 40); aplicar(ativo, { tipo: 'contato', canal: 'whatsapp', naoFoiRecepcao: true, atendente: 'Carla' }, em(somaDias(HOJE, -39), '10:00'));
+  ativo.status = 'negociacao';
+  antigo(e2, 'EM CONVERSA', '91988880020', 6);
+  assert.equal((await rodarDisparoAuto(e2, MANHA, { conferirAntigo: LIVRE })).enviados, 0, 'outro em negociação: não recebe');
+});
 await teste('base antiga: depois da primeira mensagem a IA não manda nova tentativa nem desconto', async () => {
   pedidos.length = 0; const e = novo(); ligarBase(e); const l = antigo(e, 'ANA', '91988880015', 12);
   assert.equal((await rodarDisparoAuto(e, MANHA, { conferirAntigo: LIVRE })).enviados, 1);
