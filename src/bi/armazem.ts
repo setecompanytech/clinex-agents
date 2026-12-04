@@ -18,7 +18,24 @@ const PODE_ARQUIVO = !process.env.VERCEL && process.env.BI_PERSISTIR !== 'false'
 let USA_BANCO = supabaseConfigurado() && process.env.BI_ARMAZENAMENTO !== 'arquivo';
 let PERSISTIR = !USA_BANCO && PODE_ARQUIVO;
 const RETENCAO_MS = 90 * 24 * 3_600_000;
-const MAX_MEMORIA = 60_000;
+const MAX_MEMORIA = 120_000;
+/**
+ * Eventos técnicos (cada chamada ao Clinilink e à Inovstar) são ~94% do volume (uns 20 mil por dia). O BI só precisa deles nas
+ * últimas horas (tela de Logs, até 24 h) e quando falham. Antes a memória guardava os 60 mil eventos mais recentes de qualquer tipo,
+ * o que cobria só ~2 dias: "7 dias" e "30 dias" do BI mostravam o mesmo número (caso real 04/12/2026: 457 nos dois).
+ * Agora: tudo das últimas 24 h + os eventos de negócio (respostas, transferências, erros, falhas...) dos últimos 62 dias
+ * (30 dias e o período anterior, para a comparação).
+ */
+const JANELA_TUDO_MS = 24 * 3_600_000;
+const JANELA_BI_MS = 62 * 24 * 3_600_000;
+const ehRuido = (e: Evento) => (e.evt === 'clinilink' || e.evt === 'inovstar') && (e as { ok?: unknown }).ok !== false;
+/** Passou do teto: primeiro tira os técnicos antigos (mais de 24 h); só se ainda passar, corta os mais antigos. */
+function podar() {
+  if (memoria.length <= MAX_MEMORIA) return;
+  const corte = Date.now() - JANELA_TUDO_MS;
+  memoria = memoria.filter((e) => !ehRuido(e) || Date.parse(e.t) >= corte);
+  if (memoria.length > MAX_MEMORIA) memoria = memoria.slice(-Math.floor(MAX_MEMORIA * 0.9));
+}
 const TABELA = 'agente_eventos';
 const ATUALIZA_A_CADA_MS = 5_000;
 
@@ -27,6 +44,7 @@ let fila: Promise<unknown> = Promise.resolve();
 let pastaOk = false;
 let avisouErro = false;
 let erroBanco: string | null = null;
+let historicoBI: 'completo' | 'parcial' | null = null;
 
 // ------------------------------------------------------------------------------------------------ modo arquivo
 
@@ -103,10 +121,33 @@ async function carregarDoBanco() {
     const antigos = await lerArquivo();
     if (antigos.length) { await sbInserir(TABELA, antigos.map(linhaDe)); console.log(`[bi] ${antigos.length} eventos do arquivo enviados ao Supabase.`); }
   }
-  // os mais recentes primeiro (limite), depois inverte para ficar em ordem de tempo
-  const linhas = await sbLer<{ dados: Evento; t: string }>(TABELA, { filtro: { t: `gte.${corte}` }, ordem: 't.desc', max: MAX_MEMORIA });
-  memoria = linhas.reverse().map((l) => l.dados);
-  ultimoT = linhas.length ? new Date(linhas[linhas.length - 1].t).toISOString() : corte;
+  const agora = Date.now();
+  const inicioTudo = new Date(agora - JANELA_TUDO_MS).toISOString();
+  // últimas 24 h: tudo (os mais recentes primeiro, com limite), depois inverte para ficar em ordem de tempo
+  const recentes = (await sbLer<{ dados: Evento; t: string }>(TABELA, { filtro: { t: `gte.${inicioTudo}` }, ordem: 't.desc', max: MAX_MEMORIA })).reverse();
+  // antes disso: só eventos de negócio e falhas, em fatias de 7 dias lidas em paralelo (a subida não fica 60 páginas em fila)
+  let antigos: { dados: Evento; t: string }[] = [];
+  try {
+    const fatias: [string, string][] = [];
+    for (let fim = agora - JANELA_TUDO_MS; fim > agora - JANELA_BI_MS; fim -= 7 * 24 * 3_600_000) {
+      fatias.push([new Date(Math.max(fim - 7 * 24 * 3_600_000, agora - JANELA_BI_MS)).toISOString(), new Date(fim).toISOString()]);
+    }
+    const lidas = await Promise.all(fatias.map(([de, ate]) => sbLer<{ dados: Evento; t: string }>(TABELA, {
+      filtro: { and: `(t.gte."${de}",t.lt."${ate}")`, or: '(evt.not.in.(clinilink,inovstar),dados->>ok.eq.false)' }, ordem: 't.asc', max: MAX_MEMORIA,
+    })));
+    antigos = lidas.reverse().flat();
+    historicoBI = 'completo';
+  } catch (err) {
+    // se o filtro falhar, volta ao jeito antigo (os mais recentes de qualquer tipo) para o BI não ficar sem nada
+    console.error(`[bi] não consegui ler o histórico filtrado (${(err as Error).message}); usando os eventos mais recentes.`);
+    antigos = (await sbLer<{ dados: Evento; t: string }>(TABELA, { filtro: { t: `gte.${corte}` }, ordem: 't.desc', max: MAX_MEMORIA - recentes.length }))
+      .filter((l) => l.t < inicioTudo).reverse();
+    historicoBI = 'parcial';
+  }
+  const linhas = [...antigos, ...recentes];
+  memoria = linhas.map((l) => l.dados);
+  podar();
+  ultimoT = recentes.length ? new Date(recentes[recentes.length - 1].t).toISOString() : inicioTudo;
   sbApagar(TABELA, { t: `lt.${corte}` }).catch(() => { /* limpeza é só higiene */ });
 }
 
@@ -121,7 +162,7 @@ function atualizar(): Promise<void> {
       const novos = await sbLer<{ dados: Evento; t: string }>(TABELA, { filtro: { t: `gt.${ultimoT}` }, ordem: 't.asc', max: MAX_MEMORIA });
       if (novos.length) {
         memoria = [...memoria, ...novos.map((l) => l.dados)];
-        if (memoria.length > MAX_MEMORIA) memoria = memoria.slice(-Math.floor(MAX_MEMORIA * 0.9));
+        podar();
         ultimoT = new Date(novos[novos.length - 1].t).toISOString();
       }
       atualizadoEm = Date.now(); erroBanco = null;
@@ -137,7 +178,7 @@ function guardar(e: Record<string, unknown>) {
   if (e.app !== 'amanda' || typeof e.evt !== 'string' || typeof e.t !== 'string') return;
   if (USA_BANCO) { pendentes.push(e as Evento); enviar(); return; } // no banco ele volta pela atualização, sem duplicar
   memoria.push(e as Evento);
-  if (memoria.length > MAX_MEMORIA) memoria = memoria.slice(-Math.floor(MAX_MEMORIA * 0.9));
+  podar();
   if (PERSISTIR) gravarArquivo(e as Evento);
 }
 
@@ -183,5 +224,5 @@ export async function eventosDaMemoria(desdeMs: number): Promise<Evento[]> {
 
 export const estadoArmazem = () => ({
   persistente: USA_BANCO || PERSISTIR, destino: USA_BANCO ? 'supabase' : PERSISTIR ? 'arquivo' : 'memoria',
-  arquivo: PERSISTIR ? ARQUIVO : null, eventosEmMemoria: memoria.length, pendentes: pendentes.length, erro: erroBanco,
+  arquivo: PERSISTIR ? ARQUIVO : null, eventosEmMemoria: memoria.length, historicoBI, maisAntigo: memoria[0]?.t ?? null, pendentes: pendentes.length, erro: erroBanco,
 });
