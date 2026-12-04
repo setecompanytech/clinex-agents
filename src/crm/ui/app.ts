@@ -163,6 +163,8 @@ function identificar() {
     var subE = /[?&]sub=(kanban|log|relatorio|executivo)/.exec(location.search);
     if (typeof FV !== 'undefined') FV.sub = subE ? subE[1] : 'kanban';
     if (/^#pipelines/.test(location.hash)) document.documentElement.classList.add('emb-pipe');
+    /* aba No-show da Jornada do paciente (V2) = o Fluxo do No-show daqui; as abas Leads/No-show ficam na V2 (não grava no navegador: a V1 normal segue na aba dela) */
+    if (/[?&]fluxo=noshow/.test(location.search)) { S.fluxoTab = 'noshow'; document.documentElement.classList.add('emb-fluxo'); }
     window.addEventListener('message', function (e) {
       if (e.origin !== location.origin || !e.data || e.data.clinexEmbed !== 'sub' || typeof FV === 'undefined') return;
       if (['kanban', 'log', 'relatorio', 'executivo'].indexOf(e.data.sub) < 0 || FV.sub === e.data.sub) return;
