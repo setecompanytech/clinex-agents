@@ -11,6 +11,7 @@ import type { Estado } from '../banco.js';
 import { diffDias, ehConversaoAtiva, ehEspelho, hojeDe, vistaDoLead, type Lead } from '../motor.js';
 import { MENSAGENS, MOTIVOS_DESCARTE, PASSOS } from '../modelo.js';
 import { responsaveis } from '../../lib/usuarios.js';
+import { classeDaEtapa, etapaDe, valorExibido, visiveis } from '../pipeline/regras.js';
 
 type MsgV2 = { n: number; day: number; by: string; hour: number; resp: boolean; kind: string };
 type EvV2 = { day: number; txt: string; by: string };
@@ -25,6 +26,11 @@ export type LeadV2 = {
   _m: { cod: string; conv: string; stars: number; prio: string };
   /** REGRAS DO MOTOR (Rubens): o passo atual da cadência (o contato registrado na V2 vai preso a ele, como na V1) e se pode contatar agora (2 por dia, janela de horário...) */
   _v: { passo: { id: string; rotulo: string; msg?: number; canais: string[] } | null; contato: { ok: boolean; motivo?: string } };
+  /** A coluna em que o card do lead está AGORA no Pipelines (f = dimensão do funil, u = unidade do card). É o que a Jornada do paciente
+   *  conta, para os números baterem com o Kanban. null = o lead não tem card visível. */
+  _c?: { f: string; col: string; u: string; v: number } | null;
+  /** Card do Pipelines que não tem lead (ex.: cards do funil No-show): só entra na Jornada e nas listas dela. */
+  _card?: boolean;
 };
 
 const FUSO_MS = -3 * 3600_000;
@@ -124,6 +130,39 @@ export function dadosV2(estado: Estado, agora: Date, usuario: { nome: string; pe
   const hoje = hojeDe(agora);
   const cards = new Map(estado.pipelines.atribuicoes.map((a) => [a.cardId, { codigo: a.ultimoSnapshot.codigo, convenio: a.ultimoSnapshot.convenio, prioridade: a.ultimoSnapshot.prioridade }]));
   const leads = estado.leads.map((l) => leadParaV2(l, agora, hoje, cards));
+  // Jornada do paciente = as colunas do Pipelines (pedido do usuário 04/12/2026: os números têm que bater com o Kanban e a lista tem que
+  // trazer exatamente aqueles cards). Mesmos cards do Kanban (visiveis: sem os removidos), em qualquer período.
+  const porCard = new Map(leads.flatMap((v, i) => (estado.leads[i].cardId ? [[estado.leads[i].cardId as string, v] as const] : [])));
+  const cardsSemLead: LeadV2[] = [];
+  for (const f of estado.pipelines.funis) {
+    if (f.oculto || (f.dimensao !== 'orcamento' && f.dimensao !== 'agendamento')) continue;
+    for (const a of visiveis(f, estado.pipelines.atribuicoes)) {
+      const e = etapaDe(f, a.stageId);
+      if (!e) continue;
+      const s = a.ultimoSnapshot;
+      const x = estado.pipelines.extras[a.cardId];
+      const valor = valorExibido(a, x);
+      const c = { f: f.dimensao, col: e.label, u: s.unidade || 'Sem unidade', v: valor };
+      const v = porCard.get(a.cardId);
+      if (v) { if (!v._c) v._c = c; else cardsSemLead.push({ ...v, _c: c }); continue; } // o mesmo lead em dois funis conta nos dois
+      const classe = classeDaEtapa(e.label);
+      const stage = classe === 'ganho_ativo' || classe === 'recuperado' ? 'Convertido ativo' : classe === 'ganho_organico' ? 'Convertido orgânico' : classe === 'agendado' ? 'Agendado'
+        : classe === 'perda' ? 'Descarte' : f.dimensao === 'agendamento' ? 'No-show' : /negocia/i.test(e.label.normalize('NFD').replace(/[̀-ͯ]/g, '')) ? 'Em negociação' : 'Em aberto';
+      const d0 = diffDias(hoje, hojeDe(new Date(s.criadoEm || a.enteredAt)));
+      cardsSemLead.push({
+        id: `card:${a.cardId}`, name: s.paciente || 'Paciente', phone: s.contato || '', unit: c.u, exams: [s.itens.join(' · ') || s.subtitulo || 'Orçamento'], value: valor,
+        resp: x?.responsavel || null, origem: s.origem || (f.dimensao === 'agendamento' ? 'No-show do Clinilink' : 'Não informada'), d0,
+        stage, tipo: f.dimensao === 'agendamento' ? 'agendamento' : 'orcamento', isTest: false,
+        contactDay: null, contactBy: null, respondDay: null, respHour: null, bookDay: null, apptDay: null, convDay: null, convType: null,
+        noShowDay: f.dimensao === 'agendamento' ? d0 : null, recovered: classe === 'recuperado', discardDay: null, motivo: null, motivoTxt: '',
+        msgs: [], events: [{ day: diffDias(hoje, hojeDe(new Date(a.enteredAt))), txt: `No Pipelines (${f.nome}) na coluna ${e.label}`, by: 'Clinilink' }],
+        checkAttend: false, calls: 0, discount: false, fu: [], obs: x?.observacoesCrm ?? '', nextDay: null,
+        _m: { cod: s.codigo ?? a.cardId, conv: s.convenio || 'Particular', stars: 1 + ESTRELAS.filter((k) => valor >= k).length, prio: s.prioridade || 'Normal' },
+        _v: { passo: null, contato: { ok: false, motivo: 'Card do Pipelines sem lead no CRM: abra no Pipelines.' } },
+        _c: c, _card: true,
+      });
+    }
+  }
   const hora = (msg: number) => Number((PASSOS.find((p) => p.msg === msg)?.hora ?? '10:00').slice(0, 2));
   const msgs = Object.fromEntries(MENSAGENS.filter((m) => m.n <= 11).map((m) => [m.n, [m.titulo, m.quando, hora(m.n), m.corpo, m.botoes]]));
   const meta = Object.fromEntries(MENSAGENS.filter((m) => m.situacao).map((m) => [m.n, m.situacao === 'aprovada' ? 'Aprovada' : 'Pendente']));
@@ -148,6 +187,6 @@ export function dadosV2(estado: Estado, agora: Date, usuario: { nome: string; pe
     unidades: [...new Set(leads.map((l) => l.unit))].sort(),
     exames: contar(leads.map((l) => l.exams[0])).slice(0, 40).map(([n, q]) => [n, q]),
     origens: contar(leads.map((l) => l.origem)).map(([n, q]) => [n, q]),
-    msgs, meta, leads, entradas,
+    msgs, meta, leads, entradas, cardsSemLead,
   };
 }
