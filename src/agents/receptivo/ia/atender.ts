@@ -241,7 +241,25 @@ export async function atenderComIA(p: {
     }
     return [...new Set(erros)];
   };
+  /**
+   * TRAVA "FAZEMOS SIM" (caso real 04/12/2026, protocolo 261204342572: "faz limpeza no ouvido?" -> "Fazemos sim limpeza de ouvido na
+   * clínica", e a clínica NÃO faz; no Clinilink o serviço não existe). Dizer que a clínica faz/realiza/oferece um serviço só depois de o
+   * Clinilink devolver o serviço nesta conversa. Se a busca não achou, nunca afirmar (nem negar): a equipe confirma.
+   */
+  const servicoAfirmado = (t: string): string[] => {
+    const frases = semAcento(t).split(/[.!?\n]+/);
+    const AFIRMA = /\b(fazemos|realizamos|oferecemos|atendemos)\b|\b(temos|faz|tem|realiza) sim\b|\bsim,? (a clinica |a clinex |nos )?(faz|fazemos|temos|realiza|realizamos)\b|\ba clin(ica|ex) (faz|realiza|oferece)\b/;
+    const NEGA = /\bnao\b/;
+    const afirmativas = frases.filter((f) => AFIRMA.test(f) && !NEGA.test(f) && !/duas unidades em belem|guama\W+ou\W+telegraf|horario|funciona|endereco|ordem de chegada|segunda|sabado|domingo|\d+ ?h\b|convenio|particular|pix|cartao|dinheiro|whatsapp|confirm|verific|\bse (a clinica |a clinex )?(faz|fazemos|realiza|realizamos|temos|tem|oferece)\b/.test(f));
+    if (!afirmativas.length) return [];
+    const vistos = (c.unidadesVistas?.length ?? 0) + Object.keys(mem.servicos).length + (mem.orcamento ? 1 : 0);
+    const palavras = [...new Set((c.naoAchados ?? []).flatMap((x) => x.split(/[^a-z]+/)).filter((w) => w.length >= 5 && !/^(consulta|exame|exames|fazer|clinica|quero|queria|saber)$/.test(w)))];
+    if (palavras.length && afirmativas.some((f) => palavras.some((w) => f.includes(w)))) return ['disse que a clínica faz um serviço que o Clinilink NÃO encontrou (buscar_servico deu nao_encontrado): NUNCA diga que faz. Diga que vai confirmar com a equipe se esse procedimento é feito aqui e chame transferir_para_humano com o pedido'];
+    if (!vistos) return ['disse que a clínica faz/realiza um serviço SEM consultar o Clinilink: chame buscar_servico com o pedido. Só diga que faz se ele devolver o serviço; se não encontrar, diga que vai confirmar com a equipe e chame transferir_para_humano'];
+    return [];
+  };
   const regrasDeServico = (t: string) => [
+    ...servicoAfirmado(t),
     ...unidadeInventada(t),
     // REGRA DA CLÍNICA (27/11/2026): nunca dizer até que horas ainda tem vaga (atendimento por ordem de chegada)
     ...(/vagas? at[eé]|tem vaga at[eé]|h[aá] vaga at[eé]|vaga ainda at[eé]/i.test(t) ? ['disse até que horas tem vaga: tire isso. Diga só o dia e "a partir das Xh, por ordem de chegada"'] : []),

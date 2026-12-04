@@ -51,6 +51,8 @@ export type Contexto = {
   mem: MemoriaIA;
   /** unidades REAIS (Clinilink) de cada serviço visto nesta resposta: a trava de unidade confere o texto contra isto */
   unidadesVistas?: { nome: string; unidades: string[] }[];
+  /** pedidos que o buscar_servico NÃO achou no Clinilink nesta resposta (trava: nunca dizer que a clínica faz) */
+  naoAchados?: string[];
   telefone: string; // WhatsApp do paciente
   agora: Date;
   lerComprovante?: () => Promise<Comprovante | null>; // a última imagem da conversa, lida como comprovante
@@ -486,7 +488,9 @@ export async function executar(nome: string, args: any, c: Contexto): Promise<un
         // TRAVA DE PREÇO: o paciente pediu 3D/4D e o serviço achado não é 3D/4D (é o exame comum, bem mais barato): nunca cita o valor dele
         // (caso real 02/12: "ultrassom obstétrico 3D" respondido com o valor do USG obstétrico comum, R$ 90 em vez de R$ 280)
         if (d && 'servico' in d && /\b[2-5]d\b/.test(t) && !/\b[2-5]d\b/.test(norm(d.servico.nome))) return { resultado: 'nao_encontrado', orientacao: 'O paciente pediu um exame 3D/4D e o serviço encontrado NÃO é 3D/4D. NÃO diga o valor dele. Diga que vai confirmar o valor e a agenda desse exame com a equipe e chame transferir_para_humano com o que ele pediu.' };
-        return ofertaDeAnuncio(await servicoParaModelo(await descobertaParaModelo(d, c), c), c);
+        const res = ofertaDeAnuncio(await servicoParaModelo(await descobertaParaModelo(d, c), c), c);
+        if ((res as { resultado?: string } | null)?.resultado === 'nao_encontrado') (c.naoAchados ??= []).push(t);
+        return res;
       }
       case 'abrir_servico': {
         let id = String(args.servico_id);
