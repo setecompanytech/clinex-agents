@@ -64,6 +64,9 @@ const main = `
 </div></main>`;
 
 export const paginaMonitor = paginaModulo({ titulo: 'Conversas monitoradas', modulo: 'receptivo', ativo: 'conversas', main, css, scripts: ['/painel/receptivo/bi/conversas.js'] });
+/** A mesma tela dentro do CRM V2 (Canais de aquisição > Conversas): sem menu e topo, tema vindo da V2; avisa a altura e os painéis abertos. */
+export const paginaMonitorEmbutida = paginaModulo({ titulo: 'Conversas monitoradas', modulo: 'receptivo', ativo: 'conversas', main, agente: false, bodyClass: 'emb',
+  css: css + '.app{display:block}.side,.topo{display:none!important}body::before,body::after{display:none!important}html,body,.app,.corpo,main{background:transparent!important;background-image:none!important}', scripts: ['/painel/receptivo/funil/embed.js', '/painel/receptivo/bi/conversas.js'] });
 
 export const monitorJs = String.raw`
 var MON = { periodo: lerLS('mon-periodo') || '24h', filtro: lerLS('mon-filtro') || 'todas', busca: '', dados: null };
@@ -114,7 +117,7 @@ function faixa(x1, a1, x2, a2, t) {
 }
 function desenharFluxo(cs) {
   var caixa = h('section', { class: 'fx', 'aria-label': 'Fluxo das conversas' });
-  var seg = h('div', { class: 'seg', role: 'group', 'aria-label': 'Origem das conversas' }, [['geral', 'Geral (atendido pela IA)'], ['anuncios', 'Anúncios']].map(function (o) {
+  var seg = h('div', { class: 'seg', role: 'group', 'aria-label': 'Origem das conversas' }, [['geral', 'Geral'], ['anuncios', 'Tráfego (anúncios)']].map(function (o) {
     return h('button', { type: 'button', text: o[1], 'aria-pressed': MON.motor === o[0] ? 'true' : 'false', onclick: function () { MON.motor = o[0]; gravarLS('mon-motor', o[0]); desenharMon(); } });
   }));
   caixa.appendChild(h('div', { class: 'fx-cab' }, [

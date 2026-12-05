@@ -1702,7 +1702,7 @@ window.addEventListener('message',e=>{const d=e.data||{};
   else if(d.clinex==='theme'){document.documentElement.dataset.theme=d.dark?'dark':'light';renderNav()}});
 
 /* ---------- navegação ---------- */
-function go(v){if(v==='crm'){if(FUNF)FUNF.style.display='none';S.view='crm';try{history.replaceState(null,'','#crm')}catch(_){}document.body.classList.add('crm');crm.removeAttribute('tabindex');return}
+function go(v){if(v==='crm'){escondeEmb();S.view='crm';try{history.replaceState(null,'','#crm')}catch(_){}document.body.classList.add('crm');crm.removeAttribute('tabindex');return}
   S.view=v;document.body.classList.remove('crm');crm.setAttribute('tabindex','-1');try{history.replaceState(null,'','#'+v)}catch(_){}
   $('#side').classList.remove('open');$('#scrim').classList.remove('on');if(S.ready)ask();renderNav();paint();window.scrollTo(0,0)}
 function renderNav(){widTema();$('#nav').innerHTML=NAVI.map(([k,t,i])=>`<button class="nv ${S.view===k?'on':''}" data-go="${k}" type="button" ${S.view===k?'aria-current="page"':''}>${ico(i)}<span>${t}</span></button>`+(k==='canais'&&S.view==='canais'?`<div class="subnav">${SUBS.map(([sk,st])=>`<button class="nv sb ${S.sub===sk?'on':''}" data-sub="${sk}" type="button">${st}</button>`).join('')}</div>`:'')).join('')+
@@ -1845,7 +1845,7 @@ function viewVisao(){
     <div class="lst">${D.norm.map(([n,v,col])=>`<div class="li"><span><i class="sw" style="background:${col}"></i>${n}</span><b>${fInt(c.conv*v)} · ${fP(v*100)}</b></div>`).join('')}</div></section>
   </div>
   <section class="card sec aqsec"><div class="fh"><div><h3>Anúncios que mais performam</h3><p class="sub" style="margin:0">Cada anúncio, do que mais traz agendamento ao que menos traz.</p></div><div class="seg"><button data-adsort="ag" class="${S.adSort!=='cpa'?'on':''}">Mais agendamentos</button><button data-adsort="cpa" class="${S.adSort==='cpa'?'on':''}">Maior taxa de agendamento</button></div></div>
-   <div class="tw"><table><thead><tr><th>#</th><th>Anúncio</th><th>Conversas</th><th>Agend.</th><th>Taxa</th><th>Investido</th><th>Custo / agend.</th><th></th></tr></thead><tbody>${rank.map((x,i)=>`<tr><td>${i<3?`<span class="mdl2">${i+1}</span>`:i+1}</td><td><b>${esc(x.n)}</b><div class="sub" style="font-weight:500">${esc(x.canal)}</div></td><td>${fInt(x.conv)}</td><td><b>${fInt(x.ag)}</b></td><td>${fP(x.tx)}</td>${(()=>{const c=adCusto(x);return`<td>${c[0]}</td><td>${c[1]}</td>`})()}<td>${x===D.best?'<span class="pill r">Escalar</span>':x===D.worst?'<span class="pill w">Rever</span>':''}</td></tr>`).join('')||'<tr><td colspan="8" class="sub">Nenhuma conversa de anúncio no período.</td></tr>'}</tbody></table></div></section>
+   <div class="tw"><table><thead><tr><th>#</th><th>Anúncio</th><th>Conversas</th><th>Agend.</th><th>Taxa</th><th></th></tr></thead><tbody>${rank.map((x,i)=>`<tr><td>${i<3?`<span class="mdl2">${i+1}</span>`:i+1}</td><td><b>${esc(x.n)}</b><div class="sub" style="font-weight:500">${esc(x.canal)}</div></td><td>${fInt(x.conv)}</td><td><b>${fInt(x.ag)}</b></td><td>${fP(x.tx)}</td><td>${x===D.best?'<span class="pill r">Escalar</span>':x===D.worst?'<span class="pill w">Rever</span>':''}</td></tr>`).join('')||'<tr><td colspan="6" class="sub">Nenhuma conversa de anúncio no período.</td></tr>'}</tbody></table></div></section>
   <div class="g2">
    <section class="card sec"><h3>O que os pacientes mais buscam</h3><p class="sub" style="margin:0 0 12px">Serviços mais citados nas conversas.</p>${D.buscas.length?cvs(D.buscas.length*32+8,el=>hbar(el,D.buscas,'--rec')):'<p class="sub">Sem buscas no período.</p>'}</section>
    <section class="card sec"><h3>Buscas que a Amanda não achou</h3><p class="sub" style="margin:0 0 12px">Oportunidade: cadastre estes serviços ou crie um sinônimo para a Amanda encontrar.</p>${D.semresp.length?cvs(D.semresp.length*40+8,el=>hbar(el,D.semresp,'--acc','×')):'<p class="sub">Nenhuma busca sem resposta no período.</p>'}</section>
@@ -1890,7 +1890,8 @@ function cmodal(){const id=S.cmo;if(id==null)return'';const X=RD[S.per];if(!X||!
    <div class="card"><b class="fl">Decisões da Amanda</b><ol class="cdl">${dec.map(d=>`<li>${esc(d)}</li>`).join('')||'<li>'+esc(x.etapa||'—')+'</li>'}</ol></div>
    <div class="card"><b class="fl">Origem</b><p class="sub" style="margin:4px 0 0">${esc(x.org)} · primeira mensagem: “${esc(x.first)}”</p></div>
    <button class="btn pri" data-ccrm type="button">Abrir lead no CRM</button></aside></div></div></div>`}
-function viewConversas(){
+function viewConversas(){return`<div class="crumb">Canais de aquisição <span>/</span> <b>Conversas</b></div><div id="convSlot" style="height:640px"></div>`}
+function viewConversasV2(){
   const topo=`<div class="crumb">Canais de aquisição <span>/</span> <b>Conversas</b></div>`+head('Conversas monitoradas','Cada conversa que a Amanda atendeu: quais deram certo, quais não deram e quais ainda estão acontecendo.');
   const D=aq(S.per);if(!D)return topo+carregando(RD[S.per]&&RD[S.per].erro);
   const B=D.B;const sN=n=>(B.status.find(x=>x.nome===n)||{n:0}).n;
@@ -1941,17 +1942,22 @@ const widTema=()=>{try{WID.contentWindow.postMessage({clinexEmbed:'tema',dark:is
 WID.addEventListener('load',widTema);
 /* o funil ocupa tudo: o iframe cresce até a altura do conteúdo (sem rolagem dentro) e, com um painel aberto lá dentro (campanha, lista de
    pessoas), cobre a tela inteira; a V1 avisa por mensagem ({clinexEmbed:'altura'|'modal'}) */
-let FUNF=null,FUNH=0,FUNM=false;
-window.addEventListener('message',e=>{if(!FUNF||e.source!==FUNF.contentWindow)return;const d=e.data||{};if(d.clinexEmbed==='altura'){FUNH=+d.h||0;posFun()}else if(d.clinexEmbed==='modal'){FUNM=!!d.aberto;posFun()}});
-function posFun(){const slot=document.getElementById('funSlot');
-  if(!slot){if(FUNF)FUNF.style.display='none';return}
-  if(!FUNF){FUNF=document.createElement('iframe');FUNF.title='Funil de aquisição';FUNF.src='/painel/receptivo/funil?embed=1&tema='+(isDark()?'dark':'light');FUNF.style.cssText='position:absolute;border:0;background:transparent;z-index:5;display:none';document.body.appendChild(FUNF)}
-  if(FUNM){Object.assign(FUNF.style,{display:'block',position:'fixed',left:'0',top:'0',width:'100%',height:'100%',zIndex:'450'});return}
-  FUNF.style.position='absolute';FUNF.style.zIndex='5';
-  const top0=slot.getBoundingClientRect().top+scrollY;slot.style.height=Math.max(560,innerHeight-top0-12,FUNH)+'px';const r=slot.getBoundingClientRect();
-  Object.assign(FUNF.style,{display:'block',left:(r.left+scrollX)+'px',top:(r.top+scrollY)+'px',width:r.width+'px',height:r.height+'px'});
-  try{FUNF.contentWindow.postMessage({clinexEmbed:'tema',dark:isDark()},location.origin)}catch(_){}}
-window.addEventListener('resize',()=>posFun());window.addEventListener('scroll',()=>{if(FUNF&&FUNF.style.display!=='none')posFun()},{passive:true});
+/* Telas da V1 espelhadas na V2 (um iframe por tela, criado uma vez e posicionado sobre o espaço dela): Funil de aquisição e Conversas
+   monitoradas (o leadflow com filtro ao passar o mouse e ao clicar, pedido 05/12). O iframe cresce até a altura do conteúdo e, com um
+   painel aberto lá dentro, cobre a tela inteira; a V1 avisa por mensagem ({clinexEmbed:'altura'|'modal'}). */
+const EMBV={funSlot:['/painel/receptivo/funil?embed=1','Funil de aquisição'],convSlot:['/painel/receptivo/bi/conversas?embed=1','Conversas monitoradas']};const EMBF={};
+window.addEventListener('message',e=>{for(const id in EMBF){const E=EMBF[id];if(e.source!==E.f.contentWindow)continue;const d=e.data||{};if(d.clinexEmbed==='altura'){E.h=+d.h||0;posFun()}else if(d.clinexEmbed==='modal'){E.m=!!d.aberto;posFun()}}});
+function escondeEmb(){for(const id in EMBF)EMBF[id].f.style.display='none'}
+function posFun(){for(const id in EMBV){const slot=document.getElementById(id);let E=EMBF[id];
+  if(!slot){if(E)E.f.style.display='none';continue}
+  if(!E){const f=document.createElement('iframe');f.title=EMBV[id][1];f.src=EMBV[id][0]+'&tema='+(isDark()?'dark':'light');f.style.cssText='position:absolute;border:0;background:transparent;z-index:5;display:none';document.body.appendChild(f);E=EMBF[id]={f,h:0,m:false}}
+  const f=E.f;
+  if(E.m){Object.assign(f.style,{display:'block',position:'fixed',left:'0',top:'0',width:'100%',height:'100%',zIndex:'450'});continue}
+  f.style.position='absolute';f.style.zIndex='5';
+  const top0=slot.getBoundingClientRect().top+scrollY;slot.style.height=Math.max(560,innerHeight-top0-12,E.h)+'px';const r=slot.getBoundingClientRect();
+  Object.assign(f.style,{display:'block',left:(r.left+scrollX)+'px',top:(r.top+scrollY)+'px',width:r.width+'px',height:r.height+'px'});
+  try{f.contentWindow.postMessage({clinexEmbed:'tema',dark:isDark()},location.origin)}catch(_){}}}
+window.addEventListener('resize',()=>posFun());window.addEventListener('scroll',()=>{if(Object.values(EMBF).some(E=>E.f.style.display!=='none'))posFun()},{passive:true});
 const fper=()=>{const[de,ate]=janelaFunil(S.fp);return`<div class="card fper"><div class="seg">${FPER.map(([k,t])=>`<button data-fp="${k}" class="${S.fp===k?'on':''}">${t}</button>`).join('')}</div><label>De <input id="fde" type="date" value="${de}"></label><label>Até <input id="fate" type="date" value="${ate}"></label><button class="btn" data-fupd type="button">Aplicar</button></div>`};
 function viewFunil(){/* Site clinex.com.br foi para dentro da tela da V1 (visão "Site clinex.com.br"), em 05/12 */if(S.ft==='site')S.ft='geral';if(S.ft==='camp')return viewCamp();
   return`<div class="crumb">Canais de aquisição <span>/</span> <b>Funil de aquisição</b></div>`+fseg()+'<div id="funSlot" style="height:640px"></div>'}
