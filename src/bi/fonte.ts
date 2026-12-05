@@ -20,10 +20,10 @@ const chave = (e: Evento) => JSON.stringify(e);
 /** Tempos da última montagem (cabeçalho Server-Timing das rotas do BI, para achar lentidão em produção). */
 export const temposBI: Record<string, number> = {};
 
-async function eventosReais(agora: number, janelaMs: number) {
+async function eventosReais(agora: number, janelaMs: number, desdeMs?: number) {
   const avisos: string[] = [];
   const origens: string[] = [];
-  const desde = agora - janelaMs * 2; // o dobro: o período atual + o anterior, para as comparações
+  const desde = desdeMs ?? agora - janelaMs * 2; // o dobro: o período atual + o anterior, para as comparações
   const t0 = Date.now();
   const da = await eventosDaMemoria(desde);
   temposBI.eventos = Date.now() - t0;
@@ -100,7 +100,8 @@ async function anunciosDasConversas(lista: { id: string; inicio: number; fim: nu
 
 export async function montarMonitor(periodo: Periodo, id?: string, agora = Date.now()) {
   const janela = PERIODOS[periodo];
-  const r = await eventosReais(agora, janela);
+  // o monitor não compara com o período anterior: basta o período + 12 h (conversas que começaram antes e terminaram dentro)
+  const r = await eventosReais(agora, janela, agora - janela - 12 * HORA);
   const t = Date.now();
   const convs = construirConversas(r.todos, agora).filter((c) => c.fim >= agora - janela).sort((a, b) => b.fim - a.fim);
   temposBI.conversas = Date.now() - t;

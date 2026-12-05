@@ -118,6 +118,8 @@ function enviar() {
 
 /** Diagnóstico da última carga (linhas/tempo de cada consulta), exposto no cabeçalho X-BI-Carga das rotas do BI. */
 export const ultimaCarga: Record<string, string> = { instancia: Math.random().toString(36).slice(2, 8) };
+/** Fatias do histórico ainda a caminho (ver carregarDoBanco). */
+let fatiasPendentes: { ate: number; p: Promise<void> }[] = [];
 async function carregarDoBanco() {
   const corte = new Date(Date.now() - RETENCAO_MS).toISOString();
   // migração única: tabela vazia e arquivo antigo existente
@@ -134,10 +136,12 @@ async function carregarDoBanco() {
   //  - até 62 dias: só eventos de negócio, em fatias de 7 dias (casos reais 05/12/2026: a tela de Conversas levava 1-2 min).
   const INTEGRACOES = 'in.(clinilink,inovstar)';
   const NEGOCIO = { evt: 'not.' + INTEGRACOES };
-  const fatias: [string, string][] = [];
-  for (let fim = agora - JANELA_TUDO_MS; fim > agora - JANELA_BI_MS; fim -= 7 * 24 * 3_600_000) {
-    fatias.push([new Date(Math.max(fim - 7 * 24 * 3_600_000, agora - JANELA_BI_MS)).toISOString(), new Date(fim).toISOString()]);
-  }
+  // fatias: 24-48 h (pequena, é o que a tela de 24 h precisa), 2-8 dias, e de 7 em 7 dias até 62
+  const DIA = 24 * 3_600_000;
+  const marcos = [JANELA_TUDO_MS, 2 * DIA];
+  for (let d = 8; d * DIA < JANELA_BI_MS; d += 7) marcos.push(d * DIA);
+  marcos.push(JANELA_BI_MS);
+  const fatias: [string, string][] = marcos.slice(1).map((m, i) => [new Date(agora - m).toISOString(), new Date(agora - marcos[i]).toISOString()]);
   type L = { id: number; dados: Evento; t: string };
   const t0 = Date.now();
   const ler = (filtro: Record<string, string>, desde: string, ate?: string, nome = '') => sbLerEmOrdem<L>(TABELA, { filtro, desde, ate, select: 'id,t,dados', max: MAX_MEMORIA })
@@ -145,22 +149,34 @@ async function carregarDoBanco() {
   const pNeg = ler(NEGOCIO, inicioTudo, undefined, 'neg24h');
   const pFalhas = ler({ evt: INTEGRACOES, 'dados->>ok': 'eq.false' }, inicioTudo, undefined, 'falhas').catch(() => [] as L[]);
   const pRuido = ler({ evt: INTEGRACOES, or: '(dados->>ok.is.null,dados->>ok.neq.false)' }, inicioRuido, undefined, 'ruido2h').catch(() => [] as L[]);
-  let antigos: L[] = [];
-  const pAntigos = Promise.all(fatias.map(([de, ate]) => ler(NEGOCIO, de, ate)))
-    .then((lidas) => { antigos = lidas.reverse().flat(); historicoBI = 'completo'; })
-    .catch(async (err) => {
-      // se o filtro falhar, volta ao jeito antigo (os mais recentes de qualquer tipo) para o BI não ficar sem nada
-      console.error(`[bi] não consegui ler o histórico filtrado (${(err as Error).message}); usando os eventos mais recentes.`);
-      antigos = (await sbLer<L>(TABELA, { filtro: { t: `gte.${corte}` }, ordem: 't.desc', max: MAX_MEMORIA })).filter((l) => l.t < inicioTudo).reverse();
-      historicoBI = 'parcial';
-    });
-  const [neg, falhas, ruido] = await Promise.all([pNeg, pFalhas, pRuido, pAntigos]);
-  ultimaCarga.total = `${Date.now() - t0}ms`;
+  // Carga em etapas: o histórico (fatias de 7 dias, até 62 dias) é lido junto, mas quem pede um período espera só as fatias que o
+  // cobrem (Conversas 24 h precisa de 48 h, 7 dias precisa de 14 dias...). Antes a tela esperava os 62 dias inteiros.
+  let baseOk!: () => void; let baseFalhou!: (e: unknown) => void;
+  const base = new Promise<void>((ok, falha) => { baseOk = ok; baseFalhou = falha; });
+  base.catch(() => { /* quem espera as fatias trata */ });
+  let faltam = fatias.length; let falhou = false;
+  fatiasPendentes = fatias.map(([de, ate]) => ({
+    ate: Date.parse(ate),
+    p: Promise.all([ler(NEGOCIO, de, ate), base]).then(([ls]) => {
+      // fatias não se sobrepõem: encaixa na posição certa (antes do primeiro evento a partir do fim da fatia)
+      const limite = Date.parse(ate);
+      let a = 0, b = memoria.length;
+      while (a < b) { const m = (a + b) >> 1; if (Date.parse(memoria[m].t) < limite) a = m + 1; else b = m; }
+      memoria = [...memoria.slice(0, a), ...ls.map((l) => l.dados), ...memoria.slice(a)];
+      podar();
+    }).catch((err) => { falhou = true; console.error(`[bi] não consegui ler o histórico de ${de.slice(0, 10)} (${(err as Error).message}).`); })
+      .finally(() => { if (--faltam === 0) { historicoBI = falhou ? 'parcial' : 'completo'; ultimaCarga.total = `${Date.now() - t0}ms`; } }),
+  }));
+  historicoBI = 'parcial';
+  let neg: L[], falhas: L[], ruido: L[];
+  try { [neg, falhas, ruido] = await Promise.all([pNeg, pFalhas, pRuido]); }
+  catch (e) { baseFalhou(e); throw e; }
+  ultimaCarga.recentes = `${Date.now() - t0}ms`;
   const recentes = [...neg, ...falhas, ...ruido].sort((a, b) => Date.parse(a.t) - Date.parse(b.t));
-  const linhas = [...antigos, ...recentes];
-  memoria = linhas.map((l) => l.dados);
+  memoria = recentes.map((l) => l.dados);
   podar();
   ultimoT = recentes.length ? new Date(recentes[recentes.length - 1].t).toISOString() : inicioTudo;
+  baseOk();
   sbApagar(TABELA, { t: `lt.${corte}` }).catch(() => { /* limpeza é só higiene */ });
 }
 
@@ -233,6 +249,7 @@ if (USA_BANCO) setInterval(() => { if (!USA_BANCO) return; sbApagar(TABELA, { t:
 
 export async function eventosDaMemoria(desdeMs: number): Promise<Evento[]> {
   await garantirCarga();
+  await Promise.all(fatiasPendentes.filter((f) => f.ate > desdeMs).map((f) => f.p));
   if (USA_BANCO && !carregouBanco && Date.now() - tentouCarregarEm > 30_000) await tentarCarregarBanco().catch((err) => { erroBanco = (err as Error).message; });
   if (USA_BANCO && carregouBanco) await atualizar(); else if (!USA_BANCO) await recarregarSeMudou();
   const base = memoria.filter((e) => Date.parse(e.t) >= desdeMs);
