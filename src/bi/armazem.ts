@@ -118,6 +118,15 @@ function enviar() {
 
 /** Diagnóstico da última carga (linhas/tempo de cada consulta), exposto no cabeçalho X-BI-Carga das rotas do BI. */
 export const ultimaCarga: Record<string, string> = { instancia: Math.random().toString(36).slice(2, 8) };
+/** Executa no máximo `n` tarefas ao mesmo tempo, na ordem em que foram pedidas. */
+function limitar(n: number) {
+  let ativas = 0; const espera: (() => void)[] = [];
+  return async <T>(tarefa: () => Promise<T>): Promise<T> => {
+    if (ativas >= n) await new Promise<void>((r) => espera.push(r));
+    ativas++;
+    try { return await tarefa(); } finally { ativas--; espera.shift()?.(); }
+  };
+}
 /** Fatias do histórico ainda a caminho (ver carregarDoBanco). */
 let fatiasPendentes: { ate: number; p: Promise<void> }[] = [];
 async function carregarDoBanco() {
@@ -156,10 +165,13 @@ async function carregarDoBanco() {
   let baseOk!: () => void; let baseFalhou!: (e: unknown) => void;
   const base = new Promise<void>((ok, falha) => { baseOk = ok; baseFalhou = falha; });
   base.catch(() => { /* quem espera as fatias trata */ });
+  // A vazão do Supabase é o limite (tudo de uma vez só dividia a banda: 1.785 eventos levaram 17 s): o histórico vai numa fila de
+  // 3 leituras por vez, do mais recente para o mais antigo, e as últimas 24 h passam na frente.
+  const naFila = limitar(3);
   let faltam = fatias.length; let falhou = false;
   fatiasPendentes = fatias.map(([de, ate]) => ({
     ate: Date.parse(ate),
-    p: Promise.all([ler(NEGOCIO, de, ate), base]).then(([ls]) => {
+    p: Promise.all([naFila(() => ler(NEGOCIO, de, ate)), base]).then(([ls]) => {
       // fatias não se sobrepõem: encaixa na posição certa (antes do primeiro evento a partir do fim da fatia)
       const limite = Date.parse(ate);
       let a = 0, b = memoria.length;
