@@ -209,12 +209,15 @@ async function carregar() {
   memoria = [...(await lerArquivo()).slice(-MAX_MEMORIA), ...memoria];
 }
 
-const carregado = carregar();
+/** Sob demanda: só quem abre o BI paga a carga (antes TODA instância nova lia até 120 mil eventos na subida, inclusive as que só
+ *  atendiam o CRM ou o webhook, e a tela do CRM esperava junto: caso real 05/12/2026). */
+let carregado: Promise<void> | null = null;
+const garantirCarga = () => (carregado ??= carregar());
 aoEvento(guardar);
 if (USA_BANCO) setInterval(() => { if (!USA_BANCO) return; sbApagar(TABELA, { t: `lt.${new Date(Date.now() - RETENCAO_MS).toISOString()}` }).catch(() => { /* higiene */ }); }, 24 * 3_600_000).unref();
 
 export async function eventosDaMemoria(desdeMs: number): Promise<Evento[]> {
-  await carregado;
+  await garantirCarga();
   if (USA_BANCO && !carregouBanco && Date.now() - tentouCarregarEm > 30_000) await tentarCarregarBanco().catch((err) => { erroBanco = (err as Error).message; });
   if (USA_BANCO && carregouBanco) await atualizar(); else if (!USA_BANCO) await recarregarSeMudou();
   const base = memoria.filter((e) => Date.parse(e.t) >= desdeMs);

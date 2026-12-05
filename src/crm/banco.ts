@@ -7,7 +7,7 @@ import { funisPadrao } from './pipeline/regras.js';
 import type { EstadoFunis } from './pipeline/tipos.js';
 import { supabaseConfigurado } from '../lib/supabase.js';
 import type { DisparoAutoCfg } from './disparo-auto-tipos.js';
-import { agendarGravacao, atualizarLeads, atualizarUsuarios, carregarDoBanco, erroDoBanco, esvaziar } from './persistencia.js';
+import { agendarGravacao, atualizarLeads, atualizarUsuarios, carregarDoBanco, erroDoBanco, esvaziar, idadeDaBase } from './persistencia.js';
 
 /**
  * Armazenamento do CRM: um arquivo JSON (.data/crm.json, fora do git) mantido em memória e regravado de forma
@@ -117,6 +117,8 @@ export async function atualizarContas(ttlMs?: number) {
 }
 
 /** Antes de cada chamada da API: traz do banco os leads que outras instâncias da Vercel mexeram (sem isto, cada uma mostra a sua versão). */
+/** Idade da última conferência com o banco (o banco foi lido na subida ou na última releitura). */
+export const idadeDosLeads = () => idadeDaBase();
 export async function atualizarLeadsDoBanco() {
   if (!process.env.VERCEL || !USA_BANCO) return;
   await carregado;

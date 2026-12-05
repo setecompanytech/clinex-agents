@@ -1,5 +1,6 @@
 import { Router, json, raw, type Request, type Response } from 'express';
-import { atualizarLeadsDoBanco, bancoFora, estado, infoArmazenamento, pronto, salvar } from './banco.js';
+import { waitUntil } from '@vercel/functions';
+import { atualizarLeadsDoBanco, bancoFora, estado, idadeDosLeads, infoArmazenamento, pronto, salvar } from './banco.js';
 import { diagnosticarSupabase } from '../lib/supabase.js';
 import { exigirAdmin } from '../lib/painel-auth.js';
 import { erroDoBanco, TABELAS_CRM } from './persistencia.js';
@@ -37,7 +38,15 @@ import { dadosV2 } from './v2/dados.js';
  */
 const router = Router();
 router.use(json({ limit: '2mb' }));
-router.use(async (req, _res, next) => { const t0 = Date.now(); await pronto(); const t1 = Date.now(); await atualizarLeadsDoBanco(); (req as unknown as { tempos: number[] }).tempos = [t0, t1, Date.now()]; next(); });
+/** Leitura (GET) com a memória conferida há menos de 15 s: responde já e relê o banco em segundo plano (a releitura custa 2 a 4 s
+ *  por requisição). Escrita, ou memória mais velha que isso, espera a releitura como antes: nunca grava sobre dado não conferido. */
+const FRESCO_MS = 15_000;
+router.use(async (req, _res, next) => {
+  const t0 = Date.now(); await pronto(); const t1 = Date.now();
+  if (req.method === 'GET' && idadeDosLeads() < FRESCO_MS) waitUntil(atualizarLeadsDoBanco().catch(() => { /* a próxima tenta de novo */ }));
+  else await atualizarLeadsDoBanco();
+  (req as unknown as { tempos: number[] }).tempos = [t0, t1, Date.now()]; next();
+});
 
 const achar = (id: string) => estado.leads.find((l) => l.id === id);
 

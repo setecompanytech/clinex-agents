@@ -125,12 +125,15 @@ const chaveDe = (c: ColAny, l: Linha) => c.chave.map((k) => String(l[k])).join('
 export async function carregarDoBanco(estado: Estado): Promise<number> {
   let total = 0;
   const lidas = new Map<string, Linha[]>();
-  for (const c of COLECOES) {
+  // as tabelas são lidas em paralelo (em sequência eram ~17 s numa instância nova); a montagem abaixo segue a ordem de COLECOES
+  await Promise.all(COLECOES.map(async (c) => {
     try { const linhas = await sbLer<Linha>(c.tabela, { ordem: c.ordem }); lidas.set(c.tabela, linhas); total += linhas.length; }
     catch (e) { if (c.opcional && tabelaFaltando(e)) { ausentes.add(c.tabela); lidas.set(c.tabela, []); console.warn(`[crm] a tabela ${c.tabela} ainda não existe no Supabase (rode o SQL de docs/supabase-schema-crm.sql).`); } else throw e; }
-  }
+  }));
+
   // crm_config tem uma linha fixa só depois da 1ª gravação: banco "vazio" = nenhum funil, lead nem card
   const sinais = ['pipelines', 'pipeline_card_assignments', 'crm_leads', 'crm_automacoes'].reduce((s, t) => s + (lidas.get(t)?.length ?? 0), 0);
+  baseLidaEm = Date.now(); // acabou de ler tudo: a primeira tela não precisa reler de novo
   baseLida = true; // só a partir daqui é seguro gravar: o que está na memória já parte do que o banco tem
   if (!sinais) return 0;
   for (const c of COLECOES) {
@@ -242,6 +245,8 @@ export function agendarGravacao(estado: Estado) {
 export async function esvaziar(estado: Estado) { if (timer) { clearTimeout(timer); timer = null; } await gravarMudancas(estado); }
 
 let baseLidaEm = 0;
+/** Há quanto tempo a memória foi conferida com o banco (Infinity = nunca). */
+export const idadeDaBase = () => (baseLidaEm ? Date.now() - baseLidaEm : Infinity);
 let baseRelendo: Promise<void> | null = null;
 /** O que muda durante o atendimento e precisa estar igual em todas as instâncias: leads, tudo do Pipelines (funis, cards, extras, follow-ups, contatos) e a configuração (inclui o modo da IA de disparo: pausar numa instância tem que valer em todas). */
 const FRESCAS = (): ColAny[] => [leads, funis, atribuicoes, extras, followups, contatos, config] as unknown as ColAny[];
