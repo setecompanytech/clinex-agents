@@ -56,7 +56,7 @@ router.use('/api', exigirEscrita, api);
  * arrastar, automações e regras). Só some o menu lateral e o topo da V1; pode ser aberta em iframe do próprio painel.
  * Sem ?embed a V1 é a de sempre.
  */
-const CSS_EMBED = '<style>.side,.topo,.tela-h>div:first-child,html.emb-pipe .tabs-an,html.emb-fluxo .tabs-an,label.fv-f:has(.seg[aria-label="Recorte"]){display:none!important}.app{display:block!important}.corpo{margin:0!important;padding:0!important}#main,#main.larga{max-width:none!important;margin:0!important;padding:4px 14px 8px!important}html,body,.app,.corpo,#main{background:transparent!important;background-image:none!important}body::before,body::after{display:none!important}html:not(.emb-widget) .ag-fab,html:not(.emb-widget) .ag-painel{display:none!important}html.emb-widget body>*:not(.ag-fab):not(.ag-painel):not(.m-fundo){display:none!important}</style>';
+const CSS_EMBED = '<style>.side,.topo,.tela-h>div:first-child,html.emb-pipe .tabs-an,html.emb-fluxo .tabs-an,label.fv-f:has(.seg[aria-label="Recorte"]),button:has(>.cf-rot){display:none!important}.app{display:block!important}.corpo{margin:0!important;padding:0!important}#main,#main.larga{max-width:none!important;margin:0!important;padding:4px 14px 8px!important}html,body,.app,.corpo,#main{background:transparent!important;background-image:none!important}body::before,body::after{display:none!important}html:not(.emb-widget) .ag-fab,html:not(.emb-widget) .ag-painel{display:none!important}html.emb-widget body>*:not(.ag-fab):not(.ag-painel):not(.m-fundo){display:none!important}</style>';
 const paginaEmbutida = pagina.replace('</head>', `${CSS_EMBED}</head>`);
 /**
  * Desde 04/12/2026 a V2 é o CRM padrão: /painel/crm abre a V2. A V1 continua inteira, mas fora do menu:
