@@ -1941,6 +1941,24 @@ window.addEventListener('resize',()=>posFun());window.addEventListener('scroll',
 const fper=()=>{const[de,ate]=janelaFunil(S.fp);return`<div class="card fper"><div class="seg">${FPER.map(([k,t])=>`<button data-fp="${k}" class="${S.fp===k?'on':''}">${t}</button>`).join('')}</div><label>De <input id="fde" type="date" value="${de}"></label><label>Até <input id="fate" type="date" value="${ate}"></label><button class="btn" data-fupd type="button">Aplicar</button></div>`};
 function viewFunil(){if(S.ft==='site')return viewSite();if(S.ft==='camp')return viewCamp();
   return`<div class="crumb">Canais de aquisição <span>/</span> <b>Funil de aquisição</b></div>`+fseg()+'<div id="funSlot" style="height:640px"></div>'}
+const headS=(t,x)=>head(t,x).replace(/<div class="tools">[\s\S]*$/,'</div>');
+/* ---------- Campanhas reais: custo por etapa do funil (aquisicao_campanhas + /custos.json) ---------- */
+const CUST={};
+const jsend=(m,u,b)=>fetch(u,{method:m,credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify(b||{})}).then(r=>r.json().catch(()=>({})).then(j=>{if(!r.ok)throw new Error(j.mensagem||('erro '+r.status));return j}));
+function carregarCustos(){if(CUST.carregando)return;CUST.carregando=true;CUST.erro=null;
+  jget('/painel/receptivo/funil/custos.json').then(d=>{Object.assign(CUST,{ok:true,d,em:new Date()})}).catch(e=>{CUST.erro=e.message}).then(()=>{CUST.carregando=false;paint()})}
+const cR=v=>v==null?'—':fm$(v);
+const nT=t=>String(t||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
+/* investimento e custo vindos das campanhas cadastradas (Funil de aquisição > Por campanha) */
+function custoInfo(){if(!CUST.ok){if(!CUST.carregando&&!CUST.erro)carregarCustos();return null}
+  const L=CUST.d.campanhas||[];const inv=L.reduce((t,x)=>t+(x.investimento||0),0);const ag=L.reduce((t,x)=>t+(x.totais.agendaram||0),0);const porAd={};
+  L.forEach(x=>(x.campanha.anuncios||[]).forEach(t=>{porAd[nT(t)]=x}));return{inv,ag,cpa:inv&&ag?inv/ag:null,porAd,n:L.length}}
+function adCusto(x){const C=custoInfo();if(!C)return['…','…'];const c=C.porAd[nT(x.n)];
+  if(!c)return['<span class="sub">sem campanha</span>','<span class="sub">vincule em Por campanha</span>'];
+  return[`<b>${c.investimento?fm$(c.investimento):'—'}</b><div class="sub">campanha ${esc(c.campanha.nome)}</div>`,`<b>${cR(c.custos.agendamento)}</b><div class="sub">da campanha</div>`]}
+const CANAL={meta:'Meta (Facebook/Instagram)',google:'Google',tiktok:'TikTok',outro:'Outro'};
+const STC={ativa:['Ativa','r'],pausada:['Pausada','r2'],encerrada:['Encerrada','n']};
+const ddmmA=s=>s?s.split('-').reverse().join('/'):'';
 function viewCamp(){
   const top=`<div class="crumb">Canais de aquisição <span>/</span> <b>Funil de aquisição</b></div>`+headS('Funil de aquisição','Custo de cada etapa do funil por campanha: valor investido ÷ pessoas que chegaram na etapa.')+fseg();
   if(!CUST.ok){if(!CUST.carregando&&!CUST.erro)carregarCustos();return top+carregando(CUST.erro)}
