@@ -178,8 +178,8 @@ function fvChave(c, F) {
   var s = c.snap, rot = F.dimensao === 'agendamento' ? 'Faltou' : F.dimensao === 'lead' ? 'Entrou' : 'Orçamento';
   if (!s.unidade && !s.criadoEm) return null;
   return h('div', { class: 'fv-chave' }, [
-    s.unidade ? h('span', { class: 'fv-un', title: 'Unidade: ' + s.unidade, text: fvUnidadeCurta(s.unidade) }) : null,
-    s.criadoEm ? h('span', { class: 'fv-data', title: rot + ' em ' + qDiaHora(s.criadoEm) }, [ico('calendar', 12), rot + ' ' + qDia(s.criadoEm)]) : null
+    s.unidade ? h('span', { class: 'fv-un', title: 'Unidade: ' + s.unidade }, [ico('pin', 13), h('span', { text: fvUnidadeCurta(s.unidade) })]) : null,
+    s.criadoEm ? h('span', { class: 'fv-data', title: rot + ' em ' + qDiaHora(s.criadoEm) }, [ico('calendar', 13), h('small', { text: rot }), h('b', { text: qDia(s.criadoEm) })]) : null
   ]);
 }
 function fvCartao(c) {
