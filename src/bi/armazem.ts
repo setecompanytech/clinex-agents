@@ -136,9 +136,10 @@ async function carregarDoBanco() {
   //  - até 62 dias: só eventos de negócio, em fatias de 7 dias (casos reais 05/12/2026: a tela de Conversas levava 1-2 min).
   const INTEGRACOES = 'in.(clinilink,inovstar)';
   const NEGOCIO = { evt: 'not.' + INTEGRACOES };
-  // fatias: 24-48 h (pequena, é o que a tela de 24 h precisa), 2-8 dias, e de 7 em 7 dias até 62
-  const DIA = 24 * 3_600_000;
-  const marcos = [JANELA_TUDO_MS, 2 * DIA];
+  // fatias menores perto de agora (lidas em paralelo, é o que as telas de 24 h e 7 dias esperam): 24-36 h, 36-48 h, de 2 em 2 dias
+  // até 8 dias, e de 7 em 7 dias até 62 (cada página de 1000 eventos leva ~2 s no Supabase; medido em 05/12/2026)
+  const HORA = 3_600_000, DIA = 24 * HORA;
+  const marcos = [JANELA_TUDO_MS, 36 * HORA, 2 * DIA, 4 * DIA, 6 * DIA];
   for (let d = 8; d * DIA < JANELA_BI_MS; d += 7) marcos.push(d * DIA);
   marcos.push(JANELA_BI_MS);
   const fatias: [string, string][] = marcos.slice(1).map((m, i) => [new Date(agora - m).toISOString(), new Date(agora - marcos[i]).toISOString()]);
@@ -146,7 +147,8 @@ async function carregarDoBanco() {
   const t0 = Date.now();
   const ler = (filtro: Record<string, string>, desde: string, ate?: string, nome = '') => sbLerEmOrdem<L>(TABELA, { filtro, desde, ate, select: 'id,t,dados', max: MAX_MEMORIA })
     .then((r) => { ultimaCarga[nome || desde.slice(5, 10)] = `${r.length}/${Date.now() - t0}ms`; return r; });
-  const pNeg = ler(NEGOCIO, inicioTudo, undefined, 'neg24h');
+  const meio = new Date(agora - JANELA_TUDO_MS / 2).toISOString();
+  const pNeg = Promise.all([ler(NEGOCIO, inicioTudo, meio, 'neg24-12h'), ler(NEGOCIO, meio, undefined, 'neg12h')]).then(([a, b]) => [...a, ...b]);
   const pFalhas = ler({ evt: INTEGRACOES, 'dados->>ok': 'eq.false' }, inicioTudo, undefined, 'falhas').catch(() => [] as L[]);
   const pRuido = ler({ evt: INTEGRACOES, or: '(dados->>ok.is.null,dados->>ok.neq.false)' }, inicioRuido, undefined, 'ruido2h').catch(() => [] as L[]);
   // Carga em etapas: o histórico (fatias de 7 dias, até 62 dias) é lido junto, mas quem pede um período espera só as fatias que o
