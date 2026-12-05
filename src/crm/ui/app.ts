@@ -189,6 +189,14 @@ function identificar() {
   MG.aba = 'controle';
   if (ABAS.some(function (a) { return a.id === hs[0]; })) S.aba = hs[0];
   if (hs[0] === 'fluxo' && /^ns-/.test(hs[1] || '')) S.fluxoTab = 'noshow';
+  /* widget da V2 (?widget=1): só o raio. Não carrega o CRM inteiro na subida nem a cada 45 s (era uma cópia a mais do /estado por aba
+     aberta, pesando no banco): carrega uma vez, quando a pessoa abre o agente. */
+  if (/[?&]embed=1/.test(location.search) && /[?&]widget=1/.test(location.search)) {
+    identificar().then(function () { agConstruir(); });
+    var agAlternarW = agAlternar, carregouW = false;
+    agAlternar = function () { if (!carregouW) { carregouW = true; carregar().catch(function () { carregouW = false; }); } return agAlternarW.apply(this, arguments); };
+    return;
+  }
   identificar().then(function () { return carregar(); }).then(function () {
     agConstruir();
     if (hs[1]) { if (hs[1].indexOf('lead-') === 0) abrirLead(hs[1].slice(5)); else if (itemDef(hs[1])) abrirItem(hs[1]); }

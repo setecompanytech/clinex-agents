@@ -43,7 +43,8 @@ router.use(json({ limit: '2mb' }));
 const FRESCO_MS = 15_000;
 router.use(async (req, _res, next) => {
   const t0 = Date.now(); await pronto(); const t1 = Date.now();
-  if (req.method === 'GET' && idadeDosLeads() < FRESCO_MS) waitUntil(atualizarLeadsDoBanco().catch(() => { /* a próxima tenta de novo */ }));
+  // em segundo plano, relê no máximo a cada 8 s por instância (eram ~3,5 MB do Supabase a cada requisição e o banco ficava lento para todos)
+  if (req.method === 'GET' && idadeDosLeads() < FRESCO_MS) waitUntil(atualizarLeadsDoBanco(8_000).catch(() => { /* a próxima tenta de novo */ }));
   else await atualizarLeadsDoBanco();
   (req as unknown as { tempos: number[] }).tempos = [t0, t1, Date.now()]; next();
 });

@@ -119,11 +119,11 @@ export async function atualizarContas(ttlMs?: number) {
 /** Antes de cada chamada da API: traz do banco os leads que outras instâncias da Vercel mexeram (sem isto, cada uma mostra a sua versão). */
 /** Idade da última conferência com o banco (o banco foi lido na subida ou na última releitura). */
 export const idadeDosLeads = () => idadeDaBase();
-export async function atualizarLeadsDoBanco() {
+export async function atualizarLeadsDoBanco(ttlMs?: number) {
   if (!process.env.VERCEL || !USA_BANCO) return;
   await carregado;
   if (bancoIndisponivel) return;
-  await atualizarLeads(estado);
+  await atualizarLeads(estado, ttlMs);
 }
 
 /** Na resposta de uma escrita, espera o Supabase confirmar antes de devolver ao navegador (a função pode congelar logo depois). */
