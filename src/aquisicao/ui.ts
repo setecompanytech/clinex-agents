@@ -183,7 +183,7 @@ const main = `
 export const paginaFunil = paginaModulo({ titulo: 'Funil de aquisição', modulo: 'receptivo', ativo: 'funil', main, css, scripts: ['/painel/receptivo/funil/app.js'] });
 /** A mesma tela dentro do CRM V2 (Canais de aquisição > Funil de aquisição): sem o menu lateral e o topo do painel, tema vindo da V2. */
 export const paginaFunilEmbutida = paginaModulo({ titulo: 'Funil de aquisição', modulo: 'receptivo', ativo: 'funil', main, agente: false, bodyClass: 'emb',
-  css: css + '.app{display:block}.side,.topo{display:none!important}', scripts: ['/painel/receptivo/funil/embed.js', '/painel/receptivo/funil/app.js'] });
+  css: css + '.app{display:block}.side,.topo{display:none!important}body::before,body::after{display:none!important}html,body,.app,.corpo,main{background:transparent!important;background-image:none!important}', scripts: ['/painel/receptivo/funil/embed.js', '/painel/receptivo/funil/app.js'] });
 export const funilEmbedJs = "(function(){function ap(t){document.documentElement.setAttribute('data-theme',t)}var m=/[?&]tema=(dark|light)/.exec(location.search);if(m){ap(m[1]);document.addEventListener('DOMContentLoaded',function(){ap(m[1])})}window.addEventListener('message',function(e){if(e.origin===location.origin&&e.data&&e.data.clinexEmbed==='tema')ap(e.data.dark?'dark':'light')})})();";
 
 export const funilClienteJs = String.raw`(function () {
