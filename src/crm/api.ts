@@ -37,7 +37,7 @@ import { dadosV2 } from './v2/dados.js';
  */
 const router = Router();
 router.use(json({ limit: '2mb' }));
-router.use(async (_req, _res, next) => { await pronto(); await atualizarLeadsDoBanco(); next(); });
+router.use(async (req, _res, next) => { const t0 = Date.now(); await pronto(); const t1 = Date.now(); await atualizarLeadsDoBanco(); (req as unknown as { tempos: number[] }).tempos = [t0, t1, Date.now()]; next(); });
 
 const achar = (id: string) => estado.leads.find((l) => l.id === id);
 
@@ -91,7 +91,11 @@ router.get('/v2/dados', (req, res) => {
   if (leadsDosOrcamentos(estado, agora).criados + leadsDosNoShow(estado, agora).criados) salvar();
   automatizarTodos(agora);
   const s = req.sessao;
-  res.set('Cache-Control', 'no-store').json(dadosV2(estado, agora, s ? { nome: s.nome, perfil: s.perfil } : null));
+  const t2 = Date.now(); const d = dadosV2(estado, agora, s ? { nome: s.nome, perfil: s.perfil } : null); const t3 = Date.now(); const corpo = JSON.stringify(d);
+  const [a0, a1, a2] = (req as unknown as { tempos?: number[] }).tempos ?? [t2, t2, t2];
+  // de onde vem a demora da tela (medido em produção): pronto, releitura do banco, automações, montagem dos dados, JSON
+  res.set('Server-Timing', `pronto;dur=${a1 - a0}, banco;dur=${a2 - a1}, auto;dur=${t2 - a2}, dados;dur=${t3 - t2}, json;dur=${Date.now() - t3}`);
+  res.set('Cache-Control', 'no-store').type('application/json').send(corpo);
 });
 
 router.get('/analise', (req, res) => {
