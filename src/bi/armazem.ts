@@ -213,6 +213,8 @@ async function carregar() {
  *  atendiam o CRM ou o webhook, e a tela do CRM esperava junto: caso real 05/12/2026). */
 let carregado: Promise<void> | null = null;
 const garantirCarga = () => (carregado ??= carregar());
+/** Começa a carregar em segundo plano (chamado quando alguém abre a V2 ou o BI): a tela de Conversas já encontra tudo pronto. */
+export function aquecerBI() { garantirCarga().catch(() => { /* tenta de novo quando a tela pedir */ }); }
 aoEvento(guardar);
 if (USA_BANCO) setInterval(() => { if (!USA_BANCO) return; sbApagar(TABELA, { t: `lt.${new Date(Date.now() - RETENCAO_MS).toISOString()}` }).catch(() => { /* higiene */ }); }, 24 * 3_600_000).unref();
 

@@ -1,3 +1,4 @@
+import { aquecerBI } from '../bi/armazem.js';
 import { Router } from 'express';
 import { exigirEscrita, exigirModulo, painelAuth } from '../lib/painel-auth.js';
 import api from './api.js';
@@ -72,6 +73,7 @@ const v1 = (req: { query: Record<string, unknown> }, res: import('express').Resp
   res.type('text/html; charset=utf-8').send(embutida ? (req.query.widget === '1' ? paginaWidget : paginaEmbutida) : pagina);
 };
 const v2 = (_req: unknown, res: import('express').Response) => {
+  aquecerBI(); // a V2 tem Conversas e Visão geral aquisição: o BI começa a carregar já, sem segurar esta resposta
   res.setHeader('Cache-Control', 'no-store');
   res.type('text/html; charset=utf-8').send(HTML_V2);
 };

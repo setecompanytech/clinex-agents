@@ -1,3 +1,4 @@
+import { aquecerBI } from './armazem.js';
 import { Router } from 'express';
 import { exigirModulo, painelAuth } from '../lib/painel-auth.js';
 import { montarBI, montarMonitor, PERIODOS, type Fonte, type Periodo } from './fonte.js';
@@ -22,6 +23,7 @@ const CSP = DS_CSP;
 const clientJs = `(function () {\n'use strict';\n${base}\n${charts}\n${app}\n})();`;
 
 router.get('/', (_req, res) => {
+  aquecerBI();
   res.setHeader('Content-Security-Policy', CSP);
   res.type('text/html; charset=utf-8').send(pagina);
 });
@@ -31,6 +33,7 @@ router.get('/app.js', (_req, res) => res.type('application/javascript; charset=u
 // monitor de conversas: /painel/receptivo/bi/conversas (a tela), conversas.js e conversas.json?periodo=24h|7d|30d[&id=atendimento]
 const monitorClienteJs = `(function () {\n'use strict';\n${base}\n${monitorJs}\n})();`;
 router.get('/conversas', (req, res) => {
+  aquecerBI();
   // ?embed=1: dentro do CRM V2 (mesma origem), sem menu e topo
   const embutida = req.query.embed === '1';
   res.setHeader('Content-Security-Policy', embutida ? CSP.replace("frame-ancestors 'none'", "frame-ancestors 'self'") : CSP);

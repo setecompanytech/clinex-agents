@@ -1889,7 +1889,7 @@ function cmodal(){const id=S.cmo;if(id==null)return'';const X=RD[S.per];if(!X||!
    <aside class="cdside"><div class="card"><b class="fl">Resultado</b><div style="margin:6px 0"><span class="pill ${res[1]}">${res[0]}</span></div><p class="sub" style="margin:0">${esc(res[2])}</p></div>
    <div class="card"><b class="fl">Decisões da Amanda</b><ol class="cdl">${dec.map(d=>`<li>${esc(d)}</li>`).join('')||'<li>'+esc(x.etapa||'—')+'</li>'}</ol></div>
    <div class="card"><b class="fl">Origem</b><p class="sub" style="margin:4px 0 0">${esc(x.org)} · primeira mensagem: “${esc(x.first)}”</p></div>
-   <button class="btn pri" data-ccrm type="button">Abrir lead no CRM</button></aside></div></div></div>`}
+   </aside></div></div></div>`}
 function viewConversas(){return`<div class="crumb">Canais de aquisição <span>/</span> <b>Conversas</b></div><div id="convSlot" style="height:640px"></div>`}
 function viewConversasV2(){
   const topo=`<div class="crumb">Canais de aquisição <span>/</span> <b>Conversas</b></div>`+head('Conversas monitoradas','Cada conversa que a Amanda atendeu: quais deram certo, quais não deram e quais ainda estão acontecendo.');
