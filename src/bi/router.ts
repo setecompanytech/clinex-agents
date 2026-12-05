@@ -1,4 +1,4 @@
-import { aquecerBI } from './armazem.js';
+import { aquecerBI, ultimaCarga } from './armazem.js';
 import { Router } from 'express';
 import { exigirModulo, painelAuth } from '../lib/painel-auth.js';
 import { montarBI, montarMonitor, PERIODOS, temposBI, type Fonte, type Periodo } from './fonte.js';
@@ -46,7 +46,7 @@ router.get('/conversas.json', async (req, res) => {
   try {
     for (const k in temposBI) delete temposBI[k];
     const t0 = Date.now(); const corpo = await montarMonitor(periodo, id); temposBI.total = Date.now() - t0;
-    res.setHeader('Server-Timing', Object.entries(temposBI).map(([k, v]) => `${k};dur=${v}`).join(', '));
+    res.setHeader('Server-Timing', Object.entries(temposBI).map(([k, v]) => `${k};dur=${v}`).join(', ')); res.setHeader('X-BI-Carga', JSON.stringify(ultimaCarga));
     res.json(corpo);
   } catch (e) {
     console.error('[bi] falha ao montar o monitor:', (e as Error).message);
@@ -60,7 +60,7 @@ router.get('/dados.json', async (req, res) => {
   try {
     for (const k in temposBI) delete temposBI[k];
     const t0 = Date.now(); const corpo = await montarBI(periodo, fonte); temposBI.total = Date.now() - t0;
-    res.setHeader('Server-Timing', Object.entries(temposBI).map(([k, v]) => `${k};dur=${v}`).join(', '));
+    res.setHeader('Server-Timing', Object.entries(temposBI).map(([k, v]) => `${k};dur=${v}`).join(', ')); res.setHeader('X-BI-Carga', JSON.stringify(ultimaCarga));
     res.json(corpo);
   } catch (e) {
     console.error('[bi] falha ao montar os dados:', (e as Error).message);

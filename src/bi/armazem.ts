@@ -116,6 +116,8 @@ function enviar() {
     .finally(() => { enviando = false; if (pendentes.length && !erroBanco) setTimeout(enviar, 0); });
 }
 
+/** Diagnóstico da última carga (linhas/tempo de cada consulta), exposto no cabeçalho X-BI-Carga das rotas do BI. */
+export const ultimaCarga: Record<string, string> = { instancia: Math.random().toString(36).slice(2, 8) };
 async function carregarDoBanco() {
   const corte = new Date(Date.now() - RETENCAO_MS).toISOString();
   // migração única: tabela vazia e arquivo antigo existente
@@ -137,10 +139,12 @@ async function carregarDoBanco() {
     fatias.push([new Date(Math.max(fim - 7 * 24 * 3_600_000, agora - JANELA_BI_MS)).toISOString(), new Date(fim).toISOString()]);
   }
   type L = { id: number; dados: Evento; t: string };
-  const ler = (filtro: Record<string, string>, desde: string, ate?: string) => sbLerEmOrdem<L>(TABELA, { filtro, desde, ate, select: 'id,t,dados', max: MAX_MEMORIA });
-  const pNeg = ler(NEGOCIO, inicioTudo);
-  const pFalhas = ler({ evt: INTEGRACOES, 'dados->>ok': 'eq.false' }, inicioTudo).catch(() => [] as L[]);
-  const pRuido = ler({ evt: INTEGRACOES, or: '(dados->>ok.is.null,dados->>ok.neq.false)' }, inicioRuido).catch(() => [] as L[]);
+  const t0 = Date.now();
+  const ler = (filtro: Record<string, string>, desde: string, ate?: string, nome = '') => sbLerEmOrdem<L>(TABELA, { filtro, desde, ate, select: 'id,t,dados', max: MAX_MEMORIA })
+    .then((r) => { ultimaCarga[nome || desde.slice(5, 10)] = `${r.length}/${Date.now() - t0}ms`; return r; });
+  const pNeg = ler(NEGOCIO, inicioTudo, undefined, 'neg24h');
+  const pFalhas = ler({ evt: INTEGRACOES, 'dados->>ok': 'eq.false' }, inicioTudo, undefined, 'falhas').catch(() => [] as L[]);
+  const pRuido = ler({ evt: INTEGRACOES, or: '(dados->>ok.is.null,dados->>ok.neq.false)' }, inicioRuido, undefined, 'ruido2h').catch(() => [] as L[]);
   let antigos: L[] = [];
   const pAntigos = Promise.all(fatias.map(([de, ate]) => ler(NEGOCIO, de, ate)))
     .then((lidas) => { antigos = lidas.reverse().flat(); historicoBI = 'completo'; })
@@ -151,6 +155,7 @@ async function carregarDoBanco() {
       historicoBI = 'parcial';
     });
   const [neg, falhas, ruido] = await Promise.all([pNeg, pFalhas, pRuido, pAntigos]);
+  ultimaCarga.total = `${Date.now() - t0}ms`;
   const recentes = [...neg, ...falhas, ...ruido].sort((a, b) => Date.parse(a.t) - Date.parse(b.t));
   const linhas = [...antigos, ...recentes];
   memoria = linhas.map((l) => l.dados);
