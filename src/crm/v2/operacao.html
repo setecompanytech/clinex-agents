@@ -890,8 +890,9 @@ V.hoje=()=>{
 V.funil=()=>{
   /* CRM v2: o Kanban é o Pipelines da V1, embutido e IGUAL (pipelines de Orçamentos e de Agendamentos/No-show, mesmas colunas,
      arrastar, card completo, automações e regras). /painel/crm?embed=1 = a V1 sem o menu e o topo. */
-  const ABAS=mb=>`<div class="tabs" style="margin-bottom:${mb}">${[['kanban','Kanban'],['mov','Visão geral de movimentação'],['exec','Painel executivo'],['log','Log de movimentações'],['relatorio','Relatório'],['executivo','Painel executivo completo']].map(([k,t])=>`<button data-ptab="${k}" class="${S.pipTab===k?'on':''}">${t}</button>`).join('')}</div>`;
-  if(['kanban','log','relatorio','executivo'].includes(S.pipTab)){
+  const ABAS=mb=>`<div class="tabs" style="margin-bottom:${mb}">${[['kanban','Kanban'],['mov','Visão geral de movimentação'],['exec','Painel executivo']].map(([k,t])=>`<button data-ptab="${k}" class="${S.pipTab===k?'on':''}">${t}</button>`).join('')}</div>`;
+  if(!['mov','exec'].includes(S.pipTab))S.pipTab='kanban';
+  if(S.pipTab==='kanban'){
     const abas=ABAS('0');
     return head('Pipeline','Troque entre os pipelines (Orçamentos e Agendamentos/No-show), arraste os cards e abra cada um com o resumo, o histórico, os follow-ups e o envio pelo WhatsApp.','')+abas+`<div id="pipeSlot" style="height:640px"></div>`}
   const q=S.funQ.toLowerCase();const pf=S.pf;const pw=pf.per==='tudo'?null:win(pf.per);
