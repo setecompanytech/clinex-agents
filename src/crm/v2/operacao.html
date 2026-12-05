@@ -1704,7 +1704,7 @@ window.addEventListener('message',e=>{const d=e.data||{};
 function go(v){if(v==='crm'){if(FUNF)FUNF.style.display='none';S.view='crm';try{history.replaceState(null,'','#crm')}catch(_){}document.body.classList.add('crm');crm.removeAttribute('tabindex');return}
   S.view=v;document.body.classList.remove('crm');crm.setAttribute('tabindex','-1');try{history.replaceState(null,'','#'+v)}catch(_){}
   $('#side').classList.remove('open');$('#scrim').classList.remove('on');if(S.ready)ask();renderNav();paint();window.scrollTo(0,0)}
-function renderNav(){$('#nav').innerHTML=NAVI.map(([k,t,i])=>`<button class="nv ${S.view===k?'on':''}" data-go="${k}" type="button" ${S.view===k?'aria-current="page"':''}>${ico(i)}<span>${t}</span></button>`+(k==='canais'&&S.view==='canais'?`<div class="subnav">${SUBS.map(([sk,st])=>`<button class="nv sb ${S.sub===sk?'on':''}" data-sub="${sk}" type="button">${st}</button>`).join('')}</div>`:'')).join('')+
+function renderNav(){widTema();$('#nav').innerHTML=NAVI.map(([k,t,i])=>`<button class="nv ${S.view===k?'on':''}" data-go="${k}" type="button" ${S.view===k?'aria-current="page"':''}>${ico(i)}<span>${t}</span></button>`+(k==='canais'&&S.view==='canais'?`<div class="subnav">${SUBS.map(([sk,st])=>`<button class="nv sb ${S.sub===sk?'on':''}" data-sub="${sk}" type="button">${st}</button>`).join('')}</div>`:'')).join('')+
  `<div class="sp"></div><a class="nv" href="${BASE}assistente" target="_blank" rel="noopener">${ico('bot')}<span>Agente Clinex</span><span class="ext">${ico('ext',14)}</span></a><button class="nv" data-out type="button">${ico('out')}<span>Sair</span></button>`;
  $('#thBtn').innerHTML=`${ico('sun')}<span>${isDark()?'Tema claro':'Tema escuro'}</span>`}
 function toast(t){const el=$('#toast');el.textContent=t;el.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('on'),2200)}
@@ -1930,6 +1930,14 @@ function fmodal(){const M=S.fmo;if(!M)return'';const ps=fppl(M.k,M.n,M.ad);
 const fseg=()=>`<div class="seg" style="margin-bottom:12px"><button data-ft="geral" class="${S.ft!=='camp'&&S.ft!=='site'?'on':''}">Funil de aquisição</button><button data-ft="camp" class="${S.ft==='camp'?'on':''}">Custo por campanha</button><button data-ft="site" class="${S.ft==='site'?'on':''}">Site clinex.com.br</button></div>`;
 /* Funil de aquisição = a tela da V1 (/painel/receptivo/funil) embutida, igualzinha (pedido do usuário 05/12/2026): um iframe só, criado
    uma vez e posicionado sobre #funSlot (recriar a cada paint recarregaria a tela e perderia o período escolhido). */
+/* Agente do CRM (o raio no canto, com alertas e conversa) = o da V1, em TODAS as telas da V2: um iframe da V1 em modo widget.
+   Fechado: só o canto. Painel ou card aberto: o iframe cobre a tela (a V1 avisa por mensagem). */
+const WID=document.createElement('iframe');const WST={a:false,m:false};
+function widBox(){WID.style.cssText=(WST.a||WST.m)?'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:400;background:transparent;color-scheme:normal':'position:fixed;right:0;bottom:0;width:132px;height:132px;border:0;z-index:400;background:transparent;color-scheme:normal'}
+WID.title='Agente do CRM';WID.setAttribute('allowtransparency','true');widBox();WID.src='/painel/crm?embed=1&widget=1&tema='+(document.documentElement.dataset.theme==='dark'?'dark':'light');document.body.appendChild(WID);
+window.addEventListener('message',e=>{if(e.source!==WID.contentWindow)return;const d=e.data||{};if(d.clinexEmbed==='widget')WST.a=!!d.aberto;else if(d.clinexEmbed==='modal')WST.m=!!d.aberto;else return;widBox()});
+const widTema=()=>{try{WID.contentWindow.postMessage({clinexEmbed:'tema',dark:isDark()},location.origin)}catch(_){}};
+WID.addEventListener('load',widTema);
 let FUNF=null;
 function posFun(){const slot=document.getElementById('funSlot');
   if(!slot){if(FUNF)FUNF.style.display='none';return}

@@ -165,6 +165,15 @@ function identificar() {
     if (/^#pipelines/.test(location.hash)) document.documentElement.classList.add('emb-pipe');
     /* aba No-show da Jornada do paciente (V2) = o Fluxo do No-show daqui; as abas Leads/No-show ficam na V2 (não grava no navegador: a V1 normal segue na aba dela) */
     if (/[?&]fluxo=noshow/.test(location.search)) { S.fluxoTab = 'noshow'; document.documentElement.classList.add('emb-fluxo'); }
+    /* ?widget=1: só o agente flutuante (o raio no canto), para a V2 ter o mesmo agente em todas as telas. Avisa a V2 quando o painel
+       abre/fecha (ela aumenta o iframe para a tela toda e volta ao canto); clique fora do painel fecha. */
+    if (/[?&]widget=1/.test(location.search)) {
+      document.documentElement.classList.add('emb-widget');
+      var widA = false;
+      new MutationObserver(function () { var b = document.querySelector('.ag-fab'), a = !!b && b.getAttribute('aria-expanded') === 'true'; if (a !== widA) { widA = a; try { parent.postMessage({ clinexEmbed: 'widget', aberto: a }, location.origin); } catch (e) { /* sem V2 por fora */ } } })
+        .observe(document.body, { attributes: true, subtree: true, childList: true, attributeFilter: ['aria-expanded'] });
+      document.addEventListener('mousedown', function (e) { var t = e.target; if (AG.aberto && t && t.closest && !t.closest('.ag-painel,.ag-fab,.m-fundo')) agAlternar(false); });
+    }
     window.addEventListener('message', function (e) {
       if (e.origin !== location.origin || !e.data || e.data.clinexEmbed !== 'sub' || typeof FV === 'undefined') return;
       if (['kanban', 'log', 'relatorio', 'executivo'].indexOf(e.data.sub) < 0 || FV.sub === e.data.sub) return;
