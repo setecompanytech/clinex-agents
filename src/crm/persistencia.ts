@@ -138,6 +138,7 @@ export async function carregarDoBanco(estado: Estado): Promise<number> {
   if (!sinais) return 0;
   for (const c of COLECOES) {
     const linhas = lidas.get(c.tabela)!;
+    semearDelta(c, linhas);
     // tabela opcional vazia ou inexistente: mantém o que já veio do arquivo ou do backup (e grava depois, se a tabela existir)
     if (c.opcional && !linhas.length) { noBanco.set(c.tabela, new Map()); continue; }
     const objs = linhas.map((r) => c.deLinha(r));
@@ -244,6 +245,62 @@ export function agendarGravacao(estado: Estado) {
 /** Espera tudo o que está pendente (usado em testes e no desligamento). */
 export async function esvaziar(estado: Estado) { if (timer) { clearTimeout(timer); timer = null; } await gravarMudancas(estado); }
 
+// ------------------------------------------------------------------------------------------------ releitura incremental
+/**
+ * As duas tabelas grandes (crm_leads ~1,8 MB e pipeline_card_assignments ~1,5 MB) eram baixadas INTEIRAS a cada releitura, em
+ * cada instância da Vercel: gigabytes por hora e o Supabase ficava lento para todos (caso real 05/12/2026: tabela de 3 KB levando
+ * 10 s). Agora a releitura baixa só uma "impressão" de cada linha (o que muda quando a linha muda) e busca inteiras só as linhas
+ * cuja impressão mudou. A cada 2 min a instância relê tudo, como rede de segurança. O resultado é a MESMA lista de linhas que a
+ * leitura completa daria; a fusão com a memória e as travas seguem iguais.
+ */
+type Delta = { select: string; col: string; fpInteira: (r: Linha) => string; fpFina: (r: Linha) => string };
+const fpJunta = (xs: unknown[]) => xs.map((v) => String(v ?? '')).join('|');
+const DELTA: Record<string, Delta> = {
+  // atualizado_em: default now() no insert e trigger crm_tocar no update (docs/supabase-schema-crm.sql)
+  crm_leads: { select: 'id,atualizado_em', col: 'id', fpInteira: (r) => String(r.atualizado_em ?? ''), fpFina: (r) => String(r.atualizado_em ?? '') },
+  // sem coluna de data: o que muda num card é a coluna, a entrada nela, o status do caso, a recuperação e o status do Clinilink
+  pipeline_card_assignments: {
+    select: 'pipeline_id,card_id,stage_id,entered_at,case_status,manual,recovered_at,origin_status,st:ultimo_snapshot->>status', col: 'card_id',
+    fpInteira: (r) => fpJunta([r.stage_id, r.entered_at, r.case_status, r.manual, r.recovered_at, r.origin_status, (r.ultimo_snapshot as { status?: string } | null)?.status]),
+    fpFina: (r) => fpJunta([r.stage_id, r.entered_at, r.case_status, r.manual, r.recovered_at, r.origin_status, r.st]),
+  },
+};
+const RELEITURA_COMPLETA_MS = 120_000;
+/** Por tabela: quando foi a última leitura completa e, por chave, a impressão e a linha inteira (em texto: a memória mexe nos objetos). */
+const cacheDelta = new Map<string, { em: number; linhas: Map<string, { fp: string; s: string }> }>();
+function semearDelta(c: ColAny, linhas: Linha[]) {
+  const d = DELTA[c.tabela]; if (!d) return;
+  cacheDelta.set(c.tabela, { em: Date.now(), linhas: new Map(linhas.map((r) => [chaveDe(c, r), { fp: d.fpInteira(r), s: JSON.stringify(r) }])) });
+}
+/** Lê uma tabela que muda no atendimento: inteira (tabela pequena, primeira vez ou a cada 2 min) ou só o que mudou. */
+async function lerFresca(c: ColAny): Promise<Linha[]> {
+  const d = DELTA[c.tabela], cache = cacheDelta.get(c.tabela);
+  if (!d || !cache || Date.now() - cache.em > RELEITURA_COMPLETA_MS) {
+    const linhas = await sbLer<Linha>(c.tabela, { ordem: c.ordem });
+    semearDelta(c, linhas);
+    return linhas;
+  }
+  const finas = await sbLer<Linha>(c.tabela, { ordem: c.ordem, select: d.select });
+  const buscar = new Set<string>();
+  for (const f of finas) { const v = cache.linhas.get(chaveDe(c, f)); if (!v || v.fp !== d.fpFina(f)) buscar.add(String(f[d.col])); }
+  const novas = new Map<string, Linha>();
+  const ids = [...buscar];
+  for (let i = 0; i < ids.length; i += 100) {
+    for (const r of await sbLer<Linha>(c.tabela, { filtro: { [d.col]: `in.(${ids.slice(i, i + 100).map((x) => `"${x}"`).join(',')})` } })) novas.set(chaveDe(c, r), r);
+  }
+  const linhas: Linha[] = [];
+  const mapa = new Map<string, { fp: string; s: string }>();
+  for (const f of finas) {
+    const k = chaveDe(c, f), nova = novas.get(k);
+    if (nova) { linhas.push(nova); mapa.set(k, { fp: d.fpInteira(nova), s: JSON.stringify(nova) }); continue; }
+    const v = cache.linhas.get(k);
+    if (v && v.fp === d.fpFina(f)) { linhas.push(JSON.parse(v.s) as Linha); mapa.set(k, v); }
+    // sem a linha inteira (apagada entre as duas leituras): fica de fora, como numa leitura completa feita depois
+  }
+  cacheDelta.set(c.tabela, { em: cache.em, linhas: mapa });
+  return linhas;
+}
+
 let baseLidaEm = 0;
 /** Há quanto tempo a memória foi conferida com o banco (Infinity = nunca). */
 export const idadeDaBase = () => (baseLidaEm ? Date.now() - baseLidaEm : Infinity);
@@ -286,7 +343,7 @@ export async function atualizarLeads(estado: Estado, ttlMs = 1500) {
     try {
       const cols = FRESCAS().filter((c) => !ausentes.has(c.tabela));
       const antesDeLer = escritas;
-      const lidas = await Promise.all(cols.map((c) => sbLer<Linha>(c.tabela, { ordem: c.ordem })));
+      const lidas = await Promise.all(cols.map((c) => lerFresca(c)));
       if (escritas !== antesDeLer) return; // gravamos enquanto líamos: o que veio pode ser anterior à gravação
       if (cols.some((c) => temPendencia(c, estado))) return; // alguém mexeu enquanto lia: tenta de novo na próxima
       cols.forEach((c, k) => {

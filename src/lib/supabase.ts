@@ -81,11 +81,11 @@ export async function diagnosticarSupabase(tabelas: string[]) {
 }
 
 /** Lê a tabela inteira (ou o filtro) em páginas de 1000. `ordem` deve ser estável (ex.: "id"). */
-export async function sbLer<T = Record<string, unknown>>(tabela: string, opc: { filtro?: Record<string, string>; ordem?: string; max?: number } = {}): Promise<T[]> {
+export async function sbLer<T = Record<string, unknown>>(tabela: string, opc: { filtro?: Record<string, string>; ordem?: string; max?: number; select?: string } = {}): Promise<T[]> {
   const todos: T[] = [];
   const max = opc.max ?? Infinity;
   for (let desde = 0; todos.length < max; desde += PAGINA) {
-    const lote = await pedir<T[]>('GET', tabela, { select: '*', ...(opc.filtro ?? {}), ...(opc.ordem ? { order: opc.ordem } : {}), limit: Math.min(PAGINA, max - todos.length), offset: desde });
+    const lote = await pedir<T[]>('GET', tabela, { select: opc.select ?? '*', ...(opc.filtro ?? {}), ...(opc.ordem ? { order: opc.ordem } : {}), limit: Math.min(PAGINA, max - todos.length), offset: desde });
     todos.push(...lote);
     if (lote.length < PAGINA) break;
   }
