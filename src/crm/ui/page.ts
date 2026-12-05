@@ -274,7 +274,7 @@ ${parte_avisos}
 .fv-card-v{display:flex;align-items:center;gap:8px}.fv-card-v b{font:800 15px "Segoe UI Variable Display","Segoe UI"}
 .fv-neg{font-size:10.5px;font-weight:700;padding:1px 7px;border-radius:7px;background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
 .fv-tags{display:flex;flex-wrap:wrap;gap:5px}.fv-tag{font-size:10.5px;padding:1px 7px;border-radius:7px;background:var(--card);border:1px solid var(--line);color:var(--ink2)}
-.fv-tag.un{color:var(--cy)}.fv-tag.st{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 45%,transparent)}
+.fv-tag.un{color:var(--cy)}.fv-chave{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.fv-un{font-size:12px;font-weight:800;padding:2px 9px;border-radius:8px;color:color-mix(in srgb,var(--cy) 70%,var(--ink));background:color-mix(in srgb,var(--cy) 16%,transparent);border:1px solid color-mix(in srgb,var(--cy) 45%,transparent);text-transform:uppercase;letter-spacing:.02em}.fv-data{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;padding:2px 9px;border-radius:8px;color:var(--ink);background:var(--card);border:1px solid var(--line)}.fv-data svg{opacity:.7}.fv-tag.st{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 45%,transparent)}
 .fv-card-r{display:flex;align-items:center;justify-content:space-between;gap:8px}.fv-desde{font-size:11px;color:var(--mut)}
 .avatar.peq{width:22px;height:22px;font-size:10px}
 .fv-atraso{display:flex;gap:5px;align-items:center;font-size:11px;font-weight:700;color:var(--bad)}

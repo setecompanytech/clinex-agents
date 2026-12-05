@@ -173,6 +173,15 @@ function fvColuna(e, ehTopo) {
 function fvMsgTitulo(m) {
   return 'Última: ' + fvQuando(m.ultima) + (m.msg ? ' · Msg ' + m.msg : '') + (m.porIA ? ' · enviada pela IA' : m.peloCrm ? ' · enviada pelo CRM' : ' · registrada pela equipe') + ' · ' + m.n + (m.n === 1 ? ' mensagem no total' : ' mensagens no total');
 }
+/* unidade e data do card em destaque: data do orçamento (Orçamentos), da consulta perdida (No-show) ou de entrada (Leads) */
+function fvChave(c, F) {
+  var s = c.snap, rot = F.dimensao === 'agendamento' ? 'Faltou' : F.dimensao === 'lead' ? 'Entrou' : 'Orçamento';
+  if (!s.unidade && !s.criadoEm) return null;
+  return h('div', { class: 'fv-chave' }, [
+    s.unidade ? h('span', { class: 'fv-un', title: 'Unidade: ' + s.unidade, text: fvUnidadeCurta(s.unidade) }) : null,
+    s.criadoEm ? h('span', { class: 'fv-data', title: rot + ' em ' + qDiaHora(s.criadoEm) }, [ico('calendar', 12), rot + ' ' + qDia(s.criadoEm)]) : null
+  ]);
+}
 function fvCartao(c) {
   var s = c.snap, F = FV.dados.funil;
   var permitido = F.statusPermitidos.indexOf(s.status) >= 0;
@@ -180,10 +189,10 @@ function fvCartao(c) {
     h('div', { class: 'fv-card-t' }, [h('b', { text: s.paciente }), h('span', { class: 'fv-est', title: c.estrelas + ' de 5 estrelas' }, [h('b', { text: '★★★★★'.slice(0, c.estrelas) }), h('i', { text: '★★★★★'.slice(c.estrelas) })])]),
     s.subtitulo ? h('p', { class: 'fv-sub', text: s.subtitulo }) : null,
     h('div', { class: 'fv-card-v' }, [h('b', { text: brl(c.valor) }), c.valorNegociado !== null ? h('span', { class: 'fv-neg', title: 'Valor negociado (substitui o do Clinilink)', text: 'negociado' }) : null]),
+    fvChave(c, F),
     h('div', { class: 'fv-tags' }, [
       c.mensagem ? h('span', { class: 'fv-tag msg' + (c.mensagem.regra ? ' r-msg-' + c.mensagem.regra.id : ''), title: fvMsgTitulo(c.mensagem), text: '✓ Mensagem enviada' + (c.mensagem.regra ? ' - ' + c.mensagem.regra.rotulo : '') }) : null,
       s.codigo ? h('span', { class: 'fv-tag', text: '#' + s.codigo }) : null,
-      s.unidade ? h('span', { class: 'fv-tag un', text: fvUnidadeCurta(s.unidade) }) : null,
       !permitido ? h('span', { class: 'fv-tag st', title: 'Status atual no Clinilink', text: s.status }) : null
     ]),
     fvProximoUi(c),
