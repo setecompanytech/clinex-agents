@@ -58,6 +58,8 @@ router.use('/api', exigirEscrita, api);
  */
 const CSS_EMBED = '<style>.side,.topo,.tela-h>div:first-child,html.emb-pipe .tabs-an,html.emb-fluxo .tabs-an,label.fv-f:has(.seg[aria-label="Recorte"]),button:has(>.cf-rot){display:none!important}.app{display:block!important}.corpo{margin:0!important;padding:0!important}#main,#main.larga{max-width:none!important;margin:0!important;padding:4px 14px 8px!important}html,body,.app,.corpo,#main{background:transparent!important;background-image:none!important}body::before,body::after{display:none!important}html:not(.emb-widget) .ag-fab,html:not(.emb-widget) .ag-painel{display:none!important}html.emb-widget body>*:not(.ag-fab):not(.ag-painel):not(.m-fundo){display:none!important}</style>';
 const paginaEmbutida = pagina.replace('</head>', `${CSS_EMBED}</head>`);
+/** O widget (raio) dentro da V2: a classe já sai no HTML, senão o "Carregando o CRM…" da página aparece no canto até o app.js rodar. */
+const paginaWidget = paginaEmbutida.replace('<html lang="pt-BR">', '<html lang="pt-BR" class="emb-widget">');
 /**
  * Desde 04/12/2026 a V2 é o CRM padrão: /painel/crm abre a V2. A V1 continua inteira, mas fora do menu:
  *   /painel/crm/v1            a V1 de sempre (acesso oculto, só pelo endereço)
@@ -67,7 +69,7 @@ const paginaEmbutida = pagina.replace('</head>', `${CSS_EMBED}</head>`);
 const v1 = (req: { query: Record<string, unknown> }, res: import('express').Response) => {
   const embutida = req.query.embed === '1';
   res.setHeader('Content-Security-Policy', embutida ? CSP.replace("frame-ancestors 'none'", "frame-ancestors 'self'") : CSP);
-  res.type('text/html; charset=utf-8').send(embutida ? paginaEmbutida : pagina);
+  res.type('text/html; charset=utf-8').send(embutida ? (req.query.widget === '1' ? paginaWidget : paginaEmbutida) : pagina);
 };
 const v2 = (_req: unknown, res: import('express').Response) => {
   res.setHeader('Cache-Control', 'no-store');
