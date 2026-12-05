@@ -1934,12 +1934,8 @@ const fseg=()=>`<div class="seg" style="margin-bottom:12px"><button data-ft="ger
    uma vez e posicionado sobre #funSlot (recriar a cada paint recarregaria a tela e perderia o período escolhido). */
 /* Agente do CRM (o raio no canto, com alertas e conversa) = o da V1, em TODAS as telas da V2: um iframe da V1 em modo widget.
    Fechado: só o canto. Painel ou card aberto: o iframe cobre a tela (a V1 avisa por mensagem). */
-const WID=document.createElement('iframe');const WST={a:false,m:false};
-function widBox(){WID.style.cssText=(WST.a||WST.m)?'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:400;background:transparent;color-scheme:normal':'position:fixed;right:0;bottom:0;width:132px;height:132px;border:0;z-index:400;background:transparent;color-scheme:normal'}
-WID.title='Agente do CRM';WID.setAttribute('allowtransparency','true');widBox();WID.src='/painel/crm?embed=1&widget=1&tema='+(document.documentElement.dataset.theme==='dark'?'dark':'light');document.body.appendChild(WID);
-window.addEventListener('message',e=>{if(e.source!==WID.contentWindow)return;const d=e.data||{};if(d.clinexEmbed==='widget')WST.a=!!d.aberto;else if(d.clinexEmbed==='modal')WST.m=!!d.aberto;else return;widBox()});
-const widTema=()=>{try{WID.contentWindow.postMessage({clinexEmbed:'tema',dark:isDark()},location.origin)}catch(_){}};
-WID.addEventListener('load',widTema);
+/* widget do agente (raio) removido da V2 a pedido do usuário em 05/12/2026 */
+const widTema=()=>{};
 /* o funil ocupa tudo: o iframe cresce até a altura do conteúdo (sem rolagem dentro) e, com um painel aberto lá dentro (campanha, lista de
    pessoas), cobre a tela inteira; a V1 avisa por mensagem ({clinexEmbed:'altura'|'modal'}) */
 /* Telas da V1 espelhadas na V2 (um iframe por tela, criado uma vez e posicionado sobre o espaço dela): Funil de aquisição e Conversas

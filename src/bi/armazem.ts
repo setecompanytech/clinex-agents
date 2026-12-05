@@ -28,6 +28,8 @@ const MAX_MEMORIA = 120_000;
  */
 const JANELA_TUDO_MS = 24 * 3_600_000;
 const JANELA_BI_MS = 62 * 24 * 3_600_000;
+/** Ruído das integrações (clinilink/inovstar com sucesso): só as últimas 2 h entram na subida; depois chega pela atualização. */
+const JANELA_RUIDO_MS = 2 * 3_600_000;
 const ehRuido = (e: Evento) => (e.evt === 'clinilink' || e.evt === 'inovstar') && (e as { ok?: unknown }).ok !== false;
 /** Passou do teto: primeiro tira os técnicos antigos (mais de 24 h); só se ainda passar, corta os mais antigos. */
 function podar() {
@@ -123,27 +125,29 @@ async function carregarDoBanco() {
   }
   const agora = Date.now();
   const inicioTudo = new Date(agora - JANELA_TUDO_MS).toISOString();
-  // últimas 24 h: tudo (os mais recentes primeiro, com limite), depois inverte para ficar em ordem de tempo
-  const recentes = (await sbLer<{ dados: Evento; t: string }>(TABELA, { filtro: { t: `gte.${inicioTudo}` }, ordem: 't.desc', max: MAX_MEMORIA })).reverse();
-  // antes disso: só eventos de negócio e falhas, em fatias de 7 dias lidas em paralelo (a subida não fica 60 páginas em fila)
-  let antigos: { dados: Evento; t: string }[] = [];
-  try {
-    const fatias: [string, string][] = [];
-    for (let fim = agora - JANELA_TUDO_MS; fim > agora - JANELA_BI_MS; fim -= 7 * 24 * 3_600_000) {
-      fatias.push([new Date(Math.max(fim - 7 * 24 * 3_600_000, agora - JANELA_BI_MS)).toISOString(), new Date(fim).toISOString()]);
-    }
-    const lidas = await Promise.all(fatias.map(([de, ate]) => sbLer<{ dados: Evento; t: string }>(TABELA, {
-      filtro: { and: `(t.gte."${de}",t.lt."${ate}")`, or: '(evt.not.in.(clinilink,inovstar),dados->>ok.eq.false)' }, ordem: 't.asc', max: MAX_MEMORIA,
-    })));
-    antigos = lidas.reverse().flat();
-    historicoBI = 'completo';
-  } catch (err) {
-    // se o filtro falhar, volta ao jeito antigo (os mais recentes de qualquer tipo) para o BI não ficar sem nada
-    console.error(`[bi] não consegui ler o histórico filtrado (${(err as Error).message}); usando os eventos mais recentes.`);
-    antigos = (await sbLer<{ dados: Evento; t: string }>(TABELA, { filtro: { t: `gte.${corte}` }, ordem: 't.desc', max: MAX_MEMORIA - recentes.length }))
-      .filter((l) => l.t < inicioTudo).reverse();
-    historicoBI = 'parcial';
+  const inicioRuido = new Date(agora - JANELA_RUIDO_MS).toISOString();
+  const NEGOCIO = '(evt.not.in.(clinilink,inovstar),dados->>ok.eq.false)';
+  // Tudo em paralelo e sem o ruído das integrações (clinilink/inovstar com sucesso = ~94% do volume, ~20 mil por dia): antes a subida
+  // baixava as últimas 24 h INTEIRAS, página por página, e a tela de Conversas levava mais de 1 min (caso real 05/12/2026).
+  //  - últimas 24 h: só eventos de negócio e falhas;  - últimas 2 h: também o ruído (saúde das integrações);  - até 62 dias: fatias de 7 dias.
+  const fatias: [string, string][] = [];
+  for (let fim = agora - JANELA_TUDO_MS; fim > agora - JANELA_BI_MS; fim -= 7 * 24 * 3_600_000) {
+    fatias.push([new Date(Math.max(fim - 7 * 24 * 3_600_000, agora - JANELA_BI_MS)).toISOString(), new Date(fim).toISOString()]);
   }
+  type L = { dados: Evento; t: string };
+  const pNeg = sbLer<L>(TABELA, { filtro: { t: `gte.${inicioTudo}`, or: NEGOCIO }, ordem: 't.asc', max: MAX_MEMORIA });
+  const pRuido = sbLer<L>(TABELA, { filtro: { t: `gte.${inicioRuido}`, evt: 'in.(clinilink,inovstar)', and: '(or(dados->>ok.is.null,dados->>ok.neq.false))' }, ordem: 't.asc', max: MAX_MEMORIA });
+  let antigos: L[] = [];
+  const pAntigos = Promise.all(fatias.map(([de, ate]) => sbLer<L>(TABELA, { filtro: { and: `(t.gte."${de}",t.lt."${ate}")`, or: NEGOCIO }, ordem: 't.asc', max: MAX_MEMORIA })))
+    .then((lidas) => { antigos = lidas.reverse().flat(); historicoBI = 'completo'; })
+    .catch(async (err) => {
+      // se o filtro falhar, volta ao jeito antigo (os mais recentes de qualquer tipo) para o BI não ficar sem nada
+      console.error(`[bi] não consegui ler o histórico filtrado (${(err as Error).message}); usando os eventos mais recentes.`);
+      antigos = (await sbLer<L>(TABELA, { filtro: { t: `gte.${corte}` }, ordem: 't.desc', max: MAX_MEMORIA })).filter((l) => l.t < inicioTudo).reverse();
+      historicoBI = 'parcial';
+    });
+  const [neg, ruido] = await Promise.all([pNeg, pRuido.catch(() => [] as L[]), pAntigos]);
+  const recentes = [...neg, ...ruido].sort((a, b) => Date.parse(a.t) - Date.parse(b.t));
   const linhas = [...antigos, ...recentes];
   memoria = linhas.map((l) => l.dados);
   podar();
