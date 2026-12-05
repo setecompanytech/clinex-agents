@@ -566,7 +566,9 @@ function desenharGeral() {
   if (d.aviso) { app.appendChild(h('div', { class: 'faixa' }, [ico('alert', 16), h('span', { text: 'O painel está sem o Supabase configurado.' })])); meta.textContent = ''; return; }
   meta.textContent = textoPeriodo(d.desde, d.ate) + ' · cada etapa conta no dia em que aconteceu · atualizado às ' + qHora(d.geradoEm);
   meta.title = 'Mensagem no dia em que chegou, agendamento no dia em que foi agendado, pagamento no dia do pagamento, consulta no dia da consulta.';
-  if (d.avisoClinilink) app.appendChild(h('div', { class: 'faixa' }, [ico('alert', 16), h('span', { text: d.avisoClinilink })]));
+  // o aviso de "consulta completa do Clinilink não respondeu" não aparece mais na tela (pedido em 05/12): o funil usa o caminho alternativo
+  // em silêncio; o motivo continua em d.avisoClinilink para diagnóstico.
+  if (d.avisoClinilink) console.warn('[funil] ' + d.avisoClinilink);
   var t = d.total;
   if (!t.pessoas && !t.agendaram && !t.pagaram && !t.atendidos) { app.appendChild(h('section', { class: 'cartao' }, vazio('Nenhuma conversa de anúncio neste período.', 'Toda conversa que chega pelo anúncio da Meta (Facebook, Instagram, Status) aparece aqui com a etiqueta AD da Inovstar.'))); return; }
   // cada card abre a lista de quem entra nele (nome, número, anúncio e o que agendou)
