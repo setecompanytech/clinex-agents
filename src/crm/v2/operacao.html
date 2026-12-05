@@ -1701,7 +1701,7 @@ window.addEventListener('message',e=>{const d=e.data||{};
   else if(d.clinex==='theme'){document.documentElement.dataset.theme=d.dark?'dark':'light';renderNav()}});
 
 /* ---------- navegação ---------- */
-function go(v){if(v==='crm'){S.view='crm';try{history.replaceState(null,'','#crm')}catch(_){}document.body.classList.add('crm');crm.removeAttribute('tabindex');return}
+function go(v){if(v==='crm'){if(FUNF)FUNF.style.display='none';S.view='crm';try{history.replaceState(null,'','#crm')}catch(_){}document.body.classList.add('crm');crm.removeAttribute('tabindex');return}
   S.view=v;document.body.classList.remove('crm');crm.setAttribute('tabindex','-1');try{history.replaceState(null,'','#'+v)}catch(_){}
   $('#side').classList.remove('open');$('#scrim').classList.remove('on');if(S.ready)ask();renderNav();paint();window.scrollTo(0,0)}
 function renderNav(){$('#nav').innerHTML=NAVI.map(([k,t,i])=>`<button class="nv ${S.view===k?'on':''}" data-go="${k}" type="button" ${S.view===k?'aria-current="page"':''}>${ico(i)}<span>${t}</span></button>`+(k==='canais'&&S.view==='canais'?`<div class="subnav">${SUBS.map(([sk,st])=>`<button class="nv sb ${S.sub===sk?'on':''}" data-sub="${sk}" type="button">${st}</button>`).join('')}</div>`:'')).join('')+
@@ -1927,44 +1927,20 @@ function fmodal(){const M=S.fmo;if(!M)return'';const ps=fppl(M.k,M.n,M.ad);
   ${M.k==='na'?naSum(ps):''}
   ${Object.keys(chs).length?`<div class="fmch">${Object.entries(FCH).map(([k,[nm,col,ic]])=>`<div class="card fmc ${chs[k]?'':'off'}"><i class="fci" style="background:${col}">${ic}</i><div><b>${nm}</b><div><span class="fb">${chs[k]||0}</span> mensagens</div><em>${chs[k]?'pessoas que vieram por aqui':'nenhuma pessoa'}</em></div></div>`).join('')}</div>`:''}
   <div class="tw"><table><thead><tr><th>Pessoa</th><th>Anúncio</th><th>Agendamento</th><th>Motivo e onde parou</th><th>Valor</th><th>Pagamento</th><th>Consulta</th></tr></thead><tbody>${ps.map(x=>`<tr><td><b>${esc(x.nm)}</b><div class="sub">${esc(x.ph)}</div><div class="sub">${x.h}</div></td><td>${esc(x.ad||'')}<div class="sub">${FCH[x.ch][0]}</div></td><td>${x.stt==='na'?'<span class="pill r2">Não agendou</span>':`<span class="pill r">Agendou</span>${x.serv?`<div><b>${esc(x.serv)}</b></div>`:''}${x.dag?`<div class="sub">consulta ${x.dag}</div>`:''}`}</td><td>${x.stt==='na'?`<b>${esc(x.mt)}</b><div class="sub">${esc(x.stop)}</div>${x.last?`<div class="sub">Última mensagem: “${esc(x.last.slice(0,120))}”</div>`:''}`:'—'}</td><td>${x.valor?fm$(x.valor):'—'}</td><td>${x.stt==='pg'||x.stt==='at'?'Pagou'+(x.pago?' '+fm$(x.pago):''):'—'}</td><td>${x.stt==='at'?'Atendido':'—'}</td></tr>`).join('')||'<tr><td colspan="7" class="sub">Ninguém nesta lista no período.</td></tr>'}</tbody></table></div></div></div>`}
-const fseg=()=>`<div class="seg" style="margin-bottom:12px"><button data-ft="geral" class="${S.ft!=='camp'&&S.ft!=='site'?'on':''}">Visão geral (anúncios)</button><button data-ft="camp" class="${S.ft==='camp'?'on':''}">Por campanha</button></div>`.replace('Por campanha</button>','Por campanha</button><button data-ft="site" class="'+(S.ft==='site'?'on':'')+'">Site clinex.com.br</button>');
+const fseg=()=>`<div class="seg" style="margin-bottom:12px"><button data-ft="geral" class="${S.ft!=='camp'&&S.ft!=='site'?'on':''}">Funil de aquisição</button><button data-ft="camp" class="${S.ft==='camp'?'on':''}">Custo por campanha</button><button data-ft="site" class="${S.ft==='site'?'on':''}">Site clinex.com.br</button></div>`;
+/* Funil de aquisição = a tela da V1 (/painel/receptivo/funil) embutida, igualzinha (pedido do usuário 05/12/2026): um iframe só, criado
+   uma vez e posicionado sobre #funSlot (recriar a cada paint recarregaria a tela e perderia o período escolhido). */
+let FUNF=null;
+function posFun(){const slot=document.getElementById('funSlot');
+  if(!slot){if(FUNF)FUNF.style.display='none';return}
+  if(!FUNF){FUNF=document.createElement('iframe');FUNF.title='Funil de aquisição';FUNF.src='/painel/receptivo/funil?embed=1&tema='+(isDark()?'dark':'light');FUNF.style.cssText='position:absolute;border:0;background:transparent;z-index:5;display:none';document.body.appendChild(FUNF)}
+  const top0=slot.getBoundingClientRect().top;slot.style.height=Math.max(560,innerHeight-Math.max(top0,0)-12)+'px';const r=slot.getBoundingClientRect();
+  Object.assign(FUNF.style,{display:'block',left:(r.left+scrollX)+'px',top:(r.top+scrollY)+'px',width:r.width+'px',height:r.height+'px'});
+  try{FUNF.contentWindow.postMessage({clinexEmbed:'tema',dark:isDark()},location.origin)}catch(_){}}
+window.addEventListener('resize',()=>posFun());window.addEventListener('scroll',()=>{if(FUNF&&FUNF.style.display!=='none')posFun()},{passive:true});
 const fper=()=>{const[de,ate]=janelaFunil(S.fp);return`<div class="card fper"><div class="seg">${FPER.map(([k,t])=>`<button data-fp="${k}" class="${S.fp===k?'on':''}">${t}</button>`).join('')}</div><label>De <input id="fde" type="date" value="${de}"></label><label>Até <input id="fate" type="date" value="${ate}"></label><button class="btn" data-fupd type="button">Aplicar</button></div>`};
 function viewFunil(){if(S.ft==='site')return viewSite();if(S.ft==='camp')return viewCamp();
-  const FD=fdata();if(!FD)return`<div class="crumb">Canais de aquisição <span>/</span> <b>Funil de aquisição</b></div>`+fseg()+fper()+carregando(RG[chaveFunil()]&&RG[chaveFunil()].erro);
-  const {ads,T}=FD;const[fde,fate]=janelaFunil(S.fp);const fdd=x=>x.split('-').reverse().join('/');const conv=T.m?Math.round(T.ag/T.m*1000)/10:0;const naP=T.m?(T.na/T.m*100):0;const proj=T.pj,ef=T.ef;
-  const per=FPER.find(x=>x[0]===S.fp)||FPER[0];
-  const card=(c,l,v,sub,extra,k,n)=>`<div class="card fk" style="--fk:${c}"><b class="fl">${l}</b><div class="fv">${v}</div><div class="sub">${sub}</div>${extra||''}<button class="flk" type="button" data-fk="${k}" data-n="${n}">Ver quem →</button></div>`;
-  const bars=[['1. Vieram do anúncio e mandaram mensagem',T.m,T.m?100:0,''],[`2. Agendamentos (${fInt(T.ag)} conversas)`,T.agc,T.m?T.ag/T.m*100:0,conv],['3. Pagaram na clínica',T.pg,T.ag?T.pg/T.ag*100:0,''],['4. Atendidos pelo médico',T.at,T.pg?T.at/T.pg*100:0,'']];
-  const bmx=Math.max(T.m,1);
-  return`<div class="crumb">Canais de aquisição <span>/</span> <b>Funil de aquisição</b></div><div class="top"><div style="display:flex;gap:12px;align-items:center"><button class="ibtn burger" data-burger aria-label="Abrir menu">${ico('menu')}</button><div><h1>Funil de aquisição</h1><p class="sub">Quem veio dos anúncios até a consulta: mensagem, agendamento, pagamento e atendimento pelo médico. Visão geral de todos os anúncios ou por campanha.</p></div></div><div class="tools"><button class="btn" data-fupd type="button">⟳ Atualizar</button></div></div>
-  ${fseg()}
-  ${fper()}
-  <p class="sub" style="margin:10px 0 16px">${fde===fate?fdd(fde):fdd(fde)+" a "+fdd(fate)} · cada etapa conta no dia em que aconteceu · atualizado às ${hhmm(FD.em||new Date())} <span style="float:right"><i class="dot"></i> Ao vivo</span></p>
-  <div class="fgrid">${card('var(--rec)','Mandaram mensagem',fInt(T.m),'vieram do anúncio','','m',T.m)}${card('var(--ok)','Agendaram',`${fInt(T.agc)} <small>agendamentos</small>`,fInt(T.ag)+' conversas agendaram',`<div class="fconv">${fP(conv)} de conversão (${T.ag} de ${T.m})</div>`,'ag',T.agc)}${card('var(--acc)','Não agendaram',fInt(T.na),fP(naP)+' das conversas','','na',T.na)}${card('#7c3aed','Pagaram na clínica',fInt(T.pg),'no dia do pagamento','','pg',T.pg)}${card('#0e9f8e','Atendidos pelo médico',fInt(T.at),'no dia da consulta','','at',T.at)}</div>
-  <div class="g2"><div class="card sec"><b class="fl">Projeção de receita</b><div class="fbig">${fm$(proj)}</div><p class="sub" style="margin:0">valor do que foi agendado no período · ${fInt(T.agc)} agendamento(s)</p></div><div class="card sec"><b class="fl">Receita efetivada</b><div class="fbig">${fm$(ef)}</div><p class="sub" style="margin:0 0 8px">faturado no Clinilink no período · ${proj?Math.min(100,Math.round(ef/proj*100)):0}% da projeção</p><div class="bar"><i style="width:${Math.min(100,proj?ef/proj*100:0)}%;background:var(--ok)"></i></div></div></div>
-  <section class="card sec aqsec"><h3>Funil geral dos anúncios</h3><p class="sub" style="margin:0 0 14px">Cada etapa conta no dia em que aconteceu no período escolhido (quem agendou hoje pode ter escrito antes). Não agendaram: ${fInt(T.na)} das conversas do período.</p>
-   ${cvs(4*66+8,el=>funnelC(el,[['Vieram do anúncio e mandaram mensagem',T.m,'100%'],['Agendaram · '+fInt(T.ag)+' conversas',T.agc,fP(T.m?T.ag/T.m*100:0)+' das mensagens'],['Pagaram na clínica',T.pg,fP(T.m?T.pg/T.m*100:0)+' das mensagens'],['Atendidos pelo médico',T.at,fP(T.m?T.at/T.m*100:0)+' das mensagens']]))}<p class="sub" style="margin:10px 0 0">Pagamentos e atendimentos contam no dia em que acontecem, por isso podem ser maiores que os agendamentos do mesmo dia.</p></section>
-  <section class="card sec aqsec"><h3>${S.ft==='camp'?'Por campanha':'Por anúncio'}</h3><p class="sub" style="margin:0 0 10px">Mesma regra: mensagens pelo dia em que chegaram, agendamentos pelo dia do agendamento. Clique num ${S.ft==='camp'?'item':'anúncio'} para ver cada pessoa.</p>
-   <div class="tw"><table class="ftab"><thead><tr><th>${S.ft==='camp'?'Campanha':'Anúncio'}</th><th>Mensagens</th><th>Agendaram</th><th>Não agend.</th><th>Conversão</th><th>Pagaram</th><th>Atendidos</th><th>Projeção</th><th>Efetivado</th></tr></thead><tbody>${ads.map((a,i)=>{const cv=a.m?Math.round(a.ag/a.m*100):0;return`<tr data-fad="${i}" class="clk"><td><b>${esc(a.n)}</b><div>${a.tag!=='campanha'?`<span class="ftag">${a.tag}</span>`:''}${fch(a.ch)}</div></td><td class="b1">${fInt(a.m)}</td><td class="${a.ag?'g1':'z'}">${fInt(a.ag)}${a.ag?`<div class="sub">${a.agc} ag.</div>`:''}</td><td class="r1">${fInt(a.na)}</td><td><b style="color:${cv>=40?'var(--ok)':cv?'var(--acc)':'var(--acc)'}">${cv}%</b><span class="mini"><i style="width:${Math.min(100,cv)}%"></i></span></td><td class="${a.pg?'':'z'}">${fInt(a.pg)}</td><td class="${a.at?'':'z'}">${fInt(a.at)}</td><td>${a.pj?fm$(a.pj):'—'}</td><td>${a.ef?fm$(a.ef):'—'}</td></tr>`}).join('')}<tr class="tot"><td><b>Total</b></td><td class="b1">${fInt(T.m)}</td><td class="g1">${fInt(T.ag)}<div class="sub">${T.agc} ag.</div></td><td class="r1">${fInt(T.na)}</td><td><b>${Math.round(conv)}%</b></td><td>${fInt(T.pg)}</td><td>${fInt(T.at)}</td><td>${fm$(T.pj)}</td><td>${fm$(T.ef)}</td></tr></tbody></table></div></section>`+fmodal()}
-
-const headS=(t,x)=>head(t,x).replace(/<div class="tools">[\s\S]*$/,'</div>');
-/* ---------- Campanhas reais: custo por etapa do funil (aquisicao_campanhas + /custos.json) ---------- */
-const CUST={};
-const jsend=(m,u,b)=>fetch(u,{method:m,credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify(b||{})}).then(r=>r.json().catch(()=>({})).then(j=>{if(!r.ok)throw new Error(j.mensagem||('erro '+r.status));return j}));
-function carregarCustos(){if(CUST.carregando)return;CUST.carregando=true;CUST.erro=null;
-  jget('/painel/receptivo/funil/custos.json').then(d=>{Object.assign(CUST,{ok:true,d,em:new Date()})}).catch(e=>{CUST.erro=e.message}).then(()=>{CUST.carregando=false;paint()})}
-const cR=v=>v==null?'—':fm$(v);
-const nT=t=>String(t||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
-/* investimento e custo vindos das campanhas cadastradas (Funil de aquisição > Por campanha) */
-function custoInfo(){if(!CUST.ok){if(!CUST.carregando&&!CUST.erro)carregarCustos();return null}
-  const L=CUST.d.campanhas||[];const inv=L.reduce((t,x)=>t+(x.investimento||0),0);const ag=L.reduce((t,x)=>t+(x.totais.agendaram||0),0);const porAd={};
-  L.forEach(x=>(x.campanha.anuncios||[]).forEach(t=>{porAd[nT(t)]=x}));return{inv,ag,cpa:inv&&ag?inv/ag:null,porAd,n:L.length}}
-function adCusto(x){const C=custoInfo();if(!C)return['…','…'];const c=C.porAd[nT(x.n)];
-  if(!c)return['<span class="sub">sem campanha</span>','<span class="sub">vincule em Por campanha</span>'];
-  return[`<b>${c.investimento?fm$(c.investimento):'—'}</b><div class="sub">campanha ${esc(c.campanha.nome)}</div>`,`<b>${cR(c.custos.agendamento)}</b><div class="sub">da campanha</div>`]}
-const CANAL={meta:'Meta (Facebook/Instagram)',google:'Google',tiktok:'TikTok',outro:'Outro'};
-const STC={ativa:['Ativa','r'],pausada:['Pausada','r2'],encerrada:['Encerrada','n']};
-const ddmmA=s=>s?s.split('-').reverse().join('/'):'';
+  return`<div class="crumb">Canais de aquisição <span>/</span> <b>Funil de aquisição</b></div>`+fseg()+'<div id="funSlot" style="height:640px"></div>'}
 function viewCamp(){
   const top=`<div class="crumb">Canais de aquisição <span>/</span> <b>Funil de aquisição</b></div>`+headS('Funil de aquisição','Custo de cada etapa do funil por campanha: valor investido ÷ pessoas que chegaram na etapa.')+fseg();
   if(!CUST.ok){if(!CUST.carregando&&!CUST.erro)carregarCustos();return top+carregando(CUST.erro)}
@@ -2104,7 +2080,7 @@ function viewUsuarios(){return head('Usuários','Quem acessa o painel e com qual
    <p class="note">Esta tela segue como está hoje no sistema; aqui está só como lugar no menu.</p></section>`}
 
 function paint(){if(S.view==='crm')return;INST.forEach(c=>{try{c.destroy()}catch(_){}});INST=[];CH=[];const p=$('#page');
-  cpGuardar();p.innerHTML=S.view==='home'?viewHome():S.view==='canais'?viewCanais():viewUsuariosReal();
+  cpGuardar();p.innerHTML=S.view==='home'?viewHome():S.view==='canais'?viewCanais():viewUsuariosReal();posFun();
   if(window.Chart)CH.forEach(f=>{try{INST.push(f())}catch(e){console.error(e)}})}
 
 /* ---------- eventos ---------- */

@@ -6,7 +6,7 @@ import { codigoValido, gerarCodigo, listarCampanhas, MENSAGEM_PADRAO, novaId, NU
 import { montarFunil } from './funil.js';
 import { custosDasCampanhas, limparCacheCustos } from './custos.js';
 import { importarConversasDeAnuncio, montarFunilGeral, sincronizarConfirmacoes } from './geral.js';
-import { funilClienteJs, paginaFunil } from './ui.js';
+import { funilClienteJs, funilEmbedJs, paginaFunil, paginaFunilEmbutida } from './ui.js';
 
 /**
  * Painel > Agente receptivo > Funil de aquisição (/painel/receptivo/funil).
@@ -28,10 +28,13 @@ function periodoDaQuery(q: Record<string, unknown>, hoje: string): { desde: stri
 }
 const base = (req: Request) => `${String(req.headers['x-forwarded-proto'] ?? req.protocol).split(',')[0]}://${req.headers['x-forwarded-host'] ?? req.get('host')}`;
 
-router.get('/', (_req, res) => {
-  res.setHeader('Content-Security-Policy', DS_CSP);
-  res.type('text/html; charset=utf-8').send(paginaFunil);
+router.get('/', (req, res) => {
+  // ?embed=1: dentro do CRM V2 (mesma origem), sem menu e topo
+  const embutida = req.query.embed === '1';
+  res.setHeader('Content-Security-Policy', embutida ? DS_CSP.replace("frame-ancestors 'none'", "frame-ancestors 'self'") : DS_CSP);
+  res.type('text/html; charset=utf-8').send(embutida ? paginaFunilEmbutida : paginaFunil);
 });
+router.get('/embed.js', (_req, res) => res.type('application/javascript; charset=utf-8').send(funilEmbedJs));
 router.get('/app.js', (_req, res) => res.type('application/javascript; charset=utf-8').send(funilClienteJs));
 
 router.get('/dados.json', async (req, res) => {
