@@ -161,6 +161,7 @@ const main = `
   <div class="seg fn-visoes" role="group" aria-label="Visão">
     <button type="button" data-visao="geral" aria-pressed="true">Visão geral (anúncios)</button>
     <button type="button" data-visao="campanhas" aria-pressed="false">Por campanha</button>
+    <button type="button" data-visao="site" aria-pressed="false">Site clinex.com.br</button>
   </div>
   <div class="fn-periodo" role="group" aria-label="Período analisado">
     <div class="seg" id="per-atalhos">
@@ -184,7 +185,7 @@ export const paginaFunil = paginaModulo({ titulo: 'Funil de aquisição', modulo
 /** A mesma tela dentro do CRM V2 (Canais de aquisição > Funil de aquisição): sem o menu lateral e o topo do painel, tema vindo da V2. */
 export const paginaFunilEmbutida = paginaModulo({ titulo: 'Funil de aquisição', modulo: 'receptivo', ativo: 'funil', main, agente: false, bodyClass: 'emb',
   css: css + '.app{display:block}.side,.topo{display:none!important}body::before,body::after{display:none!important}html,body,.app,.corpo,main{background:transparent!important;background-image:none!important}', scripts: ['/painel/receptivo/funil/embed.js', '/painel/receptivo/funil/app.js'] });
-export const funilEmbedJs = "(function(){function ap(t){document.documentElement.setAttribute('data-theme',t)}var m=/[?&]tema=(dark|light)/.exec(location.search);if(m){ap(m[1]);document.addEventListener('DOMContentLoaded',function(){ap(m[1])})}window.addEventListener('message',function(e){if(e.origin===location.origin&&e.data&&e.data.clinexEmbed==='tema')ap(e.data.dark?'dark':'light')})})();";
+export const funilEmbedJs = "(function(){function ap(t){document.documentElement.setAttribute('data-theme',t)}var m=/[?&]tema=(dark|light)/.exec(location.search);if(m){ap(m[1]);document.addEventListener('DOMContentLoaded',function(){ap(m[1])})}window.addEventListener('message',function(e){if(e.origin===location.origin&&e.data&&e.data.clinexEmbed==='tema')ap(e.data.dark?'dark':'light')})var ab=false;function av(m){try{parent.postMessage(m,location.origin)}catch(e){}}document.addEventListener('DOMContentLoaded',function(){new MutationObserver(function(){var a=!!document.querySelector('.m-fundo');if(a!==ab){ab=a;av({clinexEmbed:'modal',aberto:a})}}).observe(document.body,{childList:true,subtree:true});var ul=0;function alt(){var x=Math.ceil(document.documentElement.scrollHeight);if(Math.abs(x-ul)>4){ul=x;av({clinexEmbed:'altura',h:x})}}new ResizeObserver(alt).observe(document.body);alt()});})();";
 
 export const funilClienteJs = String.raw`(function () {
 'use strict';
@@ -217,7 +218,7 @@ function carregar() {
   var meta = document.getElementById('meta'), app = document.getElementById('app');
   meta.textContent = 'Carregando…'; app.classList.add('carregando');
   return api('GET', '/painel/receptivo/funil/dados.json?' + qsPeriodo())
-    .then(function (d) { FN.d = d; desenhar(); })
+    .then(function (d) { FN.d = d; if (VIVO_VISAO() === 'site') desenharSite(); else desenhar(); })
     .catch(function (e) { meta.textContent = 'Não consegui carregar: ' + e.message; })
     .then(function () { app.classList.remove('carregando'); });
 }
@@ -275,6 +276,37 @@ function desenhar() {
     h('tbody', null, linhas)
   ]));
   app.appendChild(h('div', { class: 'g12' }, blocoCartao('Campanhas', 'Clique numa campanha para ver o funil, os leads e os links do anúncio.', tabela, 12)));
+}
+
+/* ------------------------------------------------------------------ site clinex.com.br (vinda da V2 em 05/12) */
+function desenharSite() {
+  var d = FN.d, app = limpar(document.getElementById('app')), avisos = limpar(document.getElementById('avisos')), meta = document.getElementById('meta');
+  if (d.aviso) { avisos.appendChild(faixaSql(d)); meta.textContent = ''; return; }
+  meta.textContent = 'Quem chegou ao site pelos links rastreados das campanhas · ' + textoPeriodo(PER.de, PER.ate) + ' · atualizado às ' + qHora(new Date().toISOString());
+  var L = d.campanhas || [], t = {};
+  ['cliques', 'cliquesSite', 'visitasSite', 'cliquesSiteParaWhats', 'leadsSite', 'leads', 'agendaram'].forEach(function (k) { t[k] = L.reduce(function (s, x) { return s + (Number(x.metricas[k]) || 0); }, 0); });
+  app.appendChild(h('div', { class: 'kpis fn-kpis' }, [
+    kpi2({ rotulo: 'Cliques no anúncio', valor: inteiro(t.cliques), sub: 'nos links das campanhas' }),
+    kpi2({ rotulo: 'Foram para o site', valor: inteiro(t.cliquesSite), sub: porc(t.cliquesSite, t.cliques) + ' dos cliques' }),
+    kpi2({ rotulo: 'Visitas registradas', valor: inteiro(t.visitasSite), sub: 'o rastreador do site registrou' }),
+    kpi2({ rotulo: 'Do site para o WhatsApp', valor: inteiro(t.cliquesSiteParaWhats), sub: porc(t.cliquesSiteParaWhats, t.visitasSite) + ' das visitas' }),
+    kpi2({ rotulo: 'Leads pelo site', valor: inteiro(t.leadsSite), sub: porc(t.leadsSite, t.leads) + ' de todos os leads' }),
+    kpi2({ rotulo: 'Agendaram', valor: inteiro(t.agendaram), sub: 'todas as origens' })
+  ]));
+  if (!L.length) { app.appendChild(h('section', { class: 'cartao' }, vazio('Nenhuma campanha ainda.', 'O site só é medido pelos links rastreados das campanhas.'))); return; }
+  var linhas = L.map(function (x) {
+    var c = x.campanha, m = x.metricas;
+    return h('tr', { class: 'clic', tabindex: '0', onclick: function () { abrirCampanha(c.id); }, onkeydown: function (e) { if (e.key === 'Enter') abrirCampanha(c.id); } }, [
+      h('td', null, h('div', { class: 'fn-nome' }, [h('b', { text: c.nome }), h('small', { text: c.codigo })])),
+      h('td', { class: 'num', text: inteiro(m.cliques) }), h('td', { class: 'num', text: inteiro(m.cliquesSite) }), h('td', { class: 'num', text: inteiro(m.visitasSite) }),
+      h('td', { class: 'num', text: inteiro(m.cliquesSiteParaWhats) }), h('td', { class: 'num', text: inteiro(m.leadsSite) }), h('td', { class: 'num', text: inteiro(m.leads) }), h('td', { class: 'num', text: inteiro(m.agendaram) })
+    ]);
+  });
+  var tabela = h('div', { class: 'tbl-w' }, h('table', { class: 'tbl' }, [
+    h('thead', null, h('tr', null, ['Campanha', 'Cliques', 'Para o site', 'Visitas', 'Site → WhatsApp', 'Leads pelo site', 'Leads (total)', 'Agendaram'].map(function (x) { return h('th', { scope: 'col', text: x }); }))),
+    h('tbody', null, linhas)
+  ]));
+  app.appendChild(h('div', { class: 'g12' }, blocoCartao('Por campanha', 'Visitantes, páginas mais vistas, dispositivos e cidades do site inteiro não são medidos hoje: o rastreador só registra quem chega pelos links das campanhas.', tabela, 12)));
 }
 
 /* ------------------------------------------------------------------ detalhe da campanha */
@@ -801,7 +833,7 @@ function mostrarVisao(v) {
   document.getElementById('app-geral').style.display = v === 'geral' ? '' : 'none';
   document.getElementById('app').style.display = v === 'geral' ? 'none' : '';
   document.getElementById('avisos').style.display = v === 'geral' ? 'none' : '';
-  document.getElementById('btn-nova').style.display = v === 'geral' ? 'none' : '';
+  document.getElementById('btn-nova').style.display = v === 'campanhas' ? '' : 'none';
   return v === 'geral' ? carregarGeral() : carregar();
 }
 document.querySelectorAll('[data-visao]').forEach(function (b) { b.addEventListener('click', function () { mostrarVisao(b.getAttribute('data-visao')); }); });

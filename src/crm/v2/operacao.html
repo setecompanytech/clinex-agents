@@ -1928,7 +1928,7 @@ function fmodal(){const M=S.fmo;if(!M)return'';const ps=fppl(M.k,M.n,M.ad);
   ${M.k==='na'?naSum(ps):''}
   ${Object.keys(chs).length?`<div class="fmch">${Object.entries(FCH).map(([k,[nm,col,ic]])=>`<div class="card fmc ${chs[k]?'':'off'}"><i class="fci" style="background:${col}">${ic}</i><div><b>${nm}</b><div><span class="fb">${chs[k]||0}</span> mensagens</div><em>${chs[k]?'pessoas que vieram por aqui':'nenhuma pessoa'}</em></div></div>`).join('')}</div>`:''}
   <div class="tw"><table><thead><tr><th>Pessoa</th><th>Anúncio</th><th>Agendamento</th><th>Motivo e onde parou</th><th>Valor</th><th>Pagamento</th><th>Consulta</th></tr></thead><tbody>${ps.map(x=>`<tr><td><b>${esc(x.nm)}</b><div class="sub">${esc(x.ph)}</div><div class="sub">${x.h}</div></td><td>${esc(x.ad||'')}<div class="sub">${FCH[x.ch][0]}</div></td><td>${x.stt==='na'?'<span class="pill r2">Não agendou</span>':`<span class="pill r">Agendou</span>${x.serv?`<div><b>${esc(x.serv)}</b></div>`:''}${x.dag?`<div class="sub">consulta ${x.dag}</div>`:''}`}</td><td>${x.stt==='na'?`<b>${esc(x.mt)}</b><div class="sub">${esc(x.stop)}</div>${x.last?`<div class="sub">Última mensagem: “${esc(x.last.slice(0,120))}”</div>`:''}`:'—'}</td><td>${x.valor?fm$(x.valor):'—'}</td><td>${x.stt==='pg'||x.stt==='at'?'Pagou'+(x.pago?' '+fm$(x.pago):''):'—'}</td><td>${x.stt==='at'?'Atendido':'—'}</td></tr>`).join('')||'<tr><td colspan="7" class="sub">Ninguém nesta lista no período.</td></tr>'}</tbody></table></div></div></div>`}
-const fseg=()=>`<div class="seg" style="margin-bottom:12px"><button data-ft="geral" class="${S.ft!=='camp'&&S.ft!=='site'?'on':''}">Funil de aquisição</button><button data-ft="camp" class="${S.ft==='camp'?'on':''}">Custo por campanha</button><button data-ft="site" class="${S.ft==='site'?'on':''}">Site clinex.com.br</button></div>`;
+const fseg=()=>`<div class="seg" style="margin-bottom:12px"><button data-ft="geral" class="${S.ft!=='camp'?'on':''}">Funil de aquisição</button><button data-ft="camp" class="${S.ft==='camp'?'on':''}">Custo por campanha</button></div>`;
 /* Funil de aquisição = a tela da V1 (/painel/receptivo/funil) embutida, igualzinha (pedido do usuário 05/12/2026): um iframe só, criado
    uma vez e posicionado sobre #funSlot (recriar a cada paint recarregaria a tela e perderia o período escolhido). */
 /* Agente do CRM (o raio no canto, com alertas e conversa) = o da V1, em TODAS as telas da V2: um iframe da V1 em modo widget.
@@ -1939,16 +1939,21 @@ WID.title='Agente do CRM';WID.setAttribute('allowtransparency','true');widBox();
 window.addEventListener('message',e=>{if(e.source!==WID.contentWindow)return;const d=e.data||{};if(d.clinexEmbed==='widget')WST.a=!!d.aberto;else if(d.clinexEmbed==='modal')WST.m=!!d.aberto;else return;widBox()});
 const widTema=()=>{try{WID.contentWindow.postMessage({clinexEmbed:'tema',dark:isDark()},location.origin)}catch(_){}};
 WID.addEventListener('load',widTema);
-let FUNF=null;
+/* o funil ocupa tudo: o iframe cresce até a altura do conteúdo (sem rolagem dentro) e, com um painel aberto lá dentro (campanha, lista de
+   pessoas), cobre a tela inteira; a V1 avisa por mensagem ({clinexEmbed:'altura'|'modal'}) */
+let FUNF=null,FUNH=0,FUNM=false;
+window.addEventListener('message',e=>{if(!FUNF||e.source!==FUNF.contentWindow)return;const d=e.data||{};if(d.clinexEmbed==='altura'){FUNH=+d.h||0;posFun()}else if(d.clinexEmbed==='modal'){FUNM=!!d.aberto;posFun()}});
 function posFun(){const slot=document.getElementById('funSlot');
   if(!slot){if(FUNF)FUNF.style.display='none';return}
   if(!FUNF){FUNF=document.createElement('iframe');FUNF.title='Funil de aquisição';FUNF.src='/painel/receptivo/funil?embed=1&tema='+(isDark()?'dark':'light');FUNF.style.cssText='position:absolute;border:0;background:transparent;z-index:5;display:none';document.body.appendChild(FUNF)}
-  const top0=slot.getBoundingClientRect().top;slot.style.height=Math.max(560,innerHeight-Math.max(top0,0)-12)+'px';const r=slot.getBoundingClientRect();
+  if(FUNM){Object.assign(FUNF.style,{display:'block',position:'fixed',left:'0',top:'0',width:'100%',height:'100%',zIndex:'450'});return}
+  FUNF.style.position='absolute';FUNF.style.zIndex='5';
+  const top0=slot.getBoundingClientRect().top+scrollY;slot.style.height=Math.max(560,innerHeight-top0-12,FUNH)+'px';const r=slot.getBoundingClientRect();
   Object.assign(FUNF.style,{display:'block',left:(r.left+scrollX)+'px',top:(r.top+scrollY)+'px',width:r.width+'px',height:r.height+'px'});
   try{FUNF.contentWindow.postMessage({clinexEmbed:'tema',dark:isDark()},location.origin)}catch(_){}}
 window.addEventListener('resize',()=>posFun());window.addEventListener('scroll',()=>{if(FUNF&&FUNF.style.display!=='none')posFun()},{passive:true});
 const fper=()=>{const[de,ate]=janelaFunil(S.fp);return`<div class="card fper"><div class="seg">${FPER.map(([k,t])=>`<button data-fp="${k}" class="${S.fp===k?'on':''}">${t}</button>`).join('')}</div><label>De <input id="fde" type="date" value="${de}"></label><label>Até <input id="fate" type="date" value="${ate}"></label><button class="btn" data-fupd type="button">Aplicar</button></div>`};
-function viewFunil(){if(S.ft==='site')return viewSite();if(S.ft==='camp')return viewCamp();
+function viewFunil(){/* Site clinex.com.br foi para dentro da tela da V1 (visão "Site clinex.com.br"), em 05/12 */if(S.ft==='site')S.ft='geral';if(S.ft==='camp')return viewCamp();
   return`<div class="crumb">Canais de aquisição <span>/</span> <b>Funil de aquisição</b></div>`+fseg()+'<div id="funSlot" style="height:640px"></div>'}
 const headS=(t,x)=>head(t,x).replace(/<div class="tools">[\s\S]*$/,'</div>');
 /* ---------- Campanhas reais: custo por etapa do funil (aquisicao_campanhas + /custos.json) ---------- */
