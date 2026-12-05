@@ -92,6 +92,29 @@ export async function sbLer<T = Record<string, unknown>>(tabela: string, opc: { 
   return todos;
 }
 
+/** Leitura grande em ordem de tempo SEM offset (paginação por chave: cada página começa no `t` em que a anterior parou).
+ *  Com offset o Postgres refaz a varredura do começo a cada página (custo quadrático): com filtro e ~20 mil eventos/dia isso
+ *  passava dos 8 s por página, repetia 3x e o BI levava 1-2 min para subir (caso real 05/12/2026). Exige as colunas `id` e `t`. */
+export async function sbLerEmOrdem<T extends { id: number | string; t: string }>(tabela: string, opc: { filtro?: Record<string, string>; desde: string; ate?: string; select?: string; max?: number }): Promise<T[]> {
+  const todos: T[] = [];
+  const max = opc.max ?? Infinity;
+  let desde = opc.desde;
+  let vistosNoCorte = new Set<string>(); // linhas com o mesmo `t` do corte já lidas (o próximo pedido usa gte e as traria de novo)
+  for (;;) {
+    const faixa = opc.ate ? `(t.gte."${desde}",t.lt."${opc.ate}")` : `(t.gte."${desde}")`;
+    const lote = await pedir<T[]>('GET', tabela, { select: opc.select ?? '*', ...(opc.filtro ?? {}), and: faixa, order: 't.asc,id.asc', limit: PAGINA });
+    const novos = lote.filter((l) => !(l.t === desde && vistosNoCorte.has(String(l.id))));
+    todos.push(...novos);
+    if (lote.length < PAGINA || todos.length >= max) break;
+    const ultimo = lote[lote.length - 1].t;
+    if (!novos.length) throw new SupabaseError('pagina', `${tabela}: mais de ${PAGINA} linhas com o mesmo instante ${ultimo}`);
+    const doCorte = lote.filter((l) => l.t === ultimo).map((l) => String(l.id));
+    vistosNoCorte = ultimo === desde ? new Set([...vistosNoCorte, ...doCorte]) : new Set(doCorte);
+    desde = ultimo;
+  }
+  return todos.slice(0, max === Infinity ? undefined : max);
+}
+
 export async function sbVazia(tabela: string): Promise<boolean> {
   const r = await pedir<unknown[]>('GET', tabela, { select: '*', limit: 1 });
   return r.length === 0;

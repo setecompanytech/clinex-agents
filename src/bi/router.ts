@@ -1,7 +1,7 @@
 import { aquecerBI } from './armazem.js';
 import { Router } from 'express';
 import { exigirModulo, painelAuth } from '../lib/painel-auth.js';
-import { montarBI, montarMonitor, PERIODOS, type Fonte, type Periodo } from './fonte.js';
+import { montarBI, montarMonitor, PERIODOS, temposBI, type Fonte, type Periodo } from './fonte.js';
 import { monitorJs, paginaMonitor, paginaMonitorEmbutida } from './ui/monitor.js';
 import { base } from './ui/base.js';
 import { charts } from './ui/charts.js';
@@ -44,7 +44,10 @@ router.get('/conversas.json', async (req, res) => {
   const periodo = (String(req.query.periodo) in PERIODOS ? String(req.query.periodo) : '24h') as Periodo;
   const id = typeof req.query.id === 'string' && req.query.id.length <= 80 ? req.query.id : undefined;
   try {
-    res.json(await montarMonitor(periodo, id));
+    for (const k in temposBI) delete temposBI[k];
+    const t0 = Date.now(); const corpo = await montarMonitor(periodo, id); temposBI.total = Date.now() - t0;
+    res.setHeader('Server-Timing', Object.entries(temposBI).map(([k, v]) => `${k};dur=${v}`).join(', '));
+    res.json(corpo);
   } catch (e) {
     console.error('[bi] falha ao montar o monitor:', (e as Error).message);
     res.status(500).json({ erro: 'Falha ao montar a lista de conversas.' });
@@ -55,7 +58,10 @@ router.get('/dados.json', async (req, res) => {
   const periodo = (String(req.query.periodo) in PERIODOS ? String(req.query.periodo) : '7d') as Periodo;
   const fonte: Fonte = req.query.fonte === 'demo' ? 'demo' : 'real';
   try {
-    res.json(await montarBI(periodo, fonte));
+    for (const k in temposBI) delete temposBI[k];
+    const t0 = Date.now(); const corpo = await montarBI(periodo, fonte); temposBI.total = Date.now() - t0;
+    res.setHeader('Server-Timing', Object.entries(temposBI).map(([k, v]) => `${k};dur=${v}`).join(', '));
+    res.json(corpo);
   } catch (e) {
     console.error('[bi] falha ao montar os dados:', (e as Error).message);
     res.status(500).json({ erro: 'Falha ao montar o BI.' });

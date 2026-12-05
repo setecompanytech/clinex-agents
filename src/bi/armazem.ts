@@ -1,7 +1,7 @@
 import { appendFile, mkdir, readFile, stat } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { aoEvento } from '../lib/log.js';
-import { sbApagar, sbInserir, sbLer, sbVazia, supabaseConfigurado } from '../lib/supabase.js';
+import { sbApagar, sbInserir, sbLer, sbLerEmOrdem, sbVazia, supabaseConfigurado } from '../lib/supabase.js';
 import type { Evento } from '../logs/vercel.js';
 
 /**
@@ -126,19 +126,23 @@ async function carregarDoBanco() {
   const agora = Date.now();
   const inicioTudo = new Date(agora - JANELA_TUDO_MS).toISOString();
   const inicioRuido = new Date(agora - JANELA_RUIDO_MS).toISOString();
-  const NEGOCIO = '(evt.not.in.(clinilink,inovstar),dados->>ok.eq.false)';
-  // Tudo em paralelo e sem o ruído das integrações (clinilink/inovstar com sucesso = ~94% do volume, ~20 mil por dia): antes a subida
-  // baixava as últimas 24 h INTEIRAS, página por página, e a tela de Conversas levava mais de 1 min (caso real 05/12/2026).
-  //  - últimas 24 h: só eventos de negócio e falhas;  - últimas 2 h: também o ruído (saúde das integrações);  - até 62 dias: fatias de 7 dias.
+  // Tudo em paralelo, por chave de tempo (sem offset) e sem o ruído das integrações (clinilink/inovstar com sucesso = ~94% do volume,
+  // ~20 mil por dia). O filtro de negócio usa só a coluna `evt` (o `dados->>ok` obrigava o banco a abrir o JSON de cada linha de ruído).
+  //  - últimas 24 h: eventos de negócio + falhas das integrações;  - últimas 2 h: também o ruído (saúde das integrações);
+  //  - até 62 dias: só eventos de negócio, em fatias de 7 dias (casos reais 05/12/2026: a tela de Conversas levava 1-2 min).
+  const INTEGRACOES = 'in.(clinilink,inovstar)';
+  const NEGOCIO = { evt: 'not.' + INTEGRACOES };
   const fatias: [string, string][] = [];
   for (let fim = agora - JANELA_TUDO_MS; fim > agora - JANELA_BI_MS; fim -= 7 * 24 * 3_600_000) {
     fatias.push([new Date(Math.max(fim - 7 * 24 * 3_600_000, agora - JANELA_BI_MS)).toISOString(), new Date(fim).toISOString()]);
   }
-  type L = { dados: Evento; t: string };
-  const pNeg = sbLer<L>(TABELA, { filtro: { t: `gte.${inicioTudo}`, or: NEGOCIO }, ordem: 't.asc', max: MAX_MEMORIA });
-  const pRuido = sbLer<L>(TABELA, { filtro: { t: `gte.${inicioRuido}`, evt: 'in.(clinilink,inovstar)', and: '(or(dados->>ok.is.null,dados->>ok.neq.false))' }, ordem: 't.asc', max: MAX_MEMORIA });
+  type L = { id: number; dados: Evento; t: string };
+  const ler = (filtro: Record<string, string>, desde: string, ate?: string) => sbLerEmOrdem<L>(TABELA, { filtro, desde, ate, select: 'id,t,dados', max: MAX_MEMORIA });
+  const pNeg = ler(NEGOCIO, inicioTudo);
+  const pFalhas = ler({ evt: INTEGRACOES, 'dados->>ok': 'eq.false' }, inicioTudo).catch(() => [] as L[]);
+  const pRuido = ler({ evt: INTEGRACOES, or: '(dados->>ok.is.null,dados->>ok.neq.false)' }, inicioRuido).catch(() => [] as L[]);
   let antigos: L[] = [];
-  const pAntigos = Promise.all(fatias.map(([de, ate]) => sbLer<L>(TABELA, { filtro: { and: `(t.gte."${de}",t.lt."${ate}")`, or: NEGOCIO }, ordem: 't.asc', max: MAX_MEMORIA })))
+  const pAntigos = Promise.all(fatias.map(([de, ate]) => ler(NEGOCIO, de, ate)))
     .then((lidas) => { antigos = lidas.reverse().flat(); historicoBI = 'completo'; })
     .catch(async (err) => {
       // se o filtro falhar, volta ao jeito antigo (os mais recentes de qualquer tipo) para o BI não ficar sem nada
@@ -146,8 +150,8 @@ async function carregarDoBanco() {
       antigos = (await sbLer<L>(TABELA, { filtro: { t: `gte.${corte}` }, ordem: 't.desc', max: MAX_MEMORIA })).filter((l) => l.t < inicioTudo).reverse();
       historicoBI = 'parcial';
     });
-  const [neg, ruido] = await Promise.all([pNeg, pRuido.catch(() => [] as L[]), pAntigos]);
-  const recentes = [...neg, ...ruido].sort((a, b) => Date.parse(a.t) - Date.parse(b.t));
+  const [neg, falhas, ruido] = await Promise.all([pNeg, pFalhas, pRuido, pAntigos]);
+  const recentes = [...neg, ...falhas, ...ruido].sort((a, b) => Date.parse(a.t) - Date.parse(b.t));
   const linhas = [...antigos, ...recentes];
   memoria = linhas.map((l) => l.dados);
   podar();

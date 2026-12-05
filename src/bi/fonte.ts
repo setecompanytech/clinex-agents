@@ -17,16 +17,23 @@ let vercel: { ate: number; eventos: Evento[]; erro?: string } | null = null;
 
 const chave = (e: Evento) => JSON.stringify(e);
 
+/** Tempos da última montagem (cabeçalho Server-Timing das rotas do BI, para achar lentidão em produção). */
+export const temposBI: Record<string, number> = {};
+
 async function eventosReais(agora: number, janelaMs: number) {
   const avisos: string[] = [];
   const origens: string[] = [];
   const desde = agora - janelaMs * 2; // o dobro: o período atual + o anterior, para as comparações
+  const t0 = Date.now();
   const da = await eventosDaMemoria(desde);
+  temposBI.eventos = Date.now() - t0;
   const arm = estadoArmazem();
   origens.push(arm.destino === 'supabase' ? 'Supabase (histórico completo)' : arm.destino === 'arquivo' ? `arquivo local (${arm.arquivo})` : 'memória do servidor');
   let todos = da;
 
-  if (logsConfigurado()) {
+  // Com o Supabase o histórico já está completo: os logs da Vercel (até 3 deploys em sequência, ~27 s cada no pior caso) só
+  // atrasavam a tela de Conversas sem trazer nada novo (caso real 05/12/2026).
+  if (logsConfigurado() && arm.destino !== 'supabase') {
     if (!vercel || agora - vercel.ate > 60_000) {
       const r = await buscarEventos({ minutos: 24 * 60, limite: 1000 });
       vercel = { ate: agora, eventos: r.eventos, erro: r.erro };
@@ -94,7 +101,9 @@ async function anunciosDasConversas(lista: { id: string; inicio: number; fim: nu
 export async function montarMonitor(periodo: Periodo, id?: string, agora = Date.now()) {
   const janela = PERIODOS[periodo];
   const r = await eventosReais(agora, janela);
+  const t = Date.now();
   const convs = construirConversas(r.todos, agora).filter((c) => c.fim >= agora - janela).sort((a, b) => b.fim - a.fim);
+  temposBI.conversas = Date.now() - t;
   if (id) {
     const c = convs.find((x) => x.id === id);
     return { turnos: (c?.turnos ?? []).slice(0, 80).map((t) => ({ t: t.t, paciente: t.paciente.slice(0, 600), amanda: t.amanda.slice(0, 900), etapa: t.etapa, transferiu: t.transferiu, motivo: t.motivo?.slice(0, 240) })) };
@@ -102,6 +111,7 @@ export async function montarMonitor(periodo: Periodo, id?: string, agora = Date.
   const lista = convs.slice(0, 500);
   const contatos = await lerContatos(lista.map((c) => c.id));
   const anuncios = await anunciosDasConversas(lista.map((c) => ({ id: c.id, inicio: c.inicio, fim: c.fim, tel: contatos[c.id]?.telefone })), agora - janela);
+  temposBI.contatos = Date.now() - t - temposBI.conversas;
   return {
     geradoEm: agora, periodo, origens: r.origens, avisos: r.avisos, total: convs.length,
     conversas: lista.map((c) => ({
