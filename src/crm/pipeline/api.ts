@@ -294,7 +294,8 @@ pipelines.get('/escoamento/dados', (req, res) => {
   const f = (q.funilId && P().funis.find((x) => x.id === q.funilId)) || vis.find((x) => x.dimensao === 'orcamento') || vis[0];
   if (!f) return res.json({ funis: [], etapas: [], cards: [] });
   const dia = (v?: string) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
-  res.json(escoamento(P(), f, dia(q.de), dia(q.ate), { unidade: q.unidade || undefined, responsavel: q.responsavel || undefined }));
+  const leadsPorCard = new Map(estado.leads.filter((l) => l.cardId).map((l) => [l.cardId as string, l] as const)); // a mensagem de cada card
+  res.json(escoamento(P(), f, dia(q.de), dia(q.ate), { unidade: q.unidade || undefined, responsavel: q.responsavel || undefined }, new Date(), leadsPorCard));
 });
 pipelines.get('/relatorio/dados', (req, res) => { const { de, ate } = janela(req.query); res.json(relatorio(P(), funisDoPedido(req.query.funilId), de, ate)); });
 pipelines.get('/log/dados', (req, res) => { const { de, ate } = janela(req.query); res.json(logMovimentacoes(P(), funisDoPedido(req.query.funilId), de, ate)); });

@@ -464,7 +464,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--panel2)}tr.sel td{bac
 @media(max-width:860px){.iah{grid-template-columns:1fr}}
 
 /* Pipeline · Escoamento: cor = desfecho (paleta validada claro/escuro, ordem que afasta verde de vermelho) */
-:root{--e-conv:light-dark(#0f8a5c,#24a873);--e-agd:light-dark(#3b7be0,#4f8ee8);--e-and:light-dark(#d08a00,#c98a24);--e-perd:light-dark(#e8283f,#f0566a);--e-par:light-dark(#9c99a8,#5f5c6b);--e-rem:light-dark(#cfcdd6,#3a3846)}
+:root{--m-ia:light-dark(#2f6fd6,#5b95ec);--m-eq:light-dark(#c25a12,#e07a32);--m-out:light-dark(#0e8f80,#26b3a0);--e-conv:light-dark(#0f8a5c,#24a873);--e-agd:light-dark(#3b7be0,#4f8ee8);--e-and:light-dark(#d08a00,#c98a24);--e-perd:light-dark(#e8283f,#f0566a);--e-par:light-dark(#9c99a8,#5f5c6b);--e-rem:light-dark(#cfcdd6,#3a3846)}
 .escflt{margin:-6px 0 16px;align-items:flex-end;flex-wrap:wrap;gap:12px}
 .escbusy{opacity:.55;transition:opacity .2s;pointer-events:none}
 .escload{display:flex;align-items:center;gap:10px;font-weight:700;color:var(--mut)}
@@ -473,6 +473,8 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--panel2)}tr.sel td{bac
 .escsk{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:14px}.escsk i,.escsk.big{display:block;height:92px;border-radius:16px;border:1px solid var(--line);background:linear-gradient(100deg,var(--panel2) 30%,var(--line) 50%,var(--panel2) 70%);background-size:300% 100%;animation:escsk 1.3s ease-in-out infinite}
 .escsk.big{height:380px;margin-top:14px}
 @keyframes escsk{from{background-position:100% 0}to{background-position:0 0}}
+.escm{display:flex;flex-direction:column;gap:12px}.escmbar{display:flex;gap:2px;height:30px;border-radius:9px;overflow:hidden}.escmbar i{display:flex;align-items:center;justify-content:center;min-width:3px;cursor:pointer;font-style:normal;font-size:12px;font-weight:800;color:#fff}.escmbar i.sem{color:var(--ink)}.escmbar i:hover{filter:brightness(1.08)}
+.escmk{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}.escmk button{text-align:left;font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 12px;cursor:pointer;display:flex;flex-direction:column;gap:2px}.escmk button:hover,.escmk button:focus-visible{border-color:color-mix(in srgb,var(--ink) 25%,var(--line))}.escmk .k{display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:700}.escmk .k i{width:10px;height:10px;border-radius:3px;flex:none}.escmk .x{font-size:22px;font-weight:800;letter-spacing:-.02em}
 .esckps{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:16px}
 .esckp{text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px 14px;display:flex;flex-direction:column;gap:2px;font:inherit;color:inherit}
 .esckp[data-escsel]{cursor:pointer}.esckp[data-escsel]:hover{border-color:color-mix(in srgb,var(--ink) 25%,var(--line))}
@@ -968,13 +970,18 @@ function escCards(key){const E=ESC.d,cs=E.cards;if(!key)return cs.filter(c=>c.g=
   if(p[0]==='l')return p[1]==='AB'?cs.filter(c=>c.b===p[3]):cs.filter(c=>c.b===p[2]&&c.now===p[3]);
   if(p[0]==='g')return cs.filter(c=>c.g===p[1]&&(!p[2]||c.dia===p[2]));
   if(p[0]==='s')return cs.filter(c=>{const i=c.caminho.findIndex(x=>x.s===p[1]);if(i<0)return false;return escProx(c,i)===p[2]});
+  if(p[0]==='m'){const ent=cs.filter(c=>c.caminho[0].s===E.funil.topo),na=c=>c.msg&&c.msg.naEntrada;
+    if(p[1]==='ent')return ent;if(p[1]==='com')return ent.filter(na);if(p[1]==='sem')return ent.filter(c=>!na(c));if(p[1]==='sempar')return ent.filter(c=>!na(c)&&c.g==='par');
+    return ent.filter(c=>na(c)&&c.msg.por===p[1])}
   return cs}
 const escProx=(c,i)=>c.caminho[i+1]?c.caminho[i+1].s:(c.removido?'_rem':'_fica');
 function escTitulo(key){const P=escPrep();if(!key)return'Parados na coluna de entrada (ainda não andaram)';const p=key.split('|');
   if(p[0]==='n')return p[1]==='A'?'Todos que entraram':p[1]==='B'?(p[2]==='_'||p[2]==='_dir'?P.nome(p[2]):'Chegaram até '+P.nome(p[2])):'Hoje em: '+P.nome(p[2]);
   if(p[0]==='l')return p[1]==='AB'?(p[3]==='_'||p[3]==='_dir'?P.nome(p[3]):'Chegaram até '+P.nome(p[3])):(p[2]==='_'||p[2]==='_dir'?P.nome(p[2]):'Chegaram até '+P.nome(p[2]))+' → hoje em '+P.nome(p[3]);
   if(p[0]==='g')return ESC_G[p[1]][0]+(p[2]?' · entraram '+escDia(p[2]):'');
-  if(p[0]==='s')return'Saíram de '+P.nome(p[1])+' → '+P.nome(p[2]);return''}
+  if(p[0]==='s')return'Saíram de '+P.nome(p[1])+' → '+P.nome(p[2]);
+  if(p[0]==='m'){const t=P.nome(ESC.d.funil.topo);return{ent:'Entraram em '+t,com:'Receberam mensagem em '+t,sem:'Não receberam mensagem em '+t,sempar:'Sem mensagem e ainda parados em '+t,ia:'Mensagem da IA em '+t,equipe:'Mensagem da equipe em '+t,outro:'Mensagem pelo outro orçamento do paciente em '+t}[p[1]]||''}
+  return''}
 function escTip(key){const E=ESC.d;const cs=escCards(key);const n=cs.length,v=cs.reduce((t,c)=>t+(c.valor||0),0);const tot=E.cards.length;
   return`<b class="tv">${fInt(n)} card${n===1?'':'s'}</b><span class="tl">${esc(escTitulo(key))}</span><span class="tm">${fPct(n,tot)} dos que entraram · ${fK(v)}</span><span class="th">Clique para ver os cards</span>`}
 
@@ -1032,6 +1039,13 @@ function viewEsc(abas){
   const par=by('par'),atr=par.filter(c=>c.atrasado).length;
   const kp=(t,v,s,sel)=>`<button class="esckp" ${sel!==undefined?`data-escsel="${sel}"`:''}><div class="k">${t}</div><div class="x">${v}</div><div class="note">${s}</div></button>`;
   const kpis=`<div class="esckps">${kp('Entraram',fInt(tot),fK(val(cs))+' em valor','n|A|')}${kp('Saíram da entrada',fPct(moveu.length,tot),fInt(moveu.length)+' de '+fInt(tot)+' já saíram de '+esc(P.nome(E.funil.topo)))}${kp('Convertidos',fInt(by('conv').length),fK(val(by('conv'))),'g|conv|')}${kp('Agendados',fInt(by('agd').length),fK(val(by('agd'))),'g|agd|')}${kp('Perdidos',fInt(by('perd').length),fPct(by('perd').length,tot)+' dos que entraram','g|perd|')}${kp('Parados na entrada',fInt(par.length),(atr?fInt(atr)+' passaram da cadência':'nenhum atrasado'),'')}${kp('1º movimento',escHoras(med),'mediana entre entrar e andar')}</div>`;
+  /* novos leads x mensagem: dos que entraram na coluna de entrada, quem recebeu WhatsApp enquanto estava lá, e de quem */
+  const topoN=P.nome(E.funil.topo),ent=escCards('m|ent');let blocoMsg='';
+  if(ent.length){const cnt=k=>escCards('m|'+k).length,com=cnt('com'),sem=cnt('sem'),semPar=cnt('sempar');
+    const seg=[['ia','IA','var(--m-ia)'],['equipe','Equipe','var(--m-eq)'],['outro','Outro orçamento do paciente','var(--m-out)'],['sem','Sem mensagem','var(--e-par)']].map(([k,t,cor])=>({k,t,cor,n:cnt(k)}));
+    blocoMsg=`<div class="card" style="margin-bottom:16px"><div class="bh"><div><h2>Novos leads e mensagem</h2><p class="note" style="margin-top:4px">Dos <b>${fInt(ent.length)}</b> cards que entraram em ${esc(topoN)} no período, <b>${fInt(com)}</b> (${fPct(com,ent.length)}) receberam WhatsApp enquanto ainda estavam lá. ${sem?`<b>${fInt(sem)}</b> não receberam${semPar?`, e ${fInt(semPar)} continuam parados na coluna`:''}.`:'Todos receberam.'} Clique para ver os cards.</p></div></div>
+      <div class="escm"><div class="escmbar" role="img" aria-label="Novos leads por mensagem recebida">${seg.filter(x=>x.n).map(x=>`<i data-escsel="m|${x.k}" class="${x.k==='sem'?'sem':''}" style="flex:${x.n};background:${x.cor}">${x.n/ent.length>=.08?fInt(x.n):''}</i>`).join('')}</div>
+      <div class="escmk">${seg.map(x=>`<button data-escsel="m|${x.k}"><span class="k"><i style="background:${x.cor}"></i>${esc(x.k==='sem'?'Sem mensagem em '+topoN:x.t)}</span><span class="x">${fInt(x.n)}</span><span class="note">${fPct(x.n,ent.length)} dos que entraram${x.k==='sem'&&semPar?' · '+fInt(semPar)+' ainda parados':''}</span></button>`).join('')}</div></div></div>`}
   const leg=`<div class="esleg">${ESC_GO.filter(g=>cs.some(c=>c.g===g||c.gb===g)).map(g=>`<span><i style="background:${ESC_G[g][1]}"></i>${ESC_G[g][0]}</span>`).join('')}</div>`;
   const fluxo=`<div class="card"><div class="bh"><div><h2>Para onde os cards escoaram</h2><p class="note" style="margin-top:4px">Da esquerda para a direita: quantos entraram, até que etapa de trabalho cada um chegou (a mais adiantada no kanban, ex.: Em negociação, Agendado) e onde está hoje. Passe o mouse para ver os números; clique numa faixa ou coluna para listar os cards.</p></div></div>${leg}<div class="fig" id="escSk" style="height:420px"></div></div>`;
   chart('escSk',escSankey);
@@ -1053,11 +1067,15 @@ function viewEsc(abas){
   const sel=escCards(ESC.sel).slice().sort((a,b)=>ESC.sel?b.entrada.localeCompare(a.entrada):(b.diasNaEtapa-a.diasNaEtapa||b.valor-a.valor));
   const chip=sid=>{const g=sid==='_rem'?'rem':P.grp(sid,false);return`<span class="escch"><i style="background:${ESC_G[g][1]}"></i>${esc(P.nome(sid))}</span>`};
   const lista=`<div class="card" id="escLista" style="margin-top:16px"><div class="bh" style="align-items:flex-start"><div><h2>${esc(escTitulo(ESC.sel))}</h2><p class="note" style="margin-top:4px">${fInt(sel.length)} card${sel.length===1?'':'s'} · ${fK(val(sel))}. Clique num card para abrir.</p></div>${ESC.sel?'<button class="btn sm" data-escsel="">✕ Ver parados na entrada</button>':''}</div>
-    <div class="scroll"><table class="ftab esct"><thead><tr><th>Paciente</th><th>Entrou</th><th>Caminho</th><th class="n">Valor</th><th class="n">Na etapa</th><th>Responsável</th></tr></thead><tbody>
-    ${sel.slice(0,200).map(c=>`<tr class="escrow" data-esccard="${esc(c.id)}" tabindex="0"><td><b>${esc(c.paciente)}</b><div class="note">${esc(c.unidade||'')}${c.itens?' · '+esc(c.itens):''}</div></td><td class="note">${escDia(c.dia)}</td><td><div class="escpath">${c.caminho.map(x=>chip(x.s)).join('<span class="note">→</span>')}${c.removido?'<span class="note">→</span>'+chip('_rem'):''}</div></td><td class="n"><b>${fBRL(c.valor)}</b></td><td class="n">${fInt(c.diasNaEtapa)} d${c.atrasado?' <span class="pill" style="background:var(--warnb);color:var(--warn)">atrasado</span>':''}</td><td>${esc(c.responsavel||'—')}</td></tr>`).join('')||'<tr><td colspan="6" class="note">Nenhum card neste recorte.</td></tr>'}
+    <div class="scroll"><table class="ftab esct"><thead><tr><th>Paciente</th><th>Entrou</th><th>Caminho</th><th>Mensagem</th><th class="n">Valor</th><th class="n">Na etapa</th><th>Responsável</th></tr></thead><tbody>
+    ${sel.slice(0,200).map(c=>`<tr class="escrow" data-esccard="${esc(c.id)}" tabindex="0"><td><b>${esc(c.paciente)}</b><div class="note">${esc(c.unidade||'')}${c.itens?' · '+esc(c.itens):''}</div></td><td class="note">${escDia(c.dia)}</td><td><div class="escpath">${c.caminho.map(x=>chip(x.s)).join('<span class="note">→</span>')}${c.removido?'<span class="note">→</span>'+chip('_rem'):''}</div></td><td>${escMsgCel(c)}</td><td class="n"><b>${fBRL(c.valor)}</b></td><td class="n">${fInt(c.diasNaEtapa)} d${c.atrasado?' <span class="pill" style="background:var(--warnb);color:var(--warn)">atrasado</span>':''}</td><td>${esc(c.responsavel||'—')}</td></tr>`).join('')||'<tr><td colspan="7" class="note">Nenhum card neste recorte.</td></tr>'}
     </tbody></table></div>${sel.length>200?'<p class="note">Mostrando os 200 primeiros.</p>':''}</div>`;
-  return cab+`<div class="${ESC.busy?'escbusy':''}">${kpis}${fluxo}${coorte}${blocoSaidas}${lista}</div>`}
+  return cab+`<div class="${ESC.busy?'escbusy':''}">${kpis}${blocoMsg}${fluxo}${coorte}${blocoSaidas}${lista}</div>`}
 
+/* coluna Mensagem da lista: a 1ª mensagem depois da entrada, quando e de quem */
+const ESC_POR={ia:['IA','var(--m-ia)'],equipe:['Equipe','var(--m-eq)'],outro:['Outro orçamento','var(--m-out)']};
+function escMsgCel(c){const m=c.msg;if(!m)return'<span class="note">Sem mensagem</span>';const q=new Date(m.em),hh=q.toLocaleString('pt-BR',{timeZone:'America/Belem',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}).replace(',','');const por=ESC_POR[m.por];
+  return`<span class="escch"><i style="background:${por[1]}"></i>${m.msg?'Msg '+m.msg+' · ':''}${esc(por[0])}</span><div class="note">${esc(hh)}${m.naEntrada?'':' · depois de sair da entrada'}${m.total>1?' · '+fInt(m.total)+' no total':''}</div>`}
 function escAbrirCard(id){const novo=!EMB.pipeSlot;const P=embHost('pipeSlot');const manda=()=>embMsg('pipeSlot',{clinexEmbed:'card',cardId:id});
   if(novo){toast('Abrindo o card…');P.f.addEventListener('load',()=>setTimeout(manda,1500),{once:true})}else manda()}
 document.addEventListener('click',e=>{const t=e.target.closest('[data-escf],[data-escsel],[data-esccard]');if(!t)return;const d=t.dataset;
@@ -1216,31 +1234,10 @@ V.fluxo=()=>{
 
 /* ---------- RÉGUA DE CONTATO (era Calendário) ---------- */
 V.regua=()=>{
-  const tab=S.tab.regua;const w=win(S.period);const sent=sentIn(w);
-  const act=snap().active.map(l=>({l,s:nextStep(l)})).filter(x=>x.s);
-  const cnt=lab=>{const g=act.filter(x=>x.s.label===lab);return{n:g.length,late:g.filter(x=>x.s.due<0).length}};
-  const pill=c=>`<div style="margin-top:6px"><span class="pill p-mut">${fInt(c.n)} leads</span> ${c.late?`<span class="pill p-bad">${fInt(c.late)} atrasados</span>`:''}</div>`;
-  let body='',right='';
-  if(tab==='regua'){
-   const D=[['D0','Lead entra',[['Já foi à recepção?','Se sim: Convertido orgânico',null]]],['D1','08:30',[['Primeiro contato','Msg 1 · WhatsApp, ligação se acima de R$ 500','Primeiro contato']]],['D3','11:30',[['Nova tentativa','Sem retorno · Msg 2','Nova tentativa']]],['D4','16:00',[['Desconto','10% ou 5% no Pix · Msg 3','Desconto']]],['D7','16:00',[['Encerramento','Msg 4','Encerramento']]],['D8','automático',[['Descarte automático','motivo: Sem retorno','Descarte automático']]]];
-   const nxt=[0,1,2,3,4,5,6].map(d=>({d,g:act.filter(x=>x.s.due===d&&!x.s.auto)}));
-   body=`<div class="grid g6">${D.map(([d,h,s])=>`<div class="day"><div class="dh">${d}</div><div class="note">${h}</div>${s.map(([t,x,lab])=>`<div class="step"><b>${t}</b>${x}${lab?pill(cnt(lab)):''}</div>`).join('')}</div>`).join('')}</div>
-   <div class="card mt"><div class="bh"><h2>Em negociação · limite de 15 dias</h2></div><div class="grid g4">${[5,6,7,8].map(n=>`<div class="step"><b>Msg ${n} · ${MSGS[n][0]}</b>${MSGS[n][1]}${pill(cnt(MSGS[n][0]))}</div>`).join('')}</div></div>
-   <div class="card mt"><div class="bh"><div><h2>Agenda dos próximos 7 dias</h2><p class="note">Passos que vencem em cada dia, para distribuir a equipe.</p></div></div>
-    <div class="grid" style="grid-template-columns:repeat(7,minmax(112px,1fr));overflow-x:auto">${nxt.map(x=>`<div class="day"><div><b>${x.d===0?'Hoje':WD[dt(x.d).getDay()]}</b> <span class="note">${fD(x.d)}</span></div><div class="dh">${x.g.length}</div>${['Primeiro contato','Nova tentativa','Desconto','Encerramento','Follow-up','Tratar a objeção','Última oferta','Conferir comparecimento','Recuperar no-show'].map(lb=>{const n=x.g.filter(y=>y.s.label===lb).length;return n?`<div class="note">${lb}: <b>${n}</b></div>`:''}).join('')}</div>`).join('')}</div></div>`;
-  }else if(tab==='mensagens'){
-   right=periodSeg();
-   const F={'':null,'Em aberto':[1],'Sem retorno':[2,3,4],'Em negociação':[5,6,7,8],'Retorno personalizado':[9],'No-show':[10],'Reativação':[11]};
-   const list=Object.entries(MSGS).filter(([n])=>!F[S.msgFilter]||F[S.msgFilter].includes(+n));
-   body=`<div class="seg" style="margin-bottom:14px">${Object.keys(F).map(k=>`<button data-msgf="${k}" class="${S.msgFilter===k?'on':''}">${k||'Todas (11)'}</button>`).join('')}</div>
-   <div class="grid g2">${list.map(([n,[t,q,h,txt]])=>{const s=sent.filter(x=>x.n==n),r=s.filter(x=>x.resp).length;return`<div class="card"><div class="bh"><div><h2>${n} · ${t}</h2><p class="note">${q}</p></div><div class="filters">${META[n]?`<span class="pill ${META[n]==='Aprovada'?'p-ok':'p-warn'}">${META[n]}</span>`:'<span class="pill p-mut">Janela de 24h</span>'}<button class="btn sm" data-copy="${n}">Copiar</button></div></div>
-    <div class="grid g3" style="margin-bottom:12px"><div><div class="note">Envios</div><b>${fInt(s.length)}</b></div><div><div class="note">Respostas</div><b>${fInt(r)}</b></div><div><div class="note">Resposta</div><b>${s.length?fPct(r,s.length):'não enviada'}</b></div></div>
-    <div class="msg">${esc(txt)}</div><div class="filters" style="margin-top:10px">${(n<=4||n>=9?['Agendar','Ver valor e horário','Não tenho interesse']:['Agendar','Esclarecer dúvida','Não tenho interesse']).map(b=>`<span class="pill p-mut">↩ ${b}</span>`).join('')}</div></div>`}).join('')}</div>
-   <p class="note mt">A edição do texto fica em Configurações, só para administrador.</p>`;
-  }else{
-   body=`<div class="grid g2">${[['1','Já foi à recepção?','Se sim: Convertido orgânico. Não entrar em contato.','Antes de registrar qualquer contato o card pergunta. Se sim, o lead vira Convertido orgânico e nenhum contato é feito.'],['2','Máx. 2 tentativas por dia','No máximo 2 por dia para cada paciente.','O card bloqueia o 3º contato do dia para o mesmo lead. A equipe contata a qualquer hora.'],['3','Registre tudo no card','Data, canal e resultado de cada tentativa.','Cada tentativa vira uma linha no Histórico do lead, com data, canal, mensagem usada e quem fez.'],['4','Descarte sempre com motivo','Preço, outro lugar, desistiu, plano, sem retorno ou outro.','Nenhum lead é descartado sem um dos 6 motivos. “Outro” exige uma frase de pelo menos 10 caracteres.']].map(([n,t,s,sys])=>`<div class="card"><h2><span class="num">${n}</span>${t}</h2><p>${s}</p><p class="note"><b>No sistema:</b> ${sys}</p></div>`).join('')}</div>`;
-  }
-  return head('Régua de contato','Não é um calendário de datas: mostra o que fazer em cada dia do contato, do D0 ao D8. O número em cada passo é quantos leads têm aquele passo; em vermelho, os atrasados.',right+(tab==='regua'?unitSel()+personSel():''))+subtabs('regua',tab)+body};
+  const tab=S.tab.regua;
+  /* as três abas são as telas da V1 (mesmo visual e mesmos dados): período e filtros ficam dentro delas */
+  const sub={regua:'O que fazer em cada dia do contato, do D0 ao D8. O número em cada card é quantos leads têm aquele passo; em vermelho, os atrasados. Clique para ver a etapa.',mensagens:'Os templates aprovados pela Meta para iniciar conversa no WhatsApp, com envios e respostas no período. Copie e troque o que está entre [colchetes].',regras:'O que o sistema cobra em cada contato e o que ele faz sozinho.'}[tab]||'';
+  return head('Régua de contato',sub,'')+subtabs('regua',tab)+`<div id="regSlot" style="height:640px"></div>`};
 
 /* ---------- ANÁLISES: visão executiva que conta uma história só ---------- */
 const APER=[['7','7 dias'],['30','30 dias'],['mes','Este mês'],['tudo','Tudo']];
@@ -1637,17 +1634,20 @@ function go(v,tab){if(!canSee(v))v='hoje';S.view=v;if(tab&&S.tab[v]!==undefined)
   render();$('#side').classList.remove('open');$('#scrim').classList.remove('on');window.scrollTo(0,0)}
 /* Pipelines da V1 dentro da V2: um iframe só, criado uma vez e posicionado sobre o espaço #pipeSlot (mover iframe no DOM recarrega).
    Quando um card abre na V1, ela avisa e o iframe ocupa a tela inteira: o modal fica centralizado; ao fechar, volta ao lugar. */
-const EMBURL={pipeSlot:'#pipelines',iaSlot:'#iamanager',nsSlot:'#fluxo'};const EMB={};
+/* Régua de contato = as telas da V1 (O que fazer em cada dia, Mensagens prontas, Regras) num iframe só: a aba da V2 troca a tela da V1 por mensagem */
+const REG_V1={regua:'calendario',mensagens:'mensagens',regras:'regras'};const regAba=()=>REG_V1[S.tab.regua]||'calendario';
+const EMBURL={pipeSlot:'#pipelines',iaSlot:'#iamanager',nsSlot:'#fluxo',regSlot:'#calendario'};const EMB={};
+const EMBTIT={iaSlot:'IA Manager',nsSlot:'Fluxo do No-show',regSlot:'Régua de contato',pipeSlot:'Pipelines'};
 const leadAlvo=()=>{try{const a=parent.CLX_ALVO;if(a&&a.lead){const l=a.lead;a.lead=null;return'/lead-'+l}}catch(_){}return''};
 function embHost(id){if(EMB[id])return EMB[id];const w=document.createElement('div');w.style.cssText='position:absolute;display:none;z-index:5';
-  const f=document.createElement('iframe');f.title=id==='iaSlot'?'IA Manager':id==='nsSlot'?'Fluxo do No-show':'Pipelines';f.src=API_BASE+'?embed=1&tema='+(isDark()?'dark':'light')+(id==='pipeSlot'?'&sub='+(S.pipTab||'kanban'):'')+(id==='nsSlot'?'&fluxo=noshow':'')+EMBURL[id]+(id==='pipeSlot'?leadAlvo():'');f.style.cssText='width:100%;height:100%;border:0;background:transparent;display:block';f.setAttribute('allowtransparency','true');
+  const f=document.createElement('iframe');f.title=EMBTIT[id]||'CRM';f.src=API_BASE+'?embed=1&tema='+(isDark()?'dark':'light')+(id==='pipeSlot'?'&sub='+(S.pipTab||'kanban'):'')+(id==='nsSlot'?'&fluxo=noshow':'')+(id==='regSlot'?'#'+regAba():EMBURL[id])+(id==='pipeSlot'?leadAlvo():'');f.style.cssText='width:100%;height:100%;border:0;background:transparent;display:block';f.setAttribute('allowtransparency','true');
   w.appendChild(f);document.body.appendChild(w);EMB[id]={w,f,modal:false};return EMB[id]}
 function embMsg(id,m){const E=EMB[id];if(E)try{E.f.contentWindow.postMessage(m,location.origin==='null'?'*':location.origin)}catch(_){}}
 function posPipe(){for(const id in EMBURL){const slot=document.getElementById(id);const E=EMB[id];
   if(!slot){if(E&&!E.modal)E.w.style.display='none';continue}
   const P=embHost(id);if(P.modal)continue;const top0=slot.getBoundingClientRect().top;slot.style.height=Math.max(520,innerHeight-Math.max(top0,0)-12)+'px';
   const r=slot.getBoundingClientRect();const mn=(document.querySelector('main')||slot).getBoundingClientRect();P.w.style.cssText=`position:absolute;z-index:5;display:block;left:${mn.left+scrollX}px;top:${r.top+scrollY}px;width:${mn.width}px;height:${r.height}px`;
-  embMsg(id,{clinexEmbed:'tema',dark:isDark()});if(id==='pipeSlot')embMsg(id,{clinexEmbed:'sub',sub:S.pipTab||'kanban'})}}
+  embMsg(id,{clinexEmbed:'tema',dark:isDark()});if(id==='pipeSlot')embMsg(id,{clinexEmbed:'sub',sub:S.pipTab||'kanban'});if(id==='regSlot')embMsg(id,{clinexEmbed:'aba',aba:regAba()})}}
 window.addEventListener('resize',()=>posPipe());window.addEventListener('scroll',()=>{if(Object.values(EMB).some(E=>!E.modal))posPipe()},{passive:true});
 window.addEventListener('message',e=>{const d=e.data||{};if(d.clinexEmbed!=='modal')return;const E=Object.values(EMB).find(x=>x.f.contentWindow===e.source);if(!E)return;
   E.modal=!!d.aberto;if(E.modal)E.w.style.cssText='position:fixed;inset:0;z-index:300;display:block';else posPipe()});

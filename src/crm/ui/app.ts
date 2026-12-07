@@ -183,6 +183,8 @@ function identificar() {
     var abertoE = false;
     new MutationObserver(function () { var a = !!document.querySelector('.m-fundo'); if (a !== abertoE) { abertoE = a; try { parent.postMessage({ clinexEmbed: 'modal', aberto: a }, location.origin); } catch (e) { /* sem V2 por fora */ } } }).observe(document.body, { childList: true, subtree: true });
     window.addEventListener('message', function (e) { if (e.origin === location.origin && e.data && e.data.clinexEmbed === 'tema') document.documentElement.setAttribute('data-theme', e.data.dark ? 'dark' : 'light'); });
+    /* Régua de contato da V2: as abas dela trocam a tela daqui (O que fazer em cada dia, Mensagens prontas, Regras) */
+    window.addEventListener('message', function (e) { if (e.origin === location.origin && e.data && e.data.clinexEmbed === 'aba' && ['calendario', 'mensagens', 'regras'].indexOf(e.data.aba) >= 0 && S.aba !== e.data.aba) ir(e.data.aba); });
     /* a V2 abre um card daqui (ex.: lista do Escoamento): a gaveta do card abre e o iframe vai para a tela cheia */
     window.addEventListener('message', function (e) { if (e.origin === location.origin && e.data && e.data.clinexEmbed === 'card' && e.data.cardId && typeof fvAbrirCard === 'function') fvAbrirCard(String(e.data.cardId)); });
   }
