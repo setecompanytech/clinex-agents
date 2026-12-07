@@ -11,7 +11,7 @@ const css = `
 .fn-load-cab{display:flex;align-items:center;gap:10px;font-size:13.5px;font-weight:600;color:var(--ink2)}
 .fn-spin{width:18px;height:18px;flex:0 0 18px;border-radius:50%;border:2.5px solid var(--line);border-top-color:var(--acc);animation:fnspin .75s linear infinite}
 @keyframes fnspin{to{transform:rotate(360deg)}}
-.fn-sk{border-radius:16px;border:1px solid var(--line);background:linear-gradient(100deg,var(--card) 30%,var(--card2) 50%,var(--card) 70%);background-size:300% 100%;animation:fnsk 1.3s ease-in-out infinite}
+.fn-sk{border-radius:16px;border:1px solid var(--line);background:linear-gradient(100deg,var(--card2) 30%,var(--line) 50%,var(--card2) 70%);background-size:300% 100%;animation:fnsk 1.3s ease-in-out infinite}
 @keyframes fnsk{from{background-position:100% 0}to{background-position:0 0}}
 .fn-sk-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
 .fn-sk-kpis .fn-sk{height:96px}
