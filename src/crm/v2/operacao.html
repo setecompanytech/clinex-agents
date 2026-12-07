@@ -462,6 +462,50 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--panel2)}tr.sel td{bac
 .tgl{position:relative;display:inline-block;width:44px;height:26px;flex:none}.tgl input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer;z-index:1}.tgl i{position:absolute;inset:0;border-radius:99px;background:var(--line);transition:.15s}.tgl i::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:.15s}.tgl input:checked+i{background:var(--ok)}.tgl input:checked+i::after{left:21px}
 .tglrow{display:flex!important;justify-content:space-between;gap:12px;align-items:center}
 @media(max-width:860px){.iah{grid-template-columns:1fr}}
+
+/* Pipeline · Escoamento: cor = desfecho (paleta validada claro/escuro, ordem que afasta verde de vermelho) */
+:root{--e-conv:light-dark(#0f8a5c,#24a873);--e-agd:light-dark(#3b7be0,#4f8ee8);--e-and:light-dark(#d08a00,#c98a24);--e-perd:light-dark(#e8283f,#f0566a);--e-par:light-dark(#9c99a8,#5f5c6b);--e-rem:light-dark(#cfcdd6,#3a3846)}
+.escflt{margin:-6px 0 16px;align-items:flex-end;flex-wrap:wrap;gap:12px}
+.escbusy{opacity:.55;transition:opacity .2s;pointer-events:none}
+.escload{display:flex;align-items:center;gap:10px;font-weight:700;color:var(--mut)}
+.escspin{width:18px;height:18px;border-radius:50%;border:2.5px solid var(--line);border-top-color:var(--acc);animation:escspin .75s linear infinite;flex:0 0 18px}
+@keyframes escspin{to{transform:rotate(360deg)}}
+.escsk{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:14px}.escsk i,.escsk.big{display:block;height:92px;border-radius:16px;border:1px solid var(--line);background:linear-gradient(100deg,var(--panel2) 30%,var(--line) 50%,var(--panel2) 70%);background-size:300% 100%;animation:escsk 1.3s ease-in-out infinite}
+.escsk.big{height:380px;margin-top:14px}
+@keyframes escsk{from{background-position:100% 0}to{background-position:0 0}}
+.esckps{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:16px}
+.esckp{text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px 14px;display:flex;flex-direction:column;gap:2px;font:inherit;color:inherit}
+.esckp[data-escsel]{cursor:pointer}.esckp[data-escsel]:hover{border-color:color-mix(in srgb,var(--ink) 25%,var(--line))}
+.esckp .k{font-size:12px;font-weight:700;color:var(--mut)}.esckp .x{font-size:24px;font-weight:800;letter-spacing:-.02em}.esckp .note{margin:0}
+.esleg{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12.5px;color:var(--mut);margin:2px 0 10px}.esleg span{display:inline-flex;align-items:center;gap:6px}.esleg i{width:10px;height:10px;border-radius:3px;display:inline-block}
+#escSk{width:100%;overflow:hidden}#escSk svg{display:block}
+.esk .esl{fill-opacity:.3;cursor:pointer;transition:fill-opacity .15s}.esk .esl:hover{fill-opacity:.6}
+.esnd{cursor:pointer}.esnd:hover rect:first-child{filter:brightness(1.12)}
+.esh{font-size:11.5px;font-weight:800;fill:var(--mut);text-transform:uppercase;letter-spacing:.06em}
+.esn{font-size:12.5px;fill:var(--ink);paint-order:stroke;stroke:var(--panel);stroke-width:4px;stroke-linejoin:round;pointer-events:none}
+.esn-v{font-weight:800}.esn-p{fill:var(--mut);font-weight:600}.esn-l{fill:var(--mut);font-weight:600}
+.esco{display:flex;flex-direction:column;gap:8px}
+.escor{display:grid;grid-template-columns:120px 1fr 74px;gap:12px;align-items:center}
+.escod{display:flex;flex-direction:column;line-height:1.25}.escod .note,.escop .note{margin:0;font-size:11.5px}
+.escobar{display:flex;gap:2px;height:24px}
+.escobar i{display:flex;align-items:center;justify-content:center;min-width:3px;border-radius:4px;cursor:pointer;transition:filter .15s}.escobar i:hover{filter:brightness(1.12)}
+.escobar i span{font-size:11.5px;font-weight:800;color:#fff;font-style:normal;white-space:nowrap;padding:0 4px}
+.escop{display:flex;flex-direction:column;align-items:flex-end;line-height:1.25}
+.escsg{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.escs{border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:6px;background:var(--panel2)}
+.escsh{display:flex;align-items:center;gap:8px}.escsh i{width:10px;height:10px;border-radius:3px}.escsh .note{margin:0 0 0 auto}
+.escsr{display:grid;grid-template-columns:minmax(110px,1fr) 1fr 74px;gap:10px;align-items:center;background:none;border:0;padding:4px 6px;margin:0 -6px;border-radius:8px;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.escsr:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}
+.escsn{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.escsb{height:10px;border-radius:99px;background:color-mix(in srgb,var(--ink) 7%,transparent);overflow:hidden}.escsb i{display:block;height:100%;border-radius:99px}
+.escsv{text-align:right;font-size:13px;white-space:nowrap}.escsv .note{margin:0;font-size:11.5px}
+.esct .escrow{cursor:pointer}.esct .escrow:hover td{background:color-mix(in srgb,var(--ink) 4%,transparent)}
+.esct td .note{margin:2px 0 0}
+.escpath{display:flex;flex-wrap:wrap;gap:4px;align-items:center}.escpath .note{margin:0}
+.escch{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;border:1px solid var(--line);border-radius:99px;padding:1px 8px;white-space:nowrap}.escch i{width:7px;height:7px;border-radius:50%}
+.esctip{position:fixed;left:0;top:0;z-index:500;pointer-events:none;opacity:0;transition:opacity .12s;background:var(--raise);border:1px solid var(--line);border-radius:12px;padding:9px 12px;box-shadow:0 12px 32px -12px rgba(0,0,0,.35);display:flex;flex-direction:column;gap:1px;max-width:300px;font-size:12.5px}
+.esctip .tv{font-size:16px;font-weight:800}.esctip .tl{font-weight:700}.esctip .tm{color:var(--mut)}.esctip .th{color:var(--mut);font-size:11px;margin-top:4px}
+@media(max-width:760px){.escor{grid-template-columns:86px 1fr 54px}.escsk{grid-template-columns:1fr 1fr}}
 </style>
 </head>
 <body>
@@ -886,12 +930,154 @@ V.hoje=()=>{
     `<div class="seg" role="group" aria-label="Período">${GPER.map(([k,t])=>`<button data-gp="${k}" class="${S.gp===k?'on':''}">${t}</button>`).join('')}</div>`+unitSel())+
   kpis+`<div class="grid g21 mt" style="align-items:start">${fila}${pipe}</div>`+placarH};
 
+/* ---------- PIPELINE · ESCOAMENTO ----------
+   Pedido do usuário 07/12/2026: "preciso entender para onde estão indo os orçamentos, as negociações, para onde estão escoando;
+   só o kanban não é suficiente". Base = os cards que ENTRARAM no pipeline no período (dados reais do Pipelines: histórico de cada card).
+   Fluxo (entrada → 1º movimento → onde está agora), coorte por dia de entrada, saída de cada etapa e a lista dos cards de cada recorte.
+   Cor = desfecho (convertido / agendado / em andamento / perdido / parado na entrada / removido); paleta validada p/ daltonismo,
+   sempre com rótulo direto e tabela (a cor nunca é o único canal). */
+const ESC={f:'',per:'7',un:'',med:'n',d:null,key:'',busy:false,erro:'',sel:null,tok:0};
+const ESC_PER=[['hoje','Hoje'],['ontem','Ontem'],['7','7 dias'],['30','30 dias'],['mes','Este mês'],['tudo','Tudo']];
+const ESC_G={conv:['Convertido','var(--e-conv)'],agd:['Agendado','var(--e-agd)'],and:['Em andamento','var(--e-and)'],perd:['Perdido','var(--e-perd)'],par:['Parado na entrada','var(--e-par)'],rem:['Removido','var(--e-rem)']};
+const ESC_GO=['conv','agd','and','perd','par','rem'];
+const escHoje=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Belem'}).format(new Date());
+const escSoma=(ymd,n)=>{const d=new Date(ymd+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
+function escPeriodo(){const h=escHoje();switch(ESC.per){case'hoje':return[h,h];case'ontem':{const o=escSoma(h,-1);return[o,o]}case'7':return[escSoma(h,-6),h];case'30':return[escSoma(h,-29),h];case'mes':return[h.slice(0,8)+'01',h];default:return['','']}}
+function escKey(){const[de,ate]=escPeriodo();return new URLSearchParams({funilId:ESC.f,de,ate,unidade:ESC.un}).toString()}
+function escCarregar(forcar){const key=escKey();if(!forcar&&ESC.key===key&&(ESC.d||ESC.busy))return;ESC.key=key;ESC.busy=true;ESC.erro='';const tok=++ESC.tok;
+  fetch(API_BASE+'api/pipelines/escoamento/dados?'+key,{credentials:'same-origin',cache:'no-store'}).then(r=>r.json().then(j=>{if(!r.ok)throw new Error(j.mensagem||('erro '+r.status));return j}))
+    .then(j=>{if(tok!==ESC.tok)return;ESC.d=j;if(!ESC.f&&j.funil){ESC.f=j.funil.id;ESC.key=escKey()}})
+    .catch(e=>{if(tok===ESC.tok)ESC.erro=e.message})
+    .finally(()=>{if(tok!==ESC.tok)return;ESC.busy=false;if(S.view==='funil'&&S.pipTab==='esc')render()})}
+const escDia=ymd=>{const d=new Date(ymd+'T12:00:00Z');return['dom','seg','ter','qua','qui','sex','sáb'][d.getUTCDay()]+' '+ymd.slice(8,10)+'/'+ymd.slice(5,7)};
+const escHoras=h=>h==null?'—':h<1?Math.max(1,Math.round(h*60))+' min':h<48?(Math.round(h*10)/10).toLocaleString('pt-BR')+' h':Math.round(h/24)+' d';
+/* prepara os campos de leitura (1º destino, situação de hoje e o grupo de desfecho) uma vez por resposta */
+function escPrep(){const E=ESC.d;if(E.__p)return E.__p;const et={};for(const s of E.etapas)et[s.id]=s;
+  const grp=(sid,rem)=>{if(rem)return'rem';if(sid===E.funil.topo)return'par';const c=(et[sid]||{}).classe;return c==='agendado'?'agd':(c==='ganho_ativo'||c==='ganho_organico'||c==='recuperado')?'conv':c==='perda'?'perd':'and'};
+  const nome=sid=>sid==='_'?'Ainda não se moveu':sid==='_rem'?'Removido do pipeline':sid==='_fica'?'Continuam aqui':(et[sid]?et[sid].label:'Coluna excluída');
+  for(const c of E.cards){c.b=c.caminho[1]?c.caminho[1].s:'_';c.now=c.removido?'_rem':c.atual;c.g=grp(c.atual,c.removido);c.gb=c.b==='_'?'par':grp(c.b,false)}
+  return E.__p={et,grp,nome}}
+const escW=c=>ESC.med==='v'?(c.valor||0):1;
+const escFmt=v=>ESC.med==='v'?fK(v):fInt(v);
+/* recortes: n|col|etapa  l|AB|_|etapa  l|BC|de|para  g|grupo|dia  s|etapa|próxima  (vazio = parados na entrada) */
+function escCards(key){const E=ESC.d,cs=E.cards;if(!key)return cs.filter(c=>c.g==='par');const p=key.split('|');
+  if(p[0]==='n')return p[1]==='A'?cs:cs.filter(c=>(p[1]==='B'?c.b:c.now)===p[2]);
+  if(p[0]==='l')return p[1]==='AB'?cs.filter(c=>c.b===p[3]):cs.filter(c=>c.b===p[2]&&c.now===p[3]);
+  if(p[0]==='g')return cs.filter(c=>c.g===p[1]&&(!p[2]||c.dia===p[2]));
+  if(p[0]==='s')return cs.filter(c=>{const i=c.caminho.findIndex(x=>x.s===p[1]);if(i<0)return false;return escProx(c,i)===p[2]});
+  return cs}
+const escProx=(c,i)=>c.caminho[i+1]?c.caminho[i+1].s:(c.removido?'_rem':'_fica');
+function escTitulo(key){const P=escPrep();if(!key)return'Parados na coluna de entrada (ainda não andaram)';const p=key.split('|');
+  if(p[0]==='n')return p[1]==='A'?'Todos que entraram':p[1]==='B'?'1º movimento: '+P.nome(p[2]):'Hoje em: '+P.nome(p[2]);
+  if(p[0]==='l')return p[1]==='AB'?'Entraram → '+P.nome(p[3]):P.nome(p[2])+' → hoje em '+P.nome(p[3]);
+  if(p[0]==='g')return ESC_G[p[1]][0]+(p[2]?' · entraram '+escDia(p[2]):'');
+  if(p[0]==='s')return'Saíram de '+P.nome(p[1])+' → '+P.nome(p[2]);return''}
+function escTip(key){const E=ESC.d;const cs=escCards(key);const n=cs.length,v=cs.reduce((t,c)=>t+(c.valor||0),0);const tot=E.cards.length;
+  return`<b class="tv">${fInt(n)} card${n===1?'':'s'}</b><span class="tl">${esc(escTitulo(key))}</span><span class="tm">${fPct(n,tot)} dos que entraram · ${fK(v)}</span><span class="th">Clique para ver os cards</span>`}
+
+/* fluxo: Entraram → 1º movimento → Onde estão agora */
+function escSankey(el){const E=ESC.d,P=escPrep(),cs=E.cards;if(!cs.length){el.innerHTML='';return}
+  const Wd=Math.max(640,el.clientWidth),nodeW=12,top=30,gap=12;
+  const B={},C={},AB={},BC={};let tot=0;
+  for(const c of cs){const w=escW(c);tot+=w;(B[c.b]||(B[c.b]={sid:c.b,g:c.gb,v:0,n:0})).v+=w;B[c.b].n++;(C[c.now]||(C[c.now]={sid:c.now,g:c.g,v:0,n:0})).v+=w;C[c.now].n++;
+    AB[c.b]=(AB[c.b]||0)+w;const k=c.b+'|'+c.now;BC[k]=(BC[k]||0)+w}
+  if(tot<=0){el.innerHTML='<p class="note">Sem valor em R$ nestes cards. Troque a medida para Quantidade.</p>';return}
+  const ord=a=>a.sort((x,y)=>ESC_GO.indexOf(x.g)-ESC_GO.indexOf(y.g)||y.v-x.v);
+  const nb=ord(Object.values(B)),nc=ord(Object.values(C));
+  const H=Math.max(300,Math.min(560,140+Math.max(nb.length,nc.length)*44));el.style.height=H+'px';
+  const avail=H-top-6;const k=Math.min(...[nb,nc].map(col=>(avail-gap*(col.length-1))/tot));
+  const LM=Math.min(170,Wd*.16),xA=LM,xB=Math.round(LM+(Wd-LM-250)*.45),xC=Wd-250;
+  const lay=(col,x)=>{let y=top;for(const n of col){n.x=x;n.y=y;n.h=Math.max(3,n.v*k);n.o=0;n.i=0;y+=n.h+gap}};
+  lay(nb,xB);lay(nc,xC);const A={x:xA,y:top,h:Math.max(3,tot*k),o:0};
+  const band=(x1,y1,h1,x2,y2,h2,col,key)=>{const m=(x1+x2)/2;return`<path class="esl" data-escsel="${esc(key)}" d="M${x1},${y1}C${m},${y1} ${m},${y2} ${x2},${y2}L${x2},${y2+h2}C${m},${y2+h2} ${m},${y1+h1} ${x1},${y1+h1}Z" fill="${col}"/>`};
+  let links='';
+  for(const b of nb){const w=AB[b.sid]*k;links+=band(A.x+nodeW,A.y+A.o,w,b.x,b.y+b.i,w,ESC_G[b.g][1],'l|AB|_|'+b.sid);A.o+=w;b.i+=w}
+  for(const b of nb)for(const c of nc){const v=BC[b.sid+'|'+c.sid];if(!v)continue;const w=v*k;links+=band(b.x+nodeW,b.y+b.o,w,c.x,c.y+c.i,w,ESC_G[c.g][1],'l|BC|'+b.sid+'|'+c.sid);b.o+=w;c.i+=w}
+  const pct=v=>fPct(v,tot);
+  const lab=(x,y,anchor,nome,v)=>`<text x="${x}" y="${y}" text-anchor="${anchor}" class="esn"><tspan class="esn-v">${escFmt(v)}</tspan><tspan dx="6" class="esn-p">${pct(v)}</tspan><tspan x="${x}" dy="15" class="esn-l">${esc(nome)}</tspan></text>`;
+  const node=(n,col)=>`<g class="esnd" data-escsel="n|${col}|${esc(n.sid)}"><rect x="${n.x}" y="${n.y}" width="${nodeW}" height="${n.h}" rx="3" fill="${ESC_G[n.g][1]}"/><rect x="${n.x-6}" y="${n.y-4}" width="${nodeW+12}" height="${n.h+8}" fill="transparent"/></g>`;
+  const ly=n=>n.y+Math.min(n.h/2,40)-4;
+  const topoNome=P.nome(E.funil.topo);
+  el.innerHTML=`<svg width="${Wd}" height="${H}" viewBox="0 0 ${Wd} ${H}" role="img" aria-label="Fluxo dos cards: entraram, 1º movimento e onde estão agora">
+    <text x="${xA+nodeW}" y="14" class="esh" text-anchor="end">Entraram</text><text x="${xB}" y="14" class="esh">1º movimento</text><text x="${xC}" y="14" class="esh">Onde estão agora</text>
+    <g class="esk">${links}</g>
+    <g class="esnd" data-escsel="n|A|"><rect x="${A.x}" y="${A.y}" width="${nodeW}" height="${A.h}" rx="3" fill="var(--ink)" opacity=".75"/><rect x="${A.x-6}" y="${A.y-4}" width="${nodeW+12}" height="${A.h+8}" fill="transparent"/></g>
+    ${nb.map(n=>node(n,'B')).join('')}${nc.map(n=>node(n,'C')).join('')}
+    <text x="${A.x-10}" y="${A.y+Math.min(A.h/2,40)-4}" text-anchor="end" class="esn"><tspan class="esn-v">${escFmt(tot)}</tspan><tspan x="${A.x-10}" dy="15" class="esn-l">em ${esc(topoNome)}</tspan></text>
+    ${nb.map(n=>lab(n.x+nodeW+8,ly(n),'start',P.nome(n.sid),n.v)).join('')}
+    ${nc.map(n=>lab(n.x+nodeW+8,ly(n),'start',P.nome(n.sid),n.v)).join('')}
+  </svg>`}
+
+function viewEsc(abas){
+  escCarregar();const E=ESC.d;
+  const segE=(k,arr)=>`<div class="seg" role="group">${arr.map(([v,t])=>`<button data-escf="${k}:${esc(v)}" class="${ESC[k]===v?'on':''}" aria-pressed="${ESC[k]===v}">${esc(t)}</button>`).join('')}</div>`;
+  const lbl=t=>`<div class="note" style="font-weight:700;margin:0 0 3px 2px">${t}</div>`;
+  const funis=E?E.funis:[];
+  const filtros=`<div class="filters escflt">${funis.length>1?`<div>${lbl('Pipeline')}${segE('f',funis.map(f=>[f.id,f.nome]))}</div>`:''}<div>${lbl('Entraram no período')}${segE('per',ESC_PER)}</div>
+    ${E&&E.unidades.length?`<div>${lbl('Unidade')}<select class="sel" data-escun aria-label="Unidade"><option value="">Todas</option>${E.unidades.map(u=>`<option ${ESC.un===u?'selected':''}>${esc(u)}</option>`).join('')}</select></div>`:''}
+    <div>${lbl('Medir por')}${segE('med',[['n','Quantidade'],['v','Valor (R$)']])}</div><div><button class="btn" data-escf="atualizar:1">↻ Atualizar</button></div></div>`;
+  const cab=head('Pipeline','Escoamento: para onde foram os cards que entraram no pipeline no período, do 1º movimento até onde estão hoje.','')+abas+filtros;
+  if(!E)return cab+(ESC.erro?`<div class="card err"><h2>Não consegui carregar o escoamento</h2><p class="note">${esc(ESC.erro)}</p><button class="btn" data-escf="atualizar:1">Tentar de novo</button></div>`
+    :`<div class="card escload" role="status"><span class="escspin"></span><span>Carregando o escoamento…</span></div><div class="escsk"><i></i><i></i><i></i><i></i></div><div class="escsk big"></div>`);
+  const P=escPrep(),cs=E.cards,tot=cs.length;
+  if(!tot)return cab+`<div class="card"><h2>Nenhum card entrou neste período</h2><p class="note">Troque o período ou a unidade. A base do escoamento são os cards que entraram em ${esc(E.funil.nome)} nos dias escolhidos.</p></div>`;
+  const val=a=>a.reduce((t,c)=>t+(c.valor||0),0);
+  const by=g=>cs.filter(c=>c.g===g);const moveu=cs.filter(c=>c.caminho.length>1);
+  const h1=cs.map(c=>c.h1).filter(x=>x!=null).sort((a,b)=>a-b);const med=h1.length?h1[Math.floor(h1.length/2)]:null;
+  const par=by('par'),atr=par.filter(c=>c.atrasado).length;
+  const kp=(t,v,s,sel)=>`<button class="esckp" ${sel!==undefined?`data-escsel="${sel}"`:''}><div class="k">${t}</div><div class="x">${v}</div><div class="note">${s}</div></button>`;
+  const kpis=`<div class="esckps">${kp('Entraram',fInt(tot),fK(val(cs))+' em valor','n|A|')}${kp('Já andaram',fPct(moveu.length,tot),fInt(moveu.length)+' saíram de '+esc(P.nome(E.funil.topo)))}${kp('Convertidos',fInt(by('conv').length),fK(val(by('conv'))),'g|conv|')}${kp('Agendados',fInt(by('agd').length),fK(val(by('agd'))),'g|agd|')}${kp('Perdidos',fInt(by('perd').length),fPct(by('perd').length,tot)+' dos que entraram','g|perd|')}${kp('Parados na entrada',fInt(par.length),(atr?fInt(atr)+' passaram da cadência':'nenhum atrasado'),'')}${kp('1º movimento',escHoras(med),'mediana entre entrar e andar')}</div>`;
+  const leg=`<div class="esleg">${ESC_GO.filter(g=>cs.some(c=>c.g===g||c.gb===g)).map(g=>`<span><i style="background:${ESC_G[g][1]}"></i>${ESC_G[g][0]}</span>`).join('')}</div>`;
+  const fluxo=`<div class="card"><div class="bh"><div><h2>Para onde os cards escoaram</h2><p class="note" style="margin-top:4px">Da esquerda para a direita: quantos entraram, para onde cada um foi no 1º movimento e onde está hoje. Passe o mouse para ver os números; clique numa faixa ou coluna para listar os cards.</p></div></div>${leg}<div class="fig" id="escSk" style="height:420px"></div></div>`;
+  chart('escSk',escSankey);
+  /* coorte por dia de entrada (mais recente primeiro) */
+  const dias=[...new Set(cs.map(c=>c.dia))].sort().reverse().slice(0,31);
+  const coorte=`<div class="card" style="margin-top:16px"><div class="bh"><div><h2>Cada dia de entrada, onde está hoje</h2><p class="note" style="margin-top:4px">Uma linha por dia em que os cards entraram. A barra mostra onde eles estão agora; a coluna da direita, quantos já saíram da entrada.</p></div></div>${leg}
+    <div class="esco">${dias.map(d=>{const g=cs.filter(c=>c.dia===d);const t=g.reduce((s,c)=>s+escW(c),0);const sai=g.filter(c=>c.caminho.length>1).length;
+      return`<div class="escor"><div class="escod"><b>${escDia(d)}</b><span class="note">${fInt(g.length)} entraram</span></div><div class="escobar">${ESC_GO.map(gg=>{const v=g.filter(c=>c.g===gg).reduce((s,c)=>s+escW(c),0);return v>0?`<i data-escsel="g|${gg}|${d}" style="flex:${v};background:${ESC_G[gg][1]}">${v/Math.max(t,1)>=.12?`<span style="color:${['and','par','rem'].includes(gg)?'var(--ink)':'#fff'}">${escFmt(v)}</span>`:''}</i>`:''}).join('')}</div><div class="escop"><b>${fPct(sai,g.length)}</b><span class="note">andaram</span></div></div>`}).join('')}</div>${dias.length<new Set(cs.map(c=>c.dia)).size?'<p class="note">Mostrando os 31 dias mais recentes.</p>':''}</div>`;
+  /* saída de cada etapa: dos que passaram pela coluna, para onde foram em seguida */
+  const etapas=E.etapas.filter(s=>!s.removida||cs.some(c=>c.caminho.some(x=>x.s===s.id))).sort((a,b)=>a.ordem-b.ordem);
+  const saidas=etapas.map(s=>{const pas=cs.filter(c=>c.caminho.some(x=>x.s===s.id));if(!pas.length)return'';const cont={};
+    for(const c of pas){const i=c.caminho.findIndex(x=>x.s===s.id);const p=escProx(c,i);(cont[p]||(cont[p]={p,n:0,v:0})).n++;cont[p].v+=c.valor||0}
+    const rows=Object.values(cont).sort((a,b)=>(a.p==='_fica')-(b.p==='_fica')||b.n-a.n);const mx=Math.max(...rows.map(r=>r.n));
+    if(rows.length===1&&rows[0].p==='_fica'&&['ganho_ativo','ganho_organico','perda'].includes(s.classe))return'';
+    return`<div class="escs"><div class="escsh"><i style="background:${ESC_G[P.grp(s.id,false)][1]}"></i><b>${esc(s.label)}</b><span class="note">${fInt(pas.length)} passaram</span></div>
+      ${rows.map(r=>{const g=r.p==='_fica'?(s.id===E.funil.topo?'par':P.grp(s.id,false)):r.p==='_rem'?'rem':P.grp(r.p,false);return`<button class="escsr" data-escsel="s|${esc(s.id)}|${esc(r.p)}"><span class="escsn">${r.p==='_fica'?'':'→ '}${esc(P.nome(r.p))}</span><span class="escsb"><i style="width:${r.n/mx*100}%;background:${r.p==='_fica'?'var(--e-par)':ESC_G[g][1]}"></i></span><span class="escsv"><b>${fInt(r.n)}</b> <span class="note">${fPct(r.n,pas.length)}</span></span></button>`}).join('')}</div>`}).join('');
+  const blocoSaidas=`<div class="card" style="margin-top:16px"><div class="bh"><div><h2>Saída de cada etapa</h2><p class="note" style="margin-top:4px">Dos cards que passaram por cada coluna, para onde foram logo em seguida, e quantos continuam nela. Clique numa linha para ver os cards.</p></div></div><div class="escsg">${saidas}</div></div>`;
+  /* lista do recorte escolhido (sem escolha: os parados na entrada, que são os que precisam de ação) */
+  const sel=escCards(ESC.sel).slice().sort((a,b)=>ESC.sel?b.entrada.localeCompare(a.entrada):(b.diasNaEtapa-a.diasNaEtapa||b.valor-a.valor));
+  const chip=sid=>{const g=sid==='_rem'?'rem':P.grp(sid,false);return`<span class="escch"><i style="background:${ESC_G[g][1]}"></i>${esc(P.nome(sid))}</span>`};
+  const lista=`<div class="card" id="escLista" style="margin-top:16px"><div class="bh" style="align-items:flex-start"><div><h2>${esc(escTitulo(ESC.sel))}</h2><p class="note" style="margin-top:4px">${fInt(sel.length)} card${sel.length===1?'':'s'} · ${fK(val(sel))}. Clique num card para abrir.</p></div>${ESC.sel?'<button class="btn sm" data-escsel="">✕ Ver parados na entrada</button>':''}</div>
+    <div class="scroll"><table class="ftab esct"><thead><tr><th>Paciente</th><th>Entrou</th><th>Caminho</th><th class="n">Valor</th><th class="n">Na etapa</th><th>Responsável</th></tr></thead><tbody>
+    ${sel.slice(0,200).map(c=>`<tr class="escrow" data-esccard="${esc(c.id)}" tabindex="0"><td><b>${esc(c.paciente)}</b><div class="note">${esc(c.unidade||'')}${c.itens?' · '+esc(c.itens):''}</div></td><td class="note">${escDia(c.dia)}</td><td><div class="escpath">${c.caminho.map(x=>chip(x.s)).join('<span class="note">→</span>')}${c.removido?'<span class="note">→</span>'+chip('_rem'):''}</div></td><td class="n"><b>${fBRL(c.valor)}</b></td><td class="n">${fInt(c.diasNaEtapa)} d${c.atrasado?' <span class="pill" style="background:var(--warnb);color:var(--warn)">atrasado</span>':''}</td><td>${esc(c.responsavel||'—')}</td></tr>`).join('')||'<tr><td colspan="6" class="note">Nenhum card neste recorte.</td></tr>'}
+    </tbody></table></div>${sel.length>200?'<p class="note">Mostrando os 200 primeiros.</p>':''}</div>`;
+  return cab+`<div class="${ESC.busy?'escbusy':''}">${kpis}${fluxo}${coorte}${blocoSaidas}${lista}</div>`}
+
+function escAbrirCard(id){const novo=!EMB.pipeSlot;const P=embHost('pipeSlot');const manda=()=>embMsg('pipeSlot',{clinexEmbed:'card',cardId:id});
+  if(novo){toast('Abrindo o card…');P.f.addEventListener('load',()=>setTimeout(manda,1500),{once:true})}else manda()}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-escf],[data-escsel],[data-esccard]');if(!t)return;const d=t.dataset;
+  if(d.escf){const i=d.escf.indexOf(':');const k=d.escf.slice(0,i),v=d.escf.slice(i+1);
+    if(k==='atualizar'){escCarregar(true);return render()}
+    if(ESC[k]===v)return;ESC[k]=v;if(k!=='med')ESC.sel=null;if(k==='f'){ESC.un='';ESC.d=null}return render()}
+  if(d.escsel!==undefined){ESC.sel=d.escsel&&ESC.sel!==d.escsel?d.escsel:null;escTipEsconde();render();requestAnimationFrame(()=>{const x=document.getElementById('escLista');if(x)x.scrollIntoView({behavior:'smooth',block:'start'})});return}
+  if(d.esccard)return escAbrirCard(d.esccard)});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset&&e.target.dataset.esccard)escAbrirCard(e.target.dataset.esccard)});
+document.addEventListener('change',e=>{if(e.target.matches&&e.target.matches('[data-escun]')){ESC.un=e.target.value;ESC.sel=null;render()}});
+let escTipEl=null;
+function escTipEsconde(){if(escTipEl)escTipEl.style.opacity=0}
+document.addEventListener('pointermove',e=>{const t=e.target.closest&&e.target.closest('[data-escsel]');if(!t||!ESC.d||!t.dataset.escsel){escTipEsconde();return}
+  if(!escTipEl){escTipEl=document.createElement('div');escTipEl.className='esctip';escTipEl.setAttribute('role','tooltip');document.body.appendChild(escTipEl)}
+  if(escTipEl.dataset.k!==t.dataset.escsel){escTipEl.dataset.k=t.dataset.escsel;escTipEl.innerHTML=escTip(t.dataset.escsel)}
+  const r=escTipEl.getBoundingClientRect();let x=e.clientX+14,y=e.clientY+14;if(x+r.width>innerWidth-8)x=e.clientX-r.width-14;if(y+r.height>innerHeight-8)y=e.clientY-r.height-14;
+  escTipEl.style.transform=`translate(${Math.max(8,x)}px,${Math.max(8,y)}px)`;escTipEl.style.opacity=1});
+
 /* ---------- FUNIL: kanban único ---------- */
 V.funil=()=>{
   /* CRM v2: o Kanban é o Pipelines da V1, embutido e IGUAL (pipelines de Orçamentos e de Agendamentos/No-show, mesmas colunas,
      arrastar, card completo, automações e regras). /painel/crm?embed=1 = a V1 sem o menu e o topo. */
-  const ABAS=mb=>`<div class="tabs" style="margin-bottom:${mb}">${[['kanban','Kanban'],['mov','Visão geral de movimentação'],['exec','Painel executivo']].map(([k,t])=>`<button data-ptab="${k}" class="${S.pipTab===k?'on':''}">${t}</button>`).join('')}</div>`;
-  if(!['mov','exec'].includes(S.pipTab))S.pipTab='kanban';
+  const ABAS=mb=>`<div class="tabs" style="margin-bottom:${mb}">${[['kanban','Kanban'],['esc','Escoamento'],['mov','Visão geral de movimentação'],['exec','Painel executivo']].map(([k,t])=>`<button data-ptab="${k}" class="${S.pipTab===k?'on':''}">${t}</button>`).join('')}</div>`;
+  if(!['mov','exec','esc'].includes(S.pipTab))S.pipTab='kanban';
+  if(S.pipTab==='esc')return viewEsc(ABAS('16px'));
   if(S.pipTab==='kanban'){
     const abas=ABAS('0');
     return head('Pipeline','Troque entre os pipelines (Orçamentos e Agendamentos/No-show), arraste os cards e abra cada um com o resumo, o histórico, os follow-ups e o envio pelo WhatsApp.','')+abas+`<div id="pipeSlot" style="height:640px"></div>`}

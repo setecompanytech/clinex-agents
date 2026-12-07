@@ -13,6 +13,7 @@ import { itemDaEtapa } from '../conferencia.js';
 import { ehEnvio, MODELOS } from '../whatsapp.js';
 import { PASSOS } from '../modelo.js';
 import { logMovimentacoes, painelExecutivo, relatorio } from './metricas.js';
+import { escoamento } from './escoamento.js';
 import { janelaDaQuery } from '../periodo.js';
 import { FunilError, type Atribuicao, type Dimensao, type Funil } from './tipos.js';
 import { responsaveis } from '../../lib/usuarios.js';
@@ -283,6 +284,15 @@ const janela = (q: Record<string, unknown>) => {
 };
 const funisDoPedido = (id: unknown) => (typeof id === 'string' && id ? [achar(id)] : P().funis);
 
+// escoamento: para onde foram os cards que entraram no período (tela Pipeline > Escoamento da V2)
+pipelines.get('/escoamento/dados', (req, res) => {
+  const q = req.query as Record<string, string | undefined>;
+  const vis = P().funis.filter((x) => !x.oculto);
+  const f = (q.funilId && P().funis.find((x) => x.id === q.funilId)) || vis.find((x) => x.dimensao === 'orcamento') || vis[0];
+  if (!f) return res.json({ funis: [], etapas: [], cards: [] });
+  const dia = (v?: string) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
+  res.json(escoamento(P(), f, dia(q.de), dia(q.ate), { unidade: q.unidade || undefined, responsavel: q.responsavel || undefined }));
+});
 pipelines.get('/relatorio/dados', (req, res) => { const { de, ate } = janela(req.query); res.json(relatorio(P(), funisDoPedido(req.query.funilId), de, ate)); });
 pipelines.get('/log/dados', (req, res) => { const { de, ate } = janela(req.query); res.json(logMovimentacoes(P(), funisDoPedido(req.query.funilId), de, ate)); });
 pipelines.get('/:id/executivo', (req, res) => {

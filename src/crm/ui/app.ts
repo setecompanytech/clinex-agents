@@ -183,6 +183,8 @@ function identificar() {
     var abertoE = false;
     new MutationObserver(function () { var a = !!document.querySelector('.m-fundo'); if (a !== abertoE) { abertoE = a; try { parent.postMessage({ clinexEmbed: 'modal', aberto: a }, location.origin); } catch (e) { /* sem V2 por fora */ } } }).observe(document.body, { childList: true, subtree: true });
     window.addEventListener('message', function (e) { if (e.origin === location.origin && e.data && e.data.clinexEmbed === 'tema') document.documentElement.setAttribute('data-theme', e.data.dark ? 'dark' : 'light'); });
+    /* a V2 abre um card daqui (ex.: lista do Escoamento): a gaveta do card abre e o iframe vai para a tela cheia */
+    window.addEventListener('message', function (e) { if (e.origin === location.origin && e.data && e.data.clinexEmbed === 'card' && e.data.cardId && typeof fvAbrirCard === 'function') fvAbrirCard(String(e.data.cardId)); });
   }
   var hs = location.hash.replace('#', '').split('/');
   if (hs[0] === 'ia') { hs[0] = 'iamanager'; history.replaceState(null, '', '#iamanager'); } /* endereço antigo da IA de disparo: agora é o IA Manager, que sempre abre em Controle */
