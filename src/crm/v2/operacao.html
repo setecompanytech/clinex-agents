@@ -1045,11 +1045,7 @@ function viewEsc(abas){
   const leg=`<div class="esleg">${ESC_GO.filter(g=>cs.some(c=>c.g===g||c.gb===g)).map(g=>`<span><i style="background:${ESC_G[g][1]}"></i>${ESC_G[g][0]}</span>`).join('')}</div>`;
   const fluxo=`<div class="card"><div class="bh"><div><h2>Para onde os cards escoaram</h2><p class="note" style="margin-top:4px">Da esquerda para a direita: quantos entraram, até que etapa de trabalho cada um chegou (a mais adiantada no kanban, ex.: Em negociação, Agendado) e onde está hoje. Passe o mouse para ver os números; clique numa faixa ou coluna para listar os cards.</p></div></div>${leg}<div class="fig" id="escSk" style="height:420px"></div></div>`;
   chart('escSk',escSankey);
-  /* coorte por dia de entrada (mais recente primeiro) */
-  const dias=[...new Set(cs.map(c=>c.dia))].sort().reverse().slice(0,31);
-  const coorte=`<div class="card" style="margin-top:16px"><div class="bh"><div><h2>Cada dia de entrada, onde está hoje</h2><p class="note" style="margin-top:4px">Uma linha por dia em que os cards entraram. A barra mostra onde eles estão agora; a coluna da direita, quantos já saíram da entrada.</p></div></div>${leg}
-    <div class="esco">${dias.map(d=>{const g=cs.filter(c=>c.dia===d);const t=g.reduce((s,c)=>s+escW(c),0);const sai=g.filter(c=>c.caminho.length>1).length;
-      return`<div class="escor"><div class="escod"><b>${escDia(d)}</b><span class="note">${fInt(g.length)} entraram</span></div><div class="escobar">${ESC_GO.map(gg=>{const v=g.filter(c=>c.g===gg).reduce((s,c)=>s+escW(c),0);return v>0?`<i data-escsel="g|${gg}|${d}" style="flex:${v};background:${ESC_G[gg][1]}">${v/Math.max(t,1)>=.12?`<span style="color:${['and','par','rem'].includes(gg)?'var(--ink)':'#fff'}">${escFmt(v)}</span>`:''}</i>`:''}).join('')}</div><div class="escop"><b>${fPct(sai,g.length)}</b><span class="note">andaram</span></div></div>`}).join('')}</div>${dias.length<new Set(cs.map(c=>c.dia)).size?'<p class="note">Mostrando os 31 dias mais recentes.</p>':''}</div>`;
+  /* o bloco "Cada dia de entrada, onde está hoje" saiu a pedido em 07/12 */
   /* saída de cada etapa: dos que passaram pela coluna, para onde foram em seguida */
   const etapas=E.etapas.filter(s=>!s.removida||cs.some(c=>c.caminho.some(x=>x.s===s.id))).sort((a,b)=>a.ordem-b.ordem);
   const saidas=etapas.map(s=>{const pas=cs.filter(c=>c.caminho.some(x=>x.s===s.id));if(!pas.length)return'';const cont={};
@@ -1066,7 +1062,7 @@ function viewEsc(abas){
     <div class="scroll"><table class="ftab esct"><thead><tr><th>Paciente</th><th>Entrou</th><th>Caminho</th><th>Mensagem</th><th class="n">Valor</th><th class="n">Na etapa</th><th>Responsável</th></tr></thead><tbody>
     ${sel.slice(0,200).map(c=>`<tr class="escrow" data-esccard="${esc(c.id)}" tabindex="0"><td><b>${esc(c.paciente)}</b><div class="note">${esc(c.unidade||'')}${c.itens?' · '+esc(c.itens):''}</div></td><td class="note">${escDia(c.dia)}</td><td><div class="escpath">${c.caminho.map(x=>chip(x.s)).join('<span class="note">→</span>')}${c.removido?'<span class="note">→</span>'+chip('_rem'):''}</div></td><td>${escMsgCel(c)}</td><td class="n"><b>${fBRL(c.valor)}</b></td><td class="n">${fInt(c.diasNaEtapa)} d${c.atrasado?' <span class="pill" style="background:var(--warnb);color:var(--warn)">atrasado</span>':''}</td><td>${esc(c.responsavel||'—')}</td></tr>`).join('')||'<tr><td colspan="7" class="note">Nenhum card neste recorte.</td></tr>'}
     </tbody></table></div>${sel.length>200?'<p class="note">Mostrando os 200 primeiros.</p>':''}</div>`;
-  return cab+`<div class="${ESC.busy?'escbusy':''}">${blocoMsg}${fluxo}${coorte}${blocoSaidas}${lista}</div>`}
+  return cab+`<div class="${ESC.busy?'escbusy':''}">${blocoMsg}${fluxo}${blocoSaidas}${lista}</div>`}
 
 /* coluna Mensagem da lista: a 1ª mensagem depois da entrada, quando e de quem */
 const ESC_POR={ia:['IA','var(--m-ia)'],equipe:['Equipe','var(--m-eq)'],outro:['Outro orçamento','var(--m-out)']};
