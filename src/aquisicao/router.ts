@@ -5,7 +5,7 @@ import { DS_CSP } from '../ui/ds.js';
 import { codigoValido, gerarCodigo, listarCampanhas, MENSAGEM_PADRAO, novaId, NUMERO_WHATSAPP, salvarCampanha, SITE_PADRAO, T_CAMPANHAS, T_EVENTOS, textoWhats, type Campanha, type Canal, type StatusCampanha } from './campanhas.js';
 import { montarFunil } from './funil.js';
 import { custosDasCampanhas, limparCacheCustos } from './custos.js';
-import { importarConversasDeAnuncio, montarFunilGeral, sincronizarConfirmacoes } from './geral.js';
+import { importarConversasDeAnuncio, montarFunilGeral, sincronizarConfirmacoes, temposFunil } from './geral.js';
 import { funilClienteJs, funilEmbedJs, paginaFunil, paginaFunilEmbutida } from './ui.js';
 
 /**
@@ -73,7 +73,7 @@ router.get('/geral.json', async (req, res) => {
   const hoje = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Belem' }).format(new Date());
   const { desde, ate } = periodoDaQuery(req.query, hoje);
   if (!supabaseConfigurado()) return res.json({ aviso: 'semBanco' });
-  try { res.json(await montarFunilGeral(desde, ate)); }
+  try { const t0 = Date.now(); const d = await montarFunilGeral(desde, ate); res.setHeader('Server-Timing', [`resposta;dur=${Date.now() - t0}`, ...Object.entries(temposFunil).map(([k, v]) => `${k};dur=${v}`)].join(', ')); res.json(d); }
   catch (e) { console.error('[aquisicao] funil geral falhou:', (e as Error).message); res.status(500).json({ erro: 'funil', mensagem: `Não consegui montar o funil geral: ${(e as Error).message}` }); }
 });
 

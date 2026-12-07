@@ -6,7 +6,8 @@ import { evt } from '../lib/log.js';
 import { gravarEvento, T_EVENTOS, type EventoAq } from './campanhas.js';
 import { chaveTel } from './funil.js';
 import type { AdReferral } from './anuncios.js';
-import { conversasDoPeriodo } from '../bi/fonte.js';
+import { conversasDesde } from '../bi/fonte.js';
+import { waitUntil } from '@vercel/functions';
 import { ETAPAS_FUNIL } from '../bi/analise.js';
 
 /**
@@ -283,20 +284,48 @@ async function agendamentosDoClinilink(telefones: string[], desde: string, ate: 
   }
 }
 
+/** Tempos da última montagem (cabeçalho Server-Timing do geral.json). */
+export const temposFunil: Record<string, number> = {};
+const montando = new Map<string, Promise<FunilGeral>>();
+const guardados = new Map<string, { em: number; dados: FunilGeral }>();
+/**
+ * A tela atualiza sozinha a cada 30 s. Com dado de até 25 s responde na hora; com dado mais velho (até 15 min) também responde na
+ * hora e recalcula em segundo plano (a próxima atualização já vem nova). Só a primeira consulta do período espera o cálculo.
+ */
 export async function montarFunilGeral(desde: string, ate: string): Promise<FunilGeral> {
   const chave = `${desde}|${ate}`;
-  // a tela atualiza sozinha a cada 30 s: o cache curto deixa o agendamento novo aparecer logo
-  if (cache && cache.chave === chave && Date.now() - cache.em < 25_000) return cache.dados;
+  if (cache && cache.chave === chave) guardados.set(chave, { em: cache.em, dados: cache.dados });
+  if (!cache) guardados.clear(); // importação nova zera o cache
+  const g = guardados.get(chave);
+  const calcular = () => {
+    let p = montando.get(chave);
+    if (!p) { p = calcularFunilGeral(desde, ate).finally(() => montando.delete(chave)); montando.set(chave, p); }
+    return p;
+  };
+  if (g && Date.now() - g.em < 25_000) return g.dados;
+  if (g && Date.now() - g.em < 15 * 60_000) { waitUntil(calcular().catch(() => { /* fica o anterior */ })); return g.dados; }
+  return calcular();
+}
+
+async function calcularFunilGeral(desde: string, ate: string): Promise<FunilGeral> {
+  const chave = `${desde}|${ate}`;
+  const t0 = Date.now();
   const noPer = (iso?: string | null) => Boolean(iso) && diaBelem(iso!) >= desde && diaBelem(iso!) <= ate;
   const fim = new Date(Date.parse(`${ate}T00:00:00-03:00`) + 86_400_000).toISOString();
   const leads = (await sbLer<EventoAq>(T_EVENTOS, { filtro: { campanha: `like.${PREFIXO}*`, etapa: 'eq.lead', t: `gte.${somaDias(desde, -JANELA_ANTES)}T00:00:00-03:00` }, ordem: 'id' })).filter((l) => l.t < fim);
+  temposFunil.leads = Date.now() - t0;
   const primeiroDia = leads.length ? diaBelem(leads.map((l) => l.t).sort()[0]) : desde;
-  const { ags, fonte, aviso } = await agendamentosDoClinilink([...new Set(leads.map((l) => l.telefone!).filter(Boolean))], primeiroDia, ate);
+  // Clinilink e conversas da Amanda (motivo de quem não agendou) ao mesmo tempo; do BI só o período pedido (antes eram 30 dias
+  // fixos, que obrigavam a carregar 60 dias de eventos: caso real 07/12/2026, a tela levava quase 1 min)
+  const [{ ags, fonte, aviso }, convs] = await Promise.all([
+    agendamentosDoClinilink([...new Set(leads.map((l) => l.telefone!).filter(Boolean))], primeiroDia, ate).finally(() => { temposFunil.clinilink = Date.now() - t0; }),
+    conversasDesde(Date.parse(`${desde}T00:00:00-03:00`))
+      .then((lista) => new Map<string, ConvBI>(lista.map((c) => [c.id, c])))
+      .catch(() => new Map<string, ConvBI>()) // sem BI: o motivo fica genérico
+      .finally(() => { temposFunil.conversas = Date.now() - t0; }),
+  ]);
   const porTel = new Map<string, AgNorm[]>();
   for (const a of ags) porTel.set(a.telefone, [...(porTel.get(a.telefone) ?? []), a]);
-  // conversas da Amanda no BI (para o motivo de quem não agendou)
-  const convs = new Map<string, ConvBI>();
-  try { for (const c of await conversasDoPeriodo('30d')) convs.set(c.id, c); } catch { /* sem BI: o motivo fica genérico */ }
 
   const todos: LeadGeral[] = leads.map((l) => {
     const d = l.dados as { titulo?: string; origem?: string; etiqueta?: string; confirmacao?: Confirmacao; confirmacoes?: Confirmacao[]; ultima?: Ultima };
@@ -355,5 +384,7 @@ export async function montarFunilGeral(desde: string, ate: string): Promise<Funi
     anuncios, leads: lista,
   };
   cache = { chave, em: Date.now(), dados };
+  guardados.set(chave, { em: cache.em, dados });
+  temposFunil.total = Date.now() - t0;
   return dados;
 }

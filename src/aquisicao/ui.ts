@@ -5,7 +5,18 @@ import { paginaModulo } from '../ui/ds.js';
 
 const css = `
 #app,#app-geral{display:flex;flex-direction:column;gap:18px;transition:opacity .25s}
-#app.carregando,#app-geral.carregando{opacity:.55;pointer-events:none}
+#app.carregando,#app-geral.carregando{pointer-events:none}
+#app.carregando>:not(.fn-load),#app-geral.carregando>:not(.fn-load){opacity:.45;transition:opacity .2s}
+.fn-load{display:flex;flex-direction:column;gap:14px}
+.fn-load-cab{display:flex;align-items:center;gap:10px;font-size:13.5px;font-weight:600;color:var(--ink2)}
+.fn-spin{width:18px;height:18px;flex:0 0 18px;border-radius:50%;border:2.5px solid var(--line);border-top-color:var(--acc);animation:fnspin .75s linear infinite}
+@keyframes fnspin{to{transform:rotate(360deg)}}
+.fn-sk{border-radius:16px;border:1px solid var(--line);background:linear-gradient(100deg,var(--card) 30%,var(--card2) 50%,var(--card) 70%);background-size:300% 100%;animation:fnsk 1.3s ease-in-out infinite}
+@keyframes fnsk{from{background-position:100% 0}to{background-position:0 0}}
+.fn-sk-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.fn-sk-kpis .fn-sk{height:96px}
+.fn-sk-g{height:280px}.fn-sk-t{height:200px}
+.fn-atualizando{position:fixed;top:18px;left:50%;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:9px;padding:9px 16px;border-radius:999px;background:var(--card);border:1px solid var(--line);box-shadow:0 8px 24px rgba(0,0,0,.12);font-size:13px;font-weight:600;color:var(--ink2)}
 .fn-visoes{align-self:flex-start}
 .fn-meta-l{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:-8px}
 .fn-meta-l .meta{margin-top:0}
@@ -175,7 +186,7 @@ const main = `
     <label class="fn-data">Até <input class="in" type="date" id="per-ate"></label>
     <button class="btn" type="button" id="per-aplicar">Aplicar</button>
   </div>
-  <div class="fn-meta-l"><div class="meta" id="meta" aria-live="polite">Carregando…</div><div class="fn-vivo" id="fn-vivo"></div></div>
+  <div class="fn-meta-l"><div class="meta" id="meta" aria-live="polite"></div><div class="fn-vivo" id="fn-vivo"></div></div>
   <div id="avisos"></div>
   <div id="app-geral"></div>
   <div id="app"></div>
@@ -214,13 +225,33 @@ function copiar(t) {
 }
 function acharCampanha(id) { return (FN.d && FN.d.campanhas || []).filter(function (x) { return x.campanha.id === id; })[0]; }
 
+/* indicador de carregamento: na 1a carga um esqueleto da tela; com a tela já desenhada, um aviso flutuante "Atualizando…" */
+function textoCarga() { return PER.de === PER.ate ? (PER.de === ymdBelem(new Date()) ? 'Carregando o funil de hoje…' : 'Carregando o funil do dia…') : 'Carregando o funil do período…'; }
+function mostrarCarga(app) {
+  app.classList.add('carregando');
+  var temConteudo = [].some.call(app.children, function (c) { return !c.classList.contains('fn-load'); });
+  if (!temConteudo) {
+    if (!app.querySelector('.fn-load')) app.appendChild(h('div', { class: 'fn-load', role: 'status' }, [
+      h('div', { class: 'fn-load-cab' }, [h('span', { class: 'fn-spin' }), h('span', { text: textoCarga() })]),
+      h('div', { class: 'fn-sk-kpis' }, [h('div', { class: 'fn-sk' }), h('div', { class: 'fn-sk' }), h('div', { class: 'fn-sk' }), h('div', { class: 'fn-sk' })]),
+      h('div', { class: 'fn-sk fn-sk-g' }), h('div', { class: 'fn-sk fn-sk-t' }),
+    ]));
+  } else if (!document.querySelector('.fn-atualizando')) {
+    document.body.appendChild(h('div', { class: 'fn-atualizando', role: 'status' }, [h('span', { class: 'fn-spin' }), h('span', { text: 'Atualizando…' })]));
+  }
+}
+function tirarCarga(app) {
+  app.classList.remove('carregando');
+  [].forEach.call(document.querySelectorAll('.fn-atualizando'), function (x) { x.remove(); });
+  [].forEach.call(app.querySelectorAll('.fn-load'), function (x) { x.remove(); });
+}
 function carregar() {
   var meta = document.getElementById('meta'), app = document.getElementById('app');
-  meta.textContent = 'Carregando…'; app.classList.add('carregando');
+  meta.textContent = ''; mostrarCarga(app);
   return api('GET', '/painel/receptivo/funil/dados.json?' + qsPeriodo())
-    .then(function (d) { FN.d = d; if (VIVO_VISAO() === 'site') desenharSite(); else desenhar(); })
+    .then(function (d) { FN.d = d; tirarCarga(app); if (VIVO_VISAO() === 'site') desenharSite(); else desenhar(); })
     .catch(function (e) { meta.textContent = 'Não consegui carregar: ' + e.message; })
-    .then(function () { app.classList.remove('carregando'); });
+    .then(function () { tirarCarga(app); });
 }
 
 /* ------------------------------------------------------------------ lista */
@@ -463,10 +494,9 @@ function periodoDoAtalho(a) {
   var ym = m === 1 ? (y - 1) + '-12' : y + '-' + String(m - 1).padStart(2, '0');
   return { de: ym + '-01', ate: menosDias(hoje.slice(0, 8) + '01', 1) };
 }
-var PER = { atalho: '7', de: '', ate: '' };
-try { var salvo = JSON.parse(localStorage.getItem('fn-periodo') || 'null'); if (salvo && salvo.de) PER = salvo; } catch (e) {}
-if (PER.atalho && PER.atalho !== 'custom') { var pa = periodoDoAtalho(PER.atalho); PER.de = pa.de; PER.ate = pa.ate; }
-if (!PER.de) { var p7 = periodoDoAtalho('7'); PER = { atalho: '7', de: p7.de, ate: p7.ate }; }
+/* a tela sempre abre em "Hoje" (pedido do usuário 07/12/2026): é o que mais se olha e é a consulta mais rápida ao Clinilink */
+var ph = periodoDoAtalho('hoje');
+var PER = { atalho: 'hoje', de: ph.de, ate: ph.ate };
 function qsPeriodo() { return 'desde=' + PER.de + '&ate=' + PER.ate; }
 function marcarPeriodo() {
   document.querySelectorAll('[data-per]').forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-per') === PER.atalho ? 'true' : 'false'); });
@@ -476,7 +506,7 @@ function marcarPeriodo() {
 function usarPeriodo(p) {
   if (!p.de || !p.ate) { aviso('Escolha as duas datas.', 'erro'); return; }
   if (p.de > p.ate) { aviso('A data inicial precisa ser antes da final.', 'erro'); return; }
-  PER = p; try { localStorage.setItem('fn-periodo', JSON.stringify(PER)); } catch (e) {}
+  PER = p;
   marcarPeriodo();
   return VISAO === 'geral' ? carregarGeral() : carregar();
 }
@@ -579,12 +609,12 @@ function carregarGeral(silencioso) {
   var meta = document.getElementById('meta'), app = document.getElementById('app-geral');
   if (VIVO.carregando) return Promise.resolve();
   VIVO.carregando = true;
-  if (!silencioso) { meta.textContent = 'Carregando… a primeira consulta do período ao Clinilink pode levar até 1 minuto'; app.classList.add('carregando'); }
+  if (!silencioso) { meta.textContent = ''; mostrarCarga(app); }
   var y = window.scrollY;
   return api('GET', '/painel/receptivo/funil/geral.json?' + qsPeriodo())
-    .then(function (d) { GER.d = d; desenharGeral(); marcarVivo(d); avisarNovos(d); if (silencioso) window.scrollTo(0, y); })
+    .then(function (d) { GER.d = d; tirarCarga(app); desenharGeral(); marcarVivo(d); avisarNovos(d); if (silencioso) window.scrollTo(0, y); })
     .catch(function (e) { if (!silencioso) meta.textContent = 'Não consegui carregar: ' + e.message; })
-    .then(function () { VIVO.carregando = false; app.classList.remove('carregando'); });
+    .then(function () { VIVO.carregando = false; if (!silencioso) tirarCarga(app); });
 }
 /* a cada 30 s, só com a aba visível, na visão geral e sem nenhuma lista aberta */
 setInterval(function () {
