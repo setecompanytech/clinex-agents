@@ -1034,11 +1034,7 @@ function viewEsc(abas){
   const P=escPrep(),cs=E.cards,tot=cs.length;
   if(!tot)return cab+`<div class="card"><h2>Nenhum card entrou neste período</h2><p class="note">Troque o período ou a unidade. A base do escoamento são os cards que entraram em ${esc(E.funil.nome)} nos dias escolhidos.</p></div>`;
   const val=a=>a.reduce((t,c)=>t+(c.valor||0),0);
-  const by=g=>cs.filter(c=>c.g===g);const moveu=cs.filter(c=>c.caminho.length>1);
-  const h1=cs.map(c=>c.h1).filter(x=>x!=null).sort((a,b)=>a-b);const med=h1.length?h1[Math.floor(h1.length/2)]:null;
-  const par=by('par'),atr=par.filter(c=>c.atrasado).length;
-  const kp=(t,v,s,sel)=>`<button class="esckp" ${sel!==undefined?`data-escsel="${sel}"`:''}><div class="k">${t}</div><div class="x">${v}</div><div class="note">${s}</div></button>`;
-  const kpis=`<div class="esckps">${kp('Entraram',fInt(tot),fK(val(cs))+' em valor','n|A|')}${kp('Saíram da entrada',fPct(moveu.length,tot),fInt(moveu.length)+' de '+fInt(tot)+' já saíram de '+esc(P.nome(E.funil.topo)))}${kp('Convertidos',fInt(by('conv').length),fK(val(by('conv'))),'g|conv|')}${kp('Agendados',fInt(by('agd').length),fK(val(by('agd'))),'g|agd|')}${kp('Perdidos',fInt(by('perd').length),fPct(by('perd').length,tot)+' dos que entraram','g|perd|')}${kp('Parados na entrada',fInt(par.length),(atr?fInt(atr)+' passaram da cadência':'nenhum atrasado'),'')}${kp('1º movimento',escHoras(med),'mediana entre entrar e andar')}</div>`;
+  /* os indicadores do topo (Entraram, Saíram da entrada, Convertidos...) saíram a pedido em 07/12: a tela começa em Novos leads e mensagem */
   /* novos leads x mensagem: dos que entraram na coluna de entrada, quem recebeu WhatsApp enquanto estava lá, e de quem */
   const topoN=P.nome(E.funil.topo),ent=escCards('m|ent');let blocoMsg='';
   if(ent.length){const cnt=k=>escCards('m|'+k).length,com=cnt('com'),sem=cnt('sem'),semPar=cnt('sempar');
@@ -1070,7 +1066,7 @@ function viewEsc(abas){
     <div class="scroll"><table class="ftab esct"><thead><tr><th>Paciente</th><th>Entrou</th><th>Caminho</th><th>Mensagem</th><th class="n">Valor</th><th class="n">Na etapa</th><th>Responsável</th></tr></thead><tbody>
     ${sel.slice(0,200).map(c=>`<tr class="escrow" data-esccard="${esc(c.id)}" tabindex="0"><td><b>${esc(c.paciente)}</b><div class="note">${esc(c.unidade||'')}${c.itens?' · '+esc(c.itens):''}</div></td><td class="note">${escDia(c.dia)}</td><td><div class="escpath">${c.caminho.map(x=>chip(x.s)).join('<span class="note">→</span>')}${c.removido?'<span class="note">→</span>'+chip('_rem'):''}</div></td><td>${escMsgCel(c)}</td><td class="n"><b>${fBRL(c.valor)}</b></td><td class="n">${fInt(c.diasNaEtapa)} d${c.atrasado?' <span class="pill" style="background:var(--warnb);color:var(--warn)">atrasado</span>':''}</td><td>${esc(c.responsavel||'—')}</td></tr>`).join('')||'<tr><td colspan="7" class="note">Nenhum card neste recorte.</td></tr>'}
     </tbody></table></div>${sel.length>200?'<p class="note">Mostrando os 200 primeiros.</p>':''}</div>`;
-  return cab+`<div class="${ESC.busy?'escbusy':''}">${kpis}${blocoMsg}${fluxo}${coorte}${blocoSaidas}${lista}</div>`}
+  return cab+`<div class="${ESC.busy?'escbusy':''}">${blocoMsg}${fluxo}${coorte}${blocoSaidas}${lista}</div>`}
 
 /* coluna Mensagem da lista: a 1ª mensagem depois da entrada, quando e de quem */
 const ESC_POR={ia:['IA','var(--m-ia)'],equipe:['Equipe','var(--m-eq)'],outro:['Outro orçamento','var(--m-out)']};

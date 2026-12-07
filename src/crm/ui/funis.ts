@@ -139,14 +139,10 @@ function fvCardsDaEtapa(id) {
 }
 function fvKanban() {
   var D = FV.dados, F = D.funil, rot = FV.rotina || {};
-  var todos = FV.dados.cards.filter(function (c) { return !FV.f.estrelas || c.estrelas === FV.f.estrelas; });
-  var valor = soma(todos.map(function (c) { return c.valor; })), atras = todos.filter(function (c) { return c.atrasado; }).length;
   var res = rot.resultado || {};
   var rotTxt = rot.ultimaExecucao ? 'Última sincronização: ' + fvQuando(rot.ultimaExecucao) + (res.orcamentos ? ' · +' + res.orcamentos.criados + ' orçamentos' : '') + (res.agendamentos ? ' · +' + res.agendamentos.criados + ' no-show' : '') : 'Ainda não sincronizou com o Clinilink. A rotina roda sozinha às 03:00.';
+  /* só a última sincronização: o total de cards, o valor e "fora da cadência" saíram daqui (pedido de 07/12) */
   var faixa = h('div', { class: 'fv-resumo' }, [
-    h('div', null, [h('b', { text: String(todos.length) }), h('span', { text: ' cards' + (todos.length !== D.total ? ' (de ' + D.total + ')' : '') })]),
-    h('div', null, [h('b', { text: brl(valor) }), h('span', { text: ' em orçamentos' })]),
-    h('div', { class: atras ? 'ruim' : '' }, [h('b', { text: String(atras) }), h('span', { text: ' fora da cadência' })]),
     h('div', { class: 'fv-rot' + (rot.erro ? ' ruim' : '') }, [ico('clock', 14), rot.erro ? 'Última rotina com erro: ' + rot.erro : rotTxt])
   ]);
   var cols = F.stages.map(function (e, i) { return fvColuna(e, i === 0); });
