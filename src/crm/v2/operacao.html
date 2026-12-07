@@ -1021,7 +1021,7 @@ function viewEsc(abas){
   const filtros=`<div class="filters escflt">${funis.length>1?`<div>${lbl('Pipeline')}${segE('f',funis.map(f=>[f.id,f.nome]))}</div>`:''}<div>${lbl('Entraram no período')}${segE('per',ESC_PER)}</div>
     ${E&&E.unidades.length?`<div>${lbl('Unidade')}<select class="sel" data-escun aria-label="Unidade"><option value="">Todas</option>${E.unidades.map(u=>`<option ${ESC.un===u?'selected':''}>${esc(u)}</option>`).join('')}</select></div>`:''}
     <div>${lbl('Medir por')}${segE('med',[['n','Quantidade'],['v','Valor (R$)']])}</div><div><button class="btn" data-escf="atualizar:1">↻ Atualizar</button></div></div>`;
-  const cab=head('Pipeline','Escoamento: para onde foram os cards que entraram no pipeline no período, do 1º movimento até onde estão hoje.','')+abas+filtros;
+  const cab=head('Pipeline','Escoamento: para onde foram os cards que entraram no pipeline no período, até que etapa chegaram e onde estão hoje.','')+abas+filtros;
   if(!E)return cab+(ESC.erro?`<div class="card err"><h2>Não consegui carregar o escoamento</h2><p class="note">${esc(ESC.erro)}</p><button class="btn" data-escf="atualizar:1">Tentar de novo</button></div>`
     :`<div class="card escload" role="status"><span class="escspin"></span><span>Carregando o escoamento…</span></div><div class="escsk"><i></i><i></i><i></i><i></i></div><div class="escsk big"></div>`);
   const P=escPrep(),cs=E.cards,tot=cs.length;
