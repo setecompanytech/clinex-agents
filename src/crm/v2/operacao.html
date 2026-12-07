@@ -494,9 +494,9 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--panel2)}tr.sel td{bac
 .escsg{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
 .escs{border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:6px;background:var(--panel2)}
 .escsh{display:flex;align-items:center;gap:8px}.escsh i{width:10px;height:10px;border-radius:3px}.escsh .note{margin:0 0 0 auto}
-.escsr{display:grid;grid-template-columns:minmax(110px,1fr) 1fr 74px;gap:10px;align-items:center;background:none;border:0;padding:4px 6px;margin:0 -6px;border-radius:8px;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.escsr{display:grid;grid-template-columns:minmax(150px,1.5fr) minmax(50px,1fr) 70px;gap:10px;align-items:center;background:none;border:0;padding:4px 6px;margin:0 -6px;border-radius:8px;font:inherit;color:inherit;text-align:left;cursor:pointer}
 .escsr:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}
-.escsn{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.escsn{font-size:12.5px;font-weight:600;line-height:1.3;overflow-wrap:anywhere}
 .escsb{height:10px;border-radius:99px;background:color-mix(in srgb,var(--ink) 7%,transparent);overflow:hidden}.escsb i{display:block;height:100%;border-radius:99px}
 .escsv{text-align:right;font-size:13px;white-space:nowrap}.escsv .note{margin:0;font-size:11.5px}
 .esct .escrow{cursor:pointer}.esct .escrow:hover td{background:color-mix(in srgb,var(--ink) 4%,transparent)}
@@ -954,8 +954,11 @@ const escHoras=h=>h==null?'—':h<1?Math.max(1,Math.round(h*60))+' min':h<48?(Ma
 /* prepara os campos de leitura (1º destino, situação de hoje e o grupo de desfecho) uma vez por resposta */
 function escPrep(){const E=ESC.d;if(E.__p)return E.__p;const et={};for(const s of E.etapas)et[s.id]=s;
   const grp=(sid,rem)=>{if(rem)return'rem';if(sid===E.funil.topo)return'par';const c=(et[sid]||{}).classe;return c==='agendado'?'agd':(c==='ganho_ativo'||c==='ganho_organico'||c==='recuperado')?'conv':c==='perda'?'perd':'and'};
-  const nome=sid=>sid==='_'?'Ainda não se moveu':sid==='_rem'?'Removido do pipeline':sid==='_fica'?'Continuam aqui':(et[sid]?et[sid].label:'Coluna excluída');
-  for(const c of E.cards){c.b=c.caminho[1]?c.caminho[1].s:'_';c.now=c.removido?'_rem':c.atual;c.g=grp(c.atual,c.removido);c.gb=c.b==='_'?'par':grp(c.b,false)}
+  const nome=sid=>sid==='_'?'Ainda não se moveu':sid==='_dir'?'Saiu direto da entrada':sid==='_rem'?'Removido do pipeline':sid==='_fica'?'Continuam aqui':(et[sid]?et[sid].label:'Coluna excluída');
+  /* "mais longe que chegou": a coluna de trabalho (não final) mais adiantada no kanban por onde o card passou */
+  const trabalho=sid=>{const e=et[sid];return e&&sid!==E.funil.topo&&(e.classe==='aberto'||e.classe==='agendado')};
+  for(const c of E.cards){let best=null;for(const x of c.caminho.slice(1))if(trabalho(x.s)&&(!best||et[x.s].ordem>et[best].ordem))best=x.s;
+    c.b=best||(c.caminho.length>1?'_dir':'_');c.now=c.removido?'_rem':c.atual;c.g=grp(c.atual,c.removido);c.gb=c.b==='_'?'par':c.b==='_dir'?c.g:grp(c.b,false)}
   return E.__p={et,grp,nome}}
 const escW=c=>ESC.med==='v'?(c.valor||0):1;
 const escFmt=v=>ESC.med==='v'?fK(v):fInt(v);
@@ -968,8 +971,8 @@ function escCards(key){const E=ESC.d,cs=E.cards;if(!key)return cs.filter(c=>c.g=
   return cs}
 const escProx=(c,i)=>c.caminho[i+1]?c.caminho[i+1].s:(c.removido?'_rem':'_fica');
 function escTitulo(key){const P=escPrep();if(!key)return'Parados na coluna de entrada (ainda não andaram)';const p=key.split('|');
-  if(p[0]==='n')return p[1]==='A'?'Todos que entraram':p[1]==='B'?'1º movimento: '+P.nome(p[2]):'Hoje em: '+P.nome(p[2]);
-  if(p[0]==='l')return p[1]==='AB'?'Entraram → '+P.nome(p[3]):P.nome(p[2])+' → hoje em '+P.nome(p[3]);
+  if(p[0]==='n')return p[1]==='A'?'Todos que entraram':p[1]==='B'?(p[2]==='_'||p[2]==='_dir'?P.nome(p[2]):'Chegaram até '+P.nome(p[2])):'Hoje em: '+P.nome(p[2]);
+  if(p[0]==='l')return p[1]==='AB'?(p[3]==='_'||p[3]==='_dir'?P.nome(p[3]):'Chegaram até '+P.nome(p[3])):(p[2]==='_'||p[2]==='_dir'?P.nome(p[2]):'Chegaram até '+P.nome(p[2]))+' → hoje em '+P.nome(p[3]);
   if(p[0]==='g')return ESC_G[p[1]][0]+(p[2]?' · entraram '+escDia(p[2]):'');
   if(p[0]==='s')return'Saíram de '+P.nome(p[1])+' → '+P.nome(p[2]);return''}
 function escTip(key){const E=ESC.d;const cs=escCards(key);const n=cs.length,v=cs.reduce((t,c)=>t+(c.valor||0),0);const tot=E.cards.length;
@@ -977,17 +980,19 @@ function escTip(key){const E=ESC.d;const cs=escCards(key);const n=cs.length,v=cs
 
 /* fluxo: Entraram → 1º movimento → Onde estão agora */
 function escSankey(el){const E=ESC.d,P=escPrep(),cs=E.cards;if(!cs.length){el.innerHTML='';return}
-  const Wd=Math.max(640,el.clientWidth),nodeW=12,top=30,gap=12;
+  const Wd=Math.max(640,el.clientWidth),nodeW=12,top=30,gap=8,MIN=27;
   const B={},C={},AB={},BC={};let tot=0;
   for(const c of cs){const w=escW(c);tot+=w;(B[c.b]||(B[c.b]={sid:c.b,g:c.gb,v:0,n:0})).v+=w;B[c.b].n++;(C[c.now]||(C[c.now]={sid:c.now,g:c.g,v:0,n:0})).v+=w;C[c.now].n++;
     AB[c.b]=(AB[c.b]||0)+w;const k=c.b+'|'+c.now;BC[k]=(BC[k]||0)+w}
   if(tot<=0){el.innerHTML='<p class="note">Sem valor em R$ nestes cards. Troque a medida para Quantidade.</p>';return}
   const ord=a=>a.sort((x,y)=>ESC_GO.indexOf(x.g)-ESC_GO.indexOf(y.g)||y.v-x.v);
   const nb=ord(Object.values(B)),nc=ord(Object.values(C));
-  const H=Math.max(300,Math.min(560,140+Math.max(nb.length,nc.length)*44));el.style.height=H+'px';
-  const avail=H-top-6;const k=Math.min(...[nb,nc].map(col=>(avail-gap*(col.length-1))/tot));
+  /* cada nó ganha pelo menos MIN px (o rótulo de 2 linhas nunca encosta no vizinho); a altura do desenho cresce se precisar */
+  const k=Math.max(120/tot,Math.min(...[nb,nc].map(col=>(400-gap*(col.length-1)-MIN*col.length*.5)/tot)));
+  const alt=col=>col.reduce((t,n)=>t+Math.max(n.v*k,MIN),0)+gap*(col.length-1);
+  const H=Math.max(300,top+6+Math.max(tot*k,alt(nb),alt(nc)));el.style.height=H+'px';
   const LM=Math.min(170,Wd*.16),xA=LM,xB=Math.round(LM+(Wd-LM-250)*.45),xC=Wd-250;
-  const lay=(col,x)=>{let y=top;for(const n of col){n.x=x;n.y=y;n.h=Math.max(3,n.v*k);n.o=0;n.i=0;y+=n.h+gap}};
+  const lay=(col,x)=>{let y=top;for(const n of col){n.x=x;n.y=y;n.h=Math.max(3,n.v*k);n.o=0;n.i=0;y+=Math.max(n.h,MIN)+gap}};
   lay(nb,xB);lay(nc,xC);const A={x:xA,y:top,h:Math.max(3,tot*k),o:0};
   const band=(x1,y1,h1,x2,y2,h2,col,key)=>{const m=(x1+x2)/2;return`<path class="esl" data-escsel="${esc(key)}" d="M${x1},${y1}C${m},${y1} ${m},${y2} ${x2},${y2}L${x2},${y2+h2}C${m},${y2+h2} ${m},${y1+h1} ${x1},${y1+h1}Z" fill="${col}"/>`};
   let links='';
@@ -996,10 +1001,10 @@ function escSankey(el){const E=ESC.d,P=escPrep(),cs=E.cards;if(!cs.length){el.in
   const pct=v=>fPct(v,tot);
   const lab=(x,y,anchor,nome,v)=>`<text x="${x}" y="${y}" text-anchor="${anchor}" class="esn"><tspan class="esn-v">${escFmt(v)}</tspan><tspan dx="6" class="esn-p">${pct(v)}</tspan><tspan x="${x}" dy="15" class="esn-l">${esc(nome)}</tspan></text>`;
   const node=(n,col)=>`<g class="esnd" data-escsel="n|${col}|${esc(n.sid)}"><rect x="${n.x}" y="${n.y}" width="${nodeW}" height="${n.h}" rx="3" fill="${ESC_G[n.g][1]}"/><rect x="${n.x-6}" y="${n.y-4}" width="${nodeW+12}" height="${n.h+8}" fill="transparent"/></g>`;
-  const ly=n=>n.y+Math.min(n.h/2,40)-4;
+  const ly=n=>n.y+Math.max(10,Math.min(n.h/2,40)-4);
   const topoNome=P.nome(E.funil.topo);
-  el.innerHTML=`<svg width="${Wd}" height="${H}" viewBox="0 0 ${Wd} ${H}" role="img" aria-label="Fluxo dos cards: entraram, 1º movimento e onde estão agora">
-    <text x="${xA+nodeW}" y="14" class="esh" text-anchor="end">Entraram</text><text x="${xB}" y="14" class="esh">1º movimento</text><text x="${xC}" y="14" class="esh">Onde estão agora</text>
+  el.innerHTML=`<svg width="${Wd}" height="${H}" viewBox="0 0 ${Wd} ${H}" role="img" aria-label="Fluxo dos cards: entraram, até onde chegaram e onde estão agora">
+    <text x="${xA+nodeW}" y="14" class="esh" text-anchor="end">Entraram</text><text x="${xB}" y="14" class="esh">Mais longe que chegou</text><text x="${xC}" y="14" class="esh">Onde estão agora</text>
     <g class="esk">${links}</g>
     <g class="esnd" data-escsel="n|A|"><rect x="${A.x}" y="${A.y}" width="${nodeW}" height="${A.h}" rx="3" fill="var(--ink)" opacity=".75"/><rect x="${A.x-6}" y="${A.y-4}" width="${nodeW+12}" height="${A.h+8}" fill="transparent"/></g>
     ${nb.map(n=>node(n,'B')).join('')}${nc.map(n=>node(n,'C')).join('')}
@@ -1026,9 +1031,9 @@ function viewEsc(abas){
   const h1=cs.map(c=>c.h1).filter(x=>x!=null).sort((a,b)=>a-b);const med=h1.length?h1[Math.floor(h1.length/2)]:null;
   const par=by('par'),atr=par.filter(c=>c.atrasado).length;
   const kp=(t,v,s,sel)=>`<button class="esckp" ${sel!==undefined?`data-escsel="${sel}"`:''}><div class="k">${t}</div><div class="x">${v}</div><div class="note">${s}</div></button>`;
-  const kpis=`<div class="esckps">${kp('Entraram',fInt(tot),fK(val(cs))+' em valor','n|A|')}${kp('Já andaram',fPct(moveu.length,tot),fInt(moveu.length)+' saíram de '+esc(P.nome(E.funil.topo)))}${kp('Convertidos',fInt(by('conv').length),fK(val(by('conv'))),'g|conv|')}${kp('Agendados',fInt(by('agd').length),fK(val(by('agd'))),'g|agd|')}${kp('Perdidos',fInt(by('perd').length),fPct(by('perd').length,tot)+' dos que entraram','g|perd|')}${kp('Parados na entrada',fInt(par.length),(atr?fInt(atr)+' passaram da cadência':'nenhum atrasado'),'')}${kp('1º movimento',escHoras(med),'mediana entre entrar e andar')}</div>`;
+  const kpis=`<div class="esckps">${kp('Entraram',fInt(tot),fK(val(cs))+' em valor','n|A|')}${kp('Saíram da entrada',fPct(moveu.length,tot),fInt(moveu.length)+' de '+fInt(tot)+' já saíram de '+esc(P.nome(E.funil.topo)))}${kp('Convertidos',fInt(by('conv').length),fK(val(by('conv'))),'g|conv|')}${kp('Agendados',fInt(by('agd').length),fK(val(by('agd'))),'g|agd|')}${kp('Perdidos',fInt(by('perd').length),fPct(by('perd').length,tot)+' dos que entraram','g|perd|')}${kp('Parados na entrada',fInt(par.length),(atr?fInt(atr)+' passaram da cadência':'nenhum atrasado'),'')}${kp('1º movimento',escHoras(med),'mediana entre entrar e andar')}</div>`;
   const leg=`<div class="esleg">${ESC_GO.filter(g=>cs.some(c=>c.g===g||c.gb===g)).map(g=>`<span><i style="background:${ESC_G[g][1]}"></i>${ESC_G[g][0]}</span>`).join('')}</div>`;
-  const fluxo=`<div class="card"><div class="bh"><div><h2>Para onde os cards escoaram</h2><p class="note" style="margin-top:4px">Da esquerda para a direita: quantos entraram, para onde cada um foi no 1º movimento e onde está hoje. Passe o mouse para ver os números; clique numa faixa ou coluna para listar os cards.</p></div></div>${leg}<div class="fig" id="escSk" style="height:420px"></div></div>`;
+  const fluxo=`<div class="card"><div class="bh"><div><h2>Para onde os cards escoaram</h2><p class="note" style="margin-top:4px">Da esquerda para a direita: quantos entraram, até que etapa de trabalho cada um chegou (a mais adiantada no kanban, ex.: Em negociação, Agendado) e onde está hoje. Passe o mouse para ver os números; clique numa faixa ou coluna para listar os cards.</p></div></div>${leg}<div class="fig" id="escSk" style="height:420px"></div></div>`;
   chart('escSk',escSankey);
   /* coorte por dia de entrada (mais recente primeiro) */
   const dias=[...new Set(cs.map(c=>c.dia))].sort().reverse().slice(0,31);
