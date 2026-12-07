@@ -6,6 +6,11 @@ import { ANTIGOS_POR_RODADA, antigosPadrao, enviadosAntigosHoje, motivoForaDaBas
 import { topo } from './pipeline/regras.js';
 import type { ConfigAuto, DetalheRodada, DisparoAutoCfg, GatilhoCfg, ModoAuto, PausaCfg, Rodada } from './disparo-auto-tipos.js';
 import { DisparoError, MODELOS, checarEnvio, disparoAtivo, ehEnvio, enviarModelo, modelosParaLead } from './whatsapp.js';
+import { ehCobertura } from './mesmo-paciente.js';
+
+/** Nota que a IA grava no lead quando o WhatsApp recusa o envio (número sem WhatsApp, bloqueado...): explica o card parado. */
+export const PREFIXO_RECUSA = 'IA: o WhatsApp recusou a Msg ';
+const RECUSAS_POR_DIA = 3, ESPERA_APOS_RECUSA = 2 * 3_600_000;
 
 /**
  * IA de disparo: o agente ATIVO do CRM. Faz sozinha os envios da cadência do guia, no horário de cada passo, sem ninguém clicar.
@@ -247,6 +252,16 @@ export function checagens(estado: Estado, l: Lead, agora: Date, cfg: ConfigAuto,
   else add('vence', 'Passo vence hoje', px.situacao === 'hoje', px.situacao === 'hoje' ? 'Vence hoje' : foraDaBase ?? 'Passo atrasado: só uma pessoa decide');
   const contatoHoje = l.eventos.some((e) => e.tipo === 'contato' && diaDoInstante(e.quando) === hoje);
   add('umPorDia', 'Sem contato hoje', !contatoHoje, contatoHoje ? 'O paciente já teve contato hoje: a IA manda no máximo uma mensagem por dia' : 'Nenhum contato hoje');
+  // segundo orçamento do mesmo paciente: só acompanha o outro (um paciente, uma conversa). A IA nunca envia por este sozinha,
+  // senão um orçamento antigo coberto hoje ganharia a "nova tentativa" amanhã; se o outro parar, a equipe decide este.
+  if (l.eventos.some(ehCobertura)) { add('irmao', 'Não segue outro orçamento', false, 'Segue o outro orçamento do mesmo paciente: as mensagens saem por lá e este acompanha'); return sai({ passo, modelo: modelo.id, msg }); }
+  // o WhatsApp recusou há pouco: espera 2 horas para tentar de novo e desiste no dia depois de 3 recusas (não insiste nem dispara o disjuntor)
+  const recusas = l.eventos.filter((e) => e.tipo === 'nota' && e.texto.startsWith(PREFIXO_RECUSA) && diaDoInstante(e.quando) === hoje);
+  if (recusas.length) {
+    const ultima = recusas[recusas.length - 1], esgotou = recusas.length >= RECUSAS_POR_DIA, cedo = agora.getTime() - Date.parse(ultima.quando) < ESPERA_APOS_RECUSA;
+    const hhmm = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Belem', hour: '2-digit', minute: '2-digit' }).format(new Date(ultima.quando));
+    add('recusa', 'WhatsApp não recusou há pouco', !esgotou && !cedo, esgotou ? `O WhatsApp recusou ${recusas.length} vezes hoje: a IA não tenta mais hoje` : cedo ? `O WhatsApp recusou às ${hhmm}: a IA tenta de novo 2 horas depois` : `O WhatsApp recusou às ${hhmm}: a IA tenta de novo`, esgotou ? 'pulado' : 'espera');
+  }
   const jaEnviado = l.eventos.some((e) => e.tipo === 'contato' && e.passo === passo.id && e.fase === l.faseId && e.canal === 'whatsapp');
   add('whatsapp', 'WhatsApp deste passo ainda não enviado', !jaEnviado, jaEnviado ? 'WhatsApp deste passo já foi enviado' : 'Ainda não enviado');
   const dow = diaDaSemana(hoje);
@@ -370,7 +385,11 @@ export async function rodarDisparoAuto(estado: Estado, agora: Date, opcoes: Opco
     } catch (e) {
       const cod = e instanceof DisparoError ? e.codigo : 'erro';
       det.resultado = cod === 'envio' || cod === 'erro' ? 'erro' : 'pulado'; det.motivo = (e as Error).message;
-      if (det.resultado === 'erro') { r.erros++; errosSeguidos++; } else conta(det.motivo);
+      if (det.resultado === 'erro') {
+        r.erros++; errosSeguidos++;
+        // fica no lead: sem isso o card parava sem explicação (o motivo só existia na última rodada)
+        try { aplicar(lead, { tipo: 'nota', texto: `${PREFIXO_RECUSA}${av.msg} (${av.passo.rotulo}): ${det.motivo.replace(/^O WhatsApp recusou o envio: /, '')}. Confira o número ou ligue para o paciente.`, atendente: 'IA' }, agora); } catch { /* a nota é só explicação */ }
+      } else conta(det.motivo);
       if (r.detalhes.length < 60) r.detalhes.push(det);
       if (cfg.disjuntor.ativo && errosSeguidos >= cfg.disjuntor.erros) {
         // disjuntor: a Inovstar está recusando em sequência, melhor parar do que insistir com pacientes reais

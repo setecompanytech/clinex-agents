@@ -50,7 +50,7 @@ function etapaDoLead(l: Lead): string {
 export function leadParaV2(l: Lead, agora: Date, hoje: string, cards: Map<string, { codigo?: string; convenio?: string; prioridade?: string }>): LeadV2 {
   const dia = (iso: string) => diffDias(hoje, iso.length > 10 ? hojeDe(new Date(iso)) : iso);
   const quem = (e: { atendente?: string; auto?: boolean }) => (e.auto ? 'IA CRM' : e.atendente || l.atendente || 'Sistema');
-  const evs = l.eventos.filter((e) => !ehEspelho(e) || e.tipo === 'comparecimento' || e.tipo === 'recepcao' || e.tipo === 'descarte' || e.tipo === 'agendamento');
+  const evs = l.eventos.filter((e) => !ehEspelho(e) || e.tipo === 'contato' || e.tipo === 'comparecimento' || e.tipo === 'recepcao' || e.tipo === 'descarte' || e.tipo === 'agendamento');
   const msgs: MsgV2[] = [];
   const events: EvV2[] = [];
   let contactDay: number | null = null, contactBy: string | null = null, respondDay: number | null = null, respHour: number | null = null;

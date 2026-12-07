@@ -1,7 +1,7 @@
 import type { Estado } from './banco.js';
 import type { AntigosCfg } from './disparo-auto-tipos.js';
 import { agendamentos, clinilinkConfigurado, orcamentos } from './clinilink.js';
-import { diaDoInstante, diffDias, type Lead } from './motor.js';
+import { diaDoInstante, diffDias, ehEspelho, type Lead } from './motor.js';
 import { snapDeOrcamento, UNIDADES_CLINEX } from './pipeline/ingestao.js';
 import { diaBRT, somaDia, topo } from './pipeline/regras.js';
 import { chaveFone } from './whatsapp.js';
@@ -17,7 +17,7 @@ export const antigosPadrao = (): AntigosCfg => ({ porDia: 30, dias: 30, inicio: 
 export const ANTIGOS_POR_RODADA = 5;
 
 /** O primeiro contato da IA saiu depois do dia certo (que é o dia seguinte ao orçamento): foi um envio da base antiga. */
-const envioAntigo = (l: Lead, e: Lead['eventos'][number]) => e.tipo === 'contato' && e.auto === true && e.passo === 'primeiro' && diffDias(l.d0, diaDoInstante(e.quando)) >= 2;
+const envioAntigo = (l: Lead, e: Lead['eventos'][number]) => e.tipo === 'contato' && e.auto === true && e.passo === 'primeiro' && !ehEspelho(e) && diffDias(l.d0, diaDoInstante(e.quando)) >= 2;
 export const recebeuPelaBaseAntiga = (l: Lead) => l.eventos.some((e) => envioAntigo(l, e));
 export const enviadosAntigosHoje = (estado: Estado, hoje: string) => estado.leads.reduce((s, l) => s + l.eventos.filter((e) => envioAntigo(l, e) && diaDoInstante(e.quando) === hoje).length, 0);
 

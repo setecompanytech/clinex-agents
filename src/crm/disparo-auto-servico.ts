@@ -12,6 +12,7 @@ import { rodarSincronizacao } from './pipeline/api.js';
 import { registrarResposta, ROTULO_INTENCAO, type RespostaRecebida } from './rastreio.js';
 import { alinharCardsELeads } from './sincroniaCardLead.js';
 import { leadsDosNoShow } from './leadsNoShow.js';
+import { cobrirPeloMesmoPaciente } from './mesmo-paciente.js';
 import { chaveFone, ehEnvio, statusDisparo } from './whatsapp.js';
 
 /** Liga o motor da IA (puro) ao CRM de verdade: banco, trava entre instâncias e gravação a cada envio. */
@@ -43,7 +44,10 @@ export async function rodarAgora(): Promise<{ rodada?: Rodada; pulou?: string }>
     const rodada = await rodarDisparoAuto(estado, new Date(), { conferirAntigo, gravar: async () => { salvar(); await gravarAntesDeResponder(); } });
     // o que a IA fez (contato enviado) já leva o card para a coluna certa, sem esperar alguém abrir a tela
     // a rodada demora (um envio por vez): antes de mover cards, relê o banco, para não trabalhar sobre o que a equipe já mudou
-    if (rodada.enviados > 0) { await atualizarLeadsDoBanco(); const s = alinharCardsELeads(estado, new Date()); if (s.leads + s.cards) { salvar(); await gravarAntesDeResponder(); } }
+    if (rodada.enviados > 0) await atualizarLeadsDoBanco();
+    // o mesmo paciente com outro orçamento: o passo que já saiu para o número fica registrado no outro lead (nada é enviado)
+    const cobertos = cobrirPeloMesmoPaciente(estado, new Date());
+    if (rodada.enviados > 0 || cobertos) { const s = alinharCardsELeads(estado, new Date()); if (cobertos + s.leads + s.cards) { salvar(); await gravarAntesDeResponder(); } }
     return { rodada };
   } finally { emAndamento = false; }
 }

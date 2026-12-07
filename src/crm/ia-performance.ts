@@ -1,4 +1,4 @@
-import { diaDoInstante, diffDias, ehConversaoAtiva, hojeDe, somaDias, type EventoLead, type Lead } from './motor.js';
+import { diaDoInstante, diffDias, ehConversaoAtiva, ehEspelho, hojeDe, somaDias, type EventoLead, type Lead } from './motor.js';
 import { PASSOS } from './modelo.js';
 import { ROTULO_INTENCAO } from './rastreio.js';
 import type { Janela } from './periodo.js';
@@ -45,7 +45,7 @@ function coletar(leads: Lead[], cartoes: Map<string, Atribuicao>, op: OpcoesCole
   for (const l of leads) {
     if (l.demo) continue;
     const evs = [...l.eventos].sort((a, b) => a.quando.localeCompare(b.quando));
-    const ia = evs.filter((e) => e.tipo === 'contato' && e.canal === 'whatsapp' && (op.autor ? op.autor(e, l) : e.auto === true));
+    const ia = evs.filter((e) => e.tipo === 'contato' && e.canal === 'whatsapp' && !ehEspelho(e) && (op.autor ? op.autor(e, l) : e.auto === true));
     if (!ia.length) continue;
     const mine: Contato[] = ia.map((e) => {
       const t = Date.parse(e.quando), { hora, dow } = parteBRT(t);
