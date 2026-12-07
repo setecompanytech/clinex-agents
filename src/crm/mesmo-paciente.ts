@@ -56,3 +56,42 @@ export function cobrirPeloMesmoPaciente(estado: Estado, agora: Date): number {
   }
   return mudou;
 }
+
+// ------------------------------------------------------------------------------------------------ vínculo entre os cards
+
+/** Os leads de onde vieram as mensagens que este lead acompanhou (o id fica no texto da cobertura). */
+export const leadsSeguidos = (l: Lead): string[] => [...new Set(l.eventos.filter(ehCobertura).map((e) => /\(lead ([\w-]+)\)/.exec(e.texto)?.[1]).filter((x): x is string => !!x))];
+
+/** Outro orçamento do mesmo paciente ligado a um card. papel 'segue': este card acompanha o outro; 'seguido': as mensagens saem por este. */
+export type Vinculo = { cardId: string | null; leadId: string; codigo: string | null; itens: string[]; valor: number; etapa: string | null; funil: string | null; papel: 'segue' | 'seguido' };
+
+/** Para cada card, os orçamentos do mesmo paciente ligados a ele (nos dois sentidos). Só leitura. */
+export function vinculosPorCard(estado: Estado): Map<string, Vinculo[]> {
+  const P = estado.pipelines;
+  const porId = new Map(estado.leads.map((l) => [l.id, l] as const));
+  const atrib = new Map(P.atribuicoes.map((a) => [a.cardId, a] as const));
+  const resumo = (l: Lead, papel: Vinculo['papel']): Vinculo => {
+    const a = l.cardId ? atrib.get(l.cardId) : undefined;
+    const f = a ? P.funis.find((x) => x.id === a.funilId) : undefined;
+    const s = a?.ultimoSnapshot;
+    return { cardId: a ? a.cardId : null, leadId: l.id, codigo: s?.codigo ?? null, itens: s?.itens?.length ? s.itens : l.exame ? [l.exame] : [], valor: s?.valor ?? l.valor,
+      etapa: f?.stages.find((x) => x.id === a!.stageId)?.label ?? null, funil: f?.nome ?? null, papel };
+  };
+  const out = new Map<string, Vinculo[]>();
+  const poe = (cardId: string | undefined, v: Vinculo) => {
+    if (!cardId || v.cardId === cardId) return;
+    const lista = out.get(cardId) ?? [];
+    if (!lista.some((x) => x.leadId === v.leadId)) lista.push(v);
+    out.set(cardId, lista);
+  };
+  for (const b of estado.leads) {
+    if (!b.cardId) continue;
+    for (const id of leadsSeguidos(b)) {
+      const a = porId.get(id);
+      if (!a) continue;
+      poe(b.cardId, resumo(a, 'segue'));
+      poe(a.cardId, resumo(b, 'seguido'));
+    }
+  }
+  return out;
+}

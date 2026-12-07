@@ -50,7 +50,8 @@ var ICO = {
   lock: 'M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3',
   chart: 'M3 20h18M6 20v-7M11 20V6M16 20v-10M21 20V9',
   kanban: 'M4 4h5v16H4zM10 4h4v10h-4zM16 4h4v7h-4z',
-  star: 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z'
+  star: 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z',
+  link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1'
 };
 function ico(nome, tam) {
   return sv('svg', { viewBox: '0 0 24 24', width: tam || 18, height: tam || 18, class: 'ico', 'aria-hidden': 'true', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, sv('path', { d: ICO[nome] || ICO.star }));

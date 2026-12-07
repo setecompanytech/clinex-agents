@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { aplicar, automatizar, criarLead, proximoPasso, somaDias, type Lead } from '../src/crm/motor.js';
 import { checagens, configAuto, enviadosPelaIAHoje, PREFIXO_RECUSA } from '../src/crm/ia-disparo.js';
 import { enviadosAntigosHoje } from '../src/crm/base-antiga.js';
-import { cobrirPeloMesmoPaciente, ehCobertura } from '../src/crm/mesmo-paciente.js';
+import { cobrirPeloMesmoPaciente, ehCobertura, vinculosPorCard } from '../src/crm/mesmo-paciente.js';
 import { MARCA } from '../src/crm/whatsapp.js';
 import type { Estado } from '../src/crm/banco.js';
 
@@ -70,6 +70,23 @@ teste('o lead que segue o outro nunca recebe envio sozinho, mas acompanha os pas
 teste('lead sem outro orçamento não ganha a checagem nova', () => {
   const a = lead('ENDOSCOPIA'), e = estadoCom(a);
   assert.equal(check(e, a, dia(1), '08:40', 'irmao'), undefined);
+});
+
+teste('os dois cards ganham o vínculo um com o outro (quem segue e quem é seguido)', () => {
+  const a = lead('ENDOSCOPIA'), b = lead('HEMOGRAMA'), e = estadoCom(a, b);
+  a.cardId = 'card-a'; b.cardId = 'card-b';
+  const snap = (codigo: string, itens: string[], valor: number) => ({ id: codigo, codigo, paciente: 'Maria', valor, itens, criadoEm: '2026-03-02T09:00:00Z', status: 'aberto' });
+  (e.pipelines as any).funis = [{ id: 'orc', nome: 'Orçamentos', stages: [{ id: 's1', label: 'Em aberto' }, { id: 's2', label: 'Primeiro contato' }] }];
+  (e.pipelines as any).atribuicoes = [
+    { cardId: 'card-a', funilId: 'orc', stageId: 's2', ultimoSnapshot: snap('111', ['ENDOSCOPIA'], 420) },
+    { cardId: 'card-b', funilId: 'orc', stageId: 's1', ultimoSnapshot: snap('222', ['HEMOGRAMA'], 60) },
+  ];
+  assert.equal(vinculosPorCard(e).size, 0);
+  envio(a, dia(1), 'primeiro', 1);
+  cobrirPeloMesmoPaciente(e, quando(dia(1), '08:50'));
+  const v = vinculosPorCard(e);
+  assert.deepEqual(v.get('card-b')!.map((x) => [x.cardId, x.codigo, x.papel, x.etapa]), [['card-a', '111', 'segue', 'Primeiro contato']]);
+  assert.deepEqual(v.get('card-a')!.map((x) => [x.cardId, x.codigo, x.papel, x.valor]), [['card-b', '222', 'seguido', 60]]);
 });
 
 console.log('Envio recusado pelo WhatsApp');

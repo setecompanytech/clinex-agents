@@ -11,6 +11,7 @@ import { aplicar, hojeDe, type Lead } from '../motor.js';
 import { etapaDe } from './regras.js';
 import { itemDaEtapa } from '../conferencia.js';
 import { ehEnvio, MODELOS } from '../whatsapp.js';
+import { ehCobertura, vinculosPorCard, type Vinculo } from '../mesmo-paciente.js';
 import { PASSOS } from '../modelo.js';
 import { logMovimentacoes, painelExecutivo, relatorio } from './metricas.js';
 import { escoamento } from './escoamento.js';
@@ -98,7 +99,7 @@ pipelines.put('/:id', (req, res) => {
 // ------------------------------------------------------------------------------------------------ cards
 
 /** Já foi mandada mensagem de WhatsApp para o lead deste card? (pela IA, pelo CRM ou registrada pela equipe). Aparece como a etiqueta "Mensagem enviada" no card. */
-export type MensagemDoCard = { n: number; ultima: string; msg?: number; porIA: boolean; peloCrm: boolean; regra: { id: string; rotulo: string } | null };
+export type MensagemDoCard = { n: number; ultima: string; msg?: number; porIA: boolean; peloCrm: boolean; regra: { id: string; rotulo: string } | null; peloOutroOrcamento?: boolean };
 /** Qual regra da cadência foi a última mensagem: pelo passo registrado, pelo número da mensagem ou pelo modelo enviado. */
 function regraDaMensagem(e: { passo?: string; msg?: number; texto: string }): MensagemDoCard['regra'] {
   const modelo = /modelo (\S+)/.exec(e.texto ?? '')?.[1];
@@ -130,7 +131,7 @@ export function mensagemDoLead(l: Lead | undefined): MensagemDoCard | null {
   const c = l.eventos.filter((e) => e.tipo === 'contato' && e.canal === 'whatsapp');
   if (!c.length) return null;
   const u = c[c.length - 1];
-  return { n: c.length, ultima: u.quando, msg: u.msg, porIA: u.auto === true, peloCrm: ehEnvio(u.texto), regra: regraDaMensagem(u) };
+  return { n: c.length, ultima: u.quando, msg: u.msg, porIA: u.auto === true, peloCrm: ehEnvio(u.texto), regra: regraDaMensagem(u), ...(ehCobertura(u) ? { peloOutroOrcamento: true } : {}) };
 }
 /**
  * A data que aparece no card ("próximo · 26/11"): quando falar de novo com o paciente. Em Retorno personalizado vale a data do retorno do
@@ -147,13 +148,14 @@ export function proximoDoCard(rotulo: string, lead: Lead | undefined, extras: { 
     : fu ? { data: fu, origem: 'followup' as const } : null;
   return { proximo, agendadoPara: lead?.status === 'agendado' ? lead.agendamento?.data ?? null : null, pedeData: item === 'agendado' || item === 'retorno' };
 }
-const dto = (a: Atribuicao, f: Funil, agora: Date, leads?: Map<string, Lead>) => {
+const dto = (a: Atribuicao, f: Funil, agora: Date, leads?: Map<string, Lead>, vinculos?: Map<string, Vinculo[]>) => {
   const x = P().extras[a.cardId];
   const v = valorExibido(a, x);
   return {
     cardId: a.cardId, stageId: a.stageId, enteredAt: a.enteredAt, manual: a.manual, caseStatus: a.caseStatus, diasNaEtapa: diasNaEtapa(a, agora), atrasado: atrasado(a, f, agora),
     snap: a.ultimoSnapshot, valor: v, valorNegociado: x?.valorNegociado ?? null, estrelas: estrelas(v, f.valorEstrela), responsavel: x?.responsavel ?? null, proximoContato: x?.proximoContato ?? null, nMov: a.historico.length - 1,
     mensagem: mensagemDoLead(leads ? leads.get(a.cardId) : estado.leads.find((l) => l.cardId === a.cardId)),
+    vinculos: (vinculos ?? vinculosPorCard(estado)).get(a.cardId) ?? [],
     ...proximoDoCard(etapaDe(f, a.stageId)?.label ?? '', leads ? leads.get(a.cardId) : estado.leads.find((l) => l.cardId === a.cardId), x, P().followups.filter((y) => y.cardId === a.cardId), hojeDe(agora)),
   };
 };
@@ -174,7 +176,8 @@ pipelines.get('/:id/cards', (req, res) => {
     lista = lista.filter((a) => { const s = a.ultimoSnapshot; const x = P().extras[a.cardId]; return [s.paciente, s.contato, s.codigo, s.itens.join(' '), s.observacao, x?.observacoesCrm, String(valorExibido(a, x))].join(' ').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').includes(t); });
   }
   const leadsPorCard = new Map(estado.leads.filter((l) => l.cardId).map((l) => [l.cardId as string, l] as const));
-  const cards = lista.map((a) => dto(a, f, agora, leadsPorCard));
+  const vinculos = vinculosPorCard(estado); // o mesmo paciente com outro orçamento: etiqueta no card, com o outro card
+  const cards = lista.map((a) => dto(a, f, agora, leadsPorCard, vinculos));
   const unidades = [...new Set(visiveis(f, P().atribuicoes).map((a) => a.ultimoSnapshot.unidade).filter(Boolean))].sort();
   const responsaveis = [...new Set(Object.values(P().extras).map((x) => x.responsavel).filter(Boolean))].sort();
   res.json({ funil: resumoFunil(f), cards, unidades, responsaveis, total: visiveis(f, P().atribuicoes).length });

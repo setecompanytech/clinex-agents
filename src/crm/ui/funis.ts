@@ -191,7 +191,8 @@ function fvCartao(c) {
     h('div', { class: 'fv-card-v' }, [h('b', { text: brl(c.valor) }), c.valorNegociado !== null ? h('span', { class: 'fv-neg', title: 'Valor negociado (substitui o do Clinilink)', text: 'negociado' }) : null]),
     fvChave(c, F),
     h('div', { class: 'fv-tags' }, [
-      c.mensagem ? h('span', { class: 'fv-tag msg' + (c.mensagem.regra ? ' r-msg-' + c.mensagem.regra.id : ''), title: fvMsgTitulo(c.mensagem), text: '✓ Mensagem enviada' + (c.mensagem.regra ? ' - ' + c.mensagem.regra.rotulo : '') }) : null,
+      c.mensagem ? h('span', { class: 'fv-tag msg' + (c.mensagem.regra ? ' r-msg-' + c.mensagem.regra.id : ''), title: fvMsgTitulo(c.mensagem), text: (c.mensagem.peloOutroOrcamento ? '✓ Enviada pelo outro orçamento' : '✓ Mensagem enviada') + (c.mensagem.regra ? ' - ' + c.mensagem.regra.rotulo : '') }) : null,
+      fvVinculoTag(c),
       s.codigo ? h('span', { class: 'fv-tag', text: '#' + s.codigo }) : null,
       !permitido ? h('span', { class: 'fv-tag st', title: 'Status atual no Clinilink', text: s.status }) : null
     ]),
@@ -207,6 +208,31 @@ function fvCartao(c) {
   el.addEventListener('dragstart', function (ev) { FV.drag = { cardId: c.cardId, de: c.stageId }; el.classList.add('arrasta'); try { ev.dataTransfer.setData('text/plain', c.cardId); ev.dataTransfer.effectAllowed = 'move'; } catch (e) { /* segue */ } });
   el.addEventListener('dragend', function () { el.classList.remove('arrasta'); setTimeout(function () { FV.drag = null; }, 0); });
   return el;
+}
+
+/* o mesmo paciente com outro orçamento: etiqueta no card; clicar mostra qual é o outro e abre o card dele */
+function fvVinculoTag(c) {
+  var v = c.vinculos || [];
+  if (!v.length) return null;
+  var segue = v.filter(function (x) { return x.papel === 'segue'; });
+  var rot = v.length > 1 ? 'Mesmo paciente · ' + v.length + ' orçamentos' : 'Mesmo paciente · ' + (v[0].codigo ? '#' + v[0].codigo : (v[0].itens[0] || 'outro orçamento'));
+  var dica = segue.length ? 'Este card acompanha o outro orçamento do mesmo paciente: as mensagens saem por lá. Clique para ver qual.' : 'O mesmo paciente tem outro orçamento que acompanha este. Clique para ver qual.';
+  return h('button', { type: 'button', class: 'fv-tag vinc', title: dica, 'aria-label': rot + '. ' + dica,
+    onclick: function (ev) { ev.stopPropagation(); fvVerVinculos(c); }, onkeydown: function (ev) { ev.stopPropagation(); } }, [ico('link', 11), h('span', { text: rot })]);
+}
+function fvVerVinculos(c) {
+  var m;
+  var linhas = (c.vinculos || []).map(function (x) {
+    var titulo = (x.codigo ? 'Orçamento #' + x.codigo : 'Orçamento') + ' · ' + brl(x.valor);
+    var papel = x.papel === 'segue' ? 'As mensagens saem por este orçamento; o card que você abriu só acompanha.' : 'Este orçamento acompanha o card que você abriu (as mensagens saem pelo card aberto).';
+    return h('div', { class: 'fv-vinc' }, [
+      h('div', { class: 'fv-vinc-t' }, [h('b', { text: titulo }), x.etapa ? h('span', { class: 'fv-tag', text: (x.funil ? x.funil + ' · ' : '') + x.etapa }) : null]),
+      x.itens.length ? h('p', { class: 'fv-vinc-i', text: x.itens.slice(0, 4).join(' · ') + (x.itens.length > 4 ? ' · +' + (x.itens.length - 4) : '') }) : null,
+      h('p', { class: 'mut peq', text: papel }),
+      x.cardId ? botao('Abrir este card', 'pri', function () { m.fechar(); fvAbrirCard(x.cardId); }) : h('p', { class: 'mut peq', text: 'Sem card no Pipelines.' })
+    ]);
+  });
+  m = modal({ titulo: 'Outro orçamento do mesmo paciente', sub: c.snap.paciente + (c.snap.codigo ? ' · #' + c.snap.codigo : ''), largura: 460, corpo: h('div', { class: 'fv-vincs' }, linhas), rodape: [botao('Fechar', '', function () { m.fechar(); })] });
 }
 
 /* quando falar de novo com o paciente: etiqueta no card (como no sistema antigo); clicar muda a data */
