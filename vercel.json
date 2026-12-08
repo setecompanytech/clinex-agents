@@ -2,7 +2,8 @@
   "functions": { "api/index.ts": { "maxDuration": 120 } },
   "crons": [
     { "path": "/cron/crm", "schedule": "0 6 * * *" },
-    { "path": "/cron/disparo", "schedule": "*/10 11-22 * * *" }
+    { "path": "/cron/disparo", "schedule": "*/10 11-22 * * *" },
+    { "path": "/cron/trafego", "schedule": "20 11,14,17,20 * * *" }
   ],
   "rewrites": [{ "source": "/(.*)", "destination": "/api" }]
 }

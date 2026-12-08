@@ -163,7 +163,7 @@ export const loginJs = String.raw`(function () {
   })();
 
   /* ---------------------------------------------------------------- painel de marca */
-  var FRASES = ['leads, funis e cadência de atendimento', 'a Amanda atendendo no WhatsApp', 'indicadores de CRM e agente em um painel', 'acesso por perfil e por módulo'];
+  var FRASES = ['campanhas criadas e geridas com IA', 'a Amanda atendendo no WhatsApp', 'do clique no anúncio ao paciente atendido', 'orçamentos recuperados pelo CRM'];
   var termTxt = h('span');
   var term = h('div', { class: 'lg-term', 'aria-hidden': 'true' }, [h('i'), h('span', { text: '> ' }), termTxt, h('span', { class: 'lg-cursor' })]);
   (function digitar() {
@@ -179,12 +179,12 @@ export const loginJs = String.raw`(function () {
   function feat(icone, titulo, sub) { return h('div', null, [h('span', { class: 'lg-ic' }, ico(icone, 21)), h('div', null, [h('b', { text: titulo }), h('small', { text: sub })])]); }
   kids(hero, [
     h('div', { class: 'lg-logo' }, [h('b', { text: 'clinex' }), h('span', { text: 'PAINEL' })]),
-    h('h1', null, ['Tudo da clínica,', h('br'), h('em', { text: 'em um só lugar' })]),
-    h('p', { text: 'CRM, Agente receptivo e a gestão de usuários numa única plataforma, rápida, segura e feita para a rotina da recepção.' }),
+    h('h1', null, ['Aquisição de clientes', h('br'), h('em', { text: 'e CRM interno' })]),
+    h('p', { text: 'Do anúncio ao paciente atendido: tráfego com IA, atendimento no WhatsApp e recuperação de orçamentos numa plataforma só.' }),
     h('div', { class: 'lg-feat' }, [
-      feat('funil', 'CRM', 'Leads, funis do Clinilink e fila do dia'),
-      feat('robot', 'Agente receptivo', 'Amanda no WhatsApp, fluxo e indicadores'),
-      feat('users', 'Equipe e permissões', 'Perfis e módulos para cada pessoa')
+      feat('funil', 'Aquisição de clientes', 'Campanhas, anúncios e o funil até o atendimento'),
+      feat('robot', 'Atendimento com IA', 'Amanda no WhatsApp, do primeiro oi ao agendamento'),
+      feat('users', 'CRM interno', 'Orçamentos, no-show e a cadência da equipe')
     ]),
     term
   ]);

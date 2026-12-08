@@ -1,5 +1,5 @@
 import { Router, type NextFunction, type Request, type Response } from 'express';
-import { criarToken, definirCookie, entrar, exigirAdmin, exigirModulo, limparCookie, LoginError, painelAuth, sessaoDaRequisicao, sessaoPublica } from '../lib/painel-auth.js';
+import { criarToken, definirCookie, entrar, exigirAdmin, exigirModulo, limparCookie, LoginError, painelAuth, sessaoDaRequisicao, sessaoPublica, temAcesso, type Sessao } from '../lib/painel-auth.js';
 import { alterarMinhaSenha, atualizar, criar, listar, MODULOS, PERFIS, redefinirSenha, remover, UsuarioError } from '../lib/usuarios.js';
 import { atualizarContas, estado } from '../crm/banco.js';
 import { tabelasAusentes } from '../crm/persistencia.js';
@@ -18,7 +18,10 @@ const router = Router();
 const semCache = (res: Response) => { res.setHeader('Cache-Control', 'private, no-store'); res.setHeader('X-Robots-Tag', 'noindex, nofollow'); res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('Referrer-Policy', 'no-referrer'); };
 const js = (res: Response, texto: string) => res.type('application/javascript; charset=utf-8').send(texto);
 /** Só aceita voltar para dentro do painel (nunca para outro site). */
-const destino = (n: unknown) => (typeof n === 'string' && /^\/painel(?:[/?#]|$)/.test(n) && !n.startsWith('//') && !n.includes('\\') ? n : '/painel');
+/** Tela inicial de quem entra: a V2 (/painel/crm, pedido do usuário em 08/12/2026). Quem só tem o Agente receptivo fica na visão geral antiga. */
+const inicio = (s: Sessao | null | undefined) => (s && temAcesso(s, 'crm') ? '/painel/crm' : '/painel');
+/** "/painel" puro (o endereço do painel, sem tela escolhida) quer dizer "a tela inicial". */
+const destino = (n: unknown, s: Sessao | null | undefined) => (typeof n === 'string' && /^\/painel(?:[/?#]|$)/.test(n) && !n.startsWith('//') && !n.includes('\\') && !/^\/painel\/?(?:[?#]|$)/.test(n) ? n : inicio(s));
 const mesmaOrigem = (req: Request) => { const o = req.headers.origin; if (!o) return true; try { return new URL(o).host === req.headers.host; } catch { return false; } };
 
 // ------------------------------------------------------------------------------------------------ login e sessão (públicos)
@@ -26,7 +29,8 @@ const mesmaOrigem = (req: Request) => { const o = req.headers.origin; if (!o) re
 router.get('/login', (req, res) => {
   semCache(res);
   if (!process.env.PAINEL_PASSWORD && !estado.usuarios.length) return void res.status(503).type('text/plain; charset=utf-8').send('Painel desativado: configure PAINEL_PASSWORD (acesso mestre) para criar o primeiro usuário.');
-  if (sessaoDaRequisicao(req)) return void res.redirect(302, destino(req.query.next));
+  const s = sessaoDaRequisicao(req);
+  if (s) return void res.redirect(302, destino(req.query.next, s));
   res.setHeader('Content-Security-Policy', DS_CSP);
   res.type('text/html; charset=utf-8').send(loginHtml(loginCss));
 });
@@ -38,9 +42,9 @@ router.post('/login', async (req, res) => {
   const b = (req.body ?? {}) as { login?: unknown; senha?: unknown; next?: unknown };
   await atualizarContas(0).catch(() => undefined);
   try {
-    const { token } = entrar(req, b.login, b.senha);
+    const { sessao, token } = entrar(req, b.login, b.senha);
     definirCookie(req, res, token);
-    res.json({ ok: true, next: destino(b.next) });
+    res.json({ ok: true, next: destino(b.next, sessao) });
   } catch (e) {
     if (e instanceof LoginError) return void res.status(e.status).json({ erro: 'login', mensagem: e.message });
     throw e;
@@ -127,7 +131,7 @@ const CSP_PAINEL = "default-src 'none'; script-src 'unsafe-inline' https://cdnjs
 const CASCA_PAINEL = '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;height:100%;font-family:system-ui,sans-serif}.c{display:grid;place-items:center;height:100%;color:#7a869a;font-size:14px}</style></head><body><div class="c">Montando o painel…</div><script>window.addEventListener("message",function(e){if(e.source!==window.parent||!e.data||typeof e.data.html!=="string")return;document.open();document.write(e.data.html);document.close();},{once:true});</script></body></html>';
 router.get('/assistente/painel', painelAuth, exigirModulo('crm'), (_req, res) => { res.setHeader('Content-Security-Policy', CSP_PAINEL); res.setHeader('Cache-Control', 'no-store'); res.type('text/html; charset=utf-8').send(CASCA_PAINEL); });
 router.get('/assistente.js', painelAuth, exigirModulo('crm'), (_req, res) => js(res, assistenteJs));
-router.get('/', painelAuth, (_req, res) => { res.setHeader('Content-Security-Policy', DS_CSP); res.type('text/html; charset=utf-8').send(paginaGeral); });
+router.get('/', painelAuth, (req, res) => { if (inicio(req.sessao) !== '/painel' && req.query.v1 === undefined) return void res.redirect(302, inicio(req.sessao)); res.setHeader('Content-Security-Policy', DS_CSP); res.type('text/html; charset=utf-8').send(paginaGeral); });
 router.get('/usuarios', painelAuth, exigirAdmin, (_req, res) => { res.setHeader('Content-Security-Policy', DS_CSP); res.type('text/html; charset=utf-8').send(paginaUsuarios); });
 router.get('/geral.js', painelAuth, (_req, res) => js(res, geralJs));
 router.get('/usuarios.js', painelAuth, exigirAdmin, (_req, res) => js(res, usuariosJs));
