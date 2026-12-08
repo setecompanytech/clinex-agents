@@ -1,7 +1,7 @@
 import { sbGravar, sbLer, supabaseConfigurado } from '../lib/supabase.js';
 import { T_CAMPANHAS } from '../aquisicao/campanhas.js';
 import { configPadrao, REGRAS } from './motor.js';
-import type { Config, Decisao, Plano } from './tipos.js';
+import type { Config, Decisao, Linha, Plano } from './tipos.js';
 
 /**
  * Onde as automações de tráfego ficam gravadas: a mesma tabela das campanhas (aquisicao_campanhas, jsonb), com o id começando em
@@ -36,6 +36,12 @@ export async function lerDiario(): Promise<Diario> {
   return { decisoes: g?.decisoes ?? [], ultima: g?.ultima ?? null };
 }
 export const gravarDiario = (d: Diario) => gravar('diario', d);
+
+/** Última conta feita dos números (o funil de 30 dias leva uns 20 s numa instância fria): a tela abre com ela e atualiza em seguida. */
+export type Total = { pessoas: number; agendaram: number; pagaram: number; receita: number };
+export type Foto = { em: string; periodo: { de: string; ate: string }; total: Total; gasto: number | null; linhas: Linha[]; aviso: string | null };
+export const lerFoto = () => ler<Foto>('foto');
+export const gravarFoto = (f: Foto) => gravar('foto', f);
 
 export async function listarPlanos(): Promise<Plano[]> {
   const lista = supabaseConfigurado()

@@ -5,7 +5,7 @@ import { montarFunilGeral, type FunilGeral } from '../aquisicao/geral.js';
 import { montarBI } from '../bi/fonte.js';
 import { estadoAtivo, travaCurta } from '../lib/estado.js';
 import { evt } from '../lib/log.js';
-import { gravarConfig, gravarDiario, gravarPlano, lerConfig, lerDiario, lerPlano, listarPlanos } from './armazem.js';
+import { gravarConfig, gravarDiario, gravarFoto, gravarPlano, lerConfig, lerDiario, lerFoto, lerPlano, listarPlanos, type Foto } from './armazem.js';
 import { conferirPlano, faltaIdentificacao, rodape } from './conformidade.js';
 import { criarCampanha } from './ia.js';
 import * as meta from './meta.js';
@@ -65,8 +65,15 @@ async function lerMeta(desde: string, ate: string): Promise<{ dados: DadosMeta; 
 async function numeros(agora: Date, planos: Plano[]) {
   const hoje = diaBelem(agora), desde = somaDias(hoje, -29);
   const [funil, m] = await Promise.all([montarFunilGeral(desde, hoje), lerMeta(desde, hoje)]);
-  return { funil, meta: m, linhas: montarLinhas(funil, planos, m.dados, agora), hoje, desde };
+  const linhas = montarLinhas(funil, planos, m.dados, agora), t = funil.total;
+  const foto: Foto = {
+    em: agora.toISOString(), periodo: { de: desde, ate: hoje }, total: { pessoas: t.pessoas, agendaram: t.agendaram, pagaram: t.pagaram, receita: t.receita }, gasto: m.dados ? m.dados.gastos.reduce((s, x) => s + x.gasto, 0) : null, linhas,
+    aviso: m.aviso ?? (funil.avisoClinilink ? 'O Clinilink está respondendo devagar: parte dos pagamentos e atendimentos pode ainda não aparecer aqui.' : null),
+  };
+  await gravarFoto(foto).catch(() => undefined);
+  return { funil, meta: m, linhas, foto };
 }
+const FOTO_VALE_MS = 24 * 3_600_000;
 
 /** Resumo sem dado de paciente, para a IA escrever a campanha sabendo o que já funciona. */
 function contexto(funil: FunilGeral): string {
@@ -94,14 +101,13 @@ export function checklist(p: Plano, c: Config): Item[] {
 
 // ------------------------------------------------------------------------------------------------ tela
 
-export async function painel(agora = new Date()) {
-  const [c, planos, diario] = await Promise.all([lerConfig(), listarPlanos(), lerDiario()]);
-  const n = await numeros(agora, planos);
-  const g = n.meta.dados ? n.meta.dados.gastos.reduce((t, x) => t + x.gasto, 0) : null;
+export async function painel(aoVivo = false, agora = new Date()) {
+  const [c, planos, diario, guardada] = await Promise.all([lerConfig(), listarPlanos(), lerDiario(), aoVivo ? undefined : lerFoto()]);
+  const f = guardada && agora.getTime() - Date.parse(guardada.em) < FOTO_VALE_MS ? guardada : (await numeros(agora, planos)).foto;
   return {
-    geradoEm: agora.toISOString(), periodo: { de: n.desde, ate: n.hoje }, config: c, regras: REGRAS, decisoes: diario.decisoes, ultima: diario.ultima,
-    resumo: { ...n.funil.total, gasto: g, custoAgendamento: g !== null && n.funil.total.agendaram ? g / n.funil.total.agendaram : null, economia: economia(n.funil.total), verbaNoAr: verbaNoAr(planos) },
-    aviso: n.meta.aviso ?? n.funil.avisoClinilink ?? null, linhas: n.linhas,
+    fotoEm: f.em, periodo: f.periodo, config: c, regras: REGRAS, decisoes: diario.decisoes, ultima: diario.ultima,
+    resumo: { ...f.total, gasto: f.gasto, custoAgendamento: f.gasto !== null && f.total.agendaram ? f.gasto / f.total.agendaram : null, economia: economia(f.total), verbaNoAr: verbaNoAr(planos) },
+    aviso: f.aviso, linhas: f.linhas,
     meta: { le: meta.metaLe(), publica: meta.metaPublica(), variaveis: meta.VARIAVEIS_META.map((v) => ({ nome: v.nome, oque: v.oque, ok: v.ok() })) },
     planos: planos.map((p) => ({ ...p, achados: conferirPlano(p), checklist: checklist(p, c) })),
     identificacao: { falta: faltaIdentificacao(c), rodape: faltaIdentificacao(c).length ? null : rodape(c) },
@@ -154,10 +160,11 @@ export function validarBriefing(b: Record<string, unknown>): Briefing {
   if (!GENEROS.includes(genero)) throw new TrafegoError('Gênero inválido.');
   const idadeMin = numero(b.idadeMin ?? 18, 18, 65, 'Idade mínima'), idadeMax = numero(b.idadeMax ?? 65, 18, 65, 'Idade máxima');
   if (idadeMin > idadeMax) throw new TrafegoError('A idade mínima precisa ser menor que a máxima.');
+  const unidades = (Array.isArray(b.unidades) ? b.unidades : []).map(String).filter((u) => UNIDADES.includes(u));
+  if (!unidades.length) throw new TrafegoError('Marque em qual unidade este serviço é atendido.');
   return {
     servico, genero, idadeMin: Math.round(idadeMin), idadeMax: Math.round(idadeMax), preco: opcional(b.preco, 1, 20_000, 'Preço'),
-    unidades: (Array.isArray(b.unidades) ? b.unidades : []).map(String).filter((u) => UNIDADES.includes(u)),
-    orcamentoDia: numero(b.orcamentoDia, VERBA_MINIMA, 5_000, 'Verba por dia'), dias: Math.round(numero(b.dias, 3, 90, 'Duração em dias')), raioKm: Math.round(numero(b.raioKm ?? 15, 1, 80, 'Distância')), diferenciais: texto(b.diferenciais, 400),
+    unidades, orcamentoDia: numero(b.orcamentoDia, VERBA_MINIMA, 5_000, 'Verba por dia'), dias: Math.round(numero(b.dias, 3, 90, 'Duração em dias')), raioKm: Math.round(numero(b.raioKm ?? 15, 1, 80, 'Distância')), diferenciais: texto(b.diferenciais, 400),
   };
 }
 

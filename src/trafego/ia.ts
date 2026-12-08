@@ -23,7 +23,7 @@ const ESQUEMA = {
   },
 };
 
-const SISTEMA = `Você é gestor de tráfego sênior, especialista em clínicas populares brasileiras. Escreve campanhas de clique para o WhatsApp da Clinex, clínica em Belém do Pará com unidades no Guamá e no Telégrafo. O objetivo é consulta ou exame agendado e pago, não curtida.
+const SISTEMA = `Você é gestor de tráfego sênior, especialista em clínicas populares brasileiras. Escreve campanhas de clique para o WhatsApp da Clinex, clínica em Belém do Pará. O objetivo é consulta ou exame agendado e pago, não curtida.
 
 Entregue em JSON, em português do Brasil:
 - nome: nome curto da campanha (até 40 letras).
@@ -41,12 +41,14 @@ Regras que reprovam o anúncio (CFM 2.336/2023 e Meta):
 - nunca grátis, sorteio, brinde, prêmio, leve X pague Y.
 - nunca afirmar ou insinuar a saúde de quem lê ("você sofre de", "sua diabetes"). Fale do serviço, não da doença da pessoa.
 - preço: só o informado no briefing, escrito igual. Sem preço no briefing, não cite valor nenhum.
+- unidade: só cite a que estiver em Unidades. Com uma só, não fale em "unidades" no plural nem em escolher a mais perto.
+- não diga "especialista", "atendimento rápido", "sem fila" nem "atendimento de qualidade".
 - não invente médico, especialidade, horário, convênio, parcelamento, endereço nem prazo de resultado.
 - sem travessão, no máximo 1 emoji por anúncio.`;
 
 function pedido(b: Briefing, contexto: string, correcao?: string): string {
   const preco = b.preco === null ? 'não informado (não cite valor)' : b.preco.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }).replace(',00', '');
-  return [`Serviço: ${b.servico}`, `Preço: ${preco}`, `Unidades: ${b.unidades.join(' e ') || 'Guamá e Telégrafo'}`, `Público pedido: ${b.genero === 'todos' ? 'todos os gêneros' : b.genero}, ${b.idadeMin} a ${b.idadeMax} anos`, b.diferenciais ? `O que a clínica quer destacar: ${b.diferenciais}` : '', '', 'Números reais da clínica (30 dias):', contexto, correcao ? `\nA versão anterior foi reprovada. Corrija estes pontos e devolva tudo de novo:\n${correcao}` : ''].filter((x) => x !== '').join('\n');
+  return [`Serviço: ${b.servico}`, `Preço: ${preco}`, `Unidades onde é atendido: ${b.unidades.join(' e ')}`, `Público pedido: ${b.genero === 'todos' ? 'todos os gêneros' : b.genero}, ${b.idadeMin} a ${b.idadeMax} anos`, b.diferenciais ? `O que a clínica quer destacar: ${b.diferenciais}` : '', '', 'Números reais da clínica (30 dias):', contexto, correcao ? `\nA versão anterior foi reprovada. Corrija estes pontos e devolva tudo de novo:\n${correcao}` : ''].filter((x) => x !== '').join('\n');
 }
 
 type Bruta = Omit<Criacao, 'autor' | 'variacoes'> & { variacoes: Omit<Variacao, 'id'>[] };
@@ -82,24 +84,24 @@ function arrumar(d: Bruta, b: Briefing, autor: string): Criacao {
   return { nome: limpa(d.nome, 60) || b.servico, estrategia: limpa(d.estrategia, 600), publico: limpa(d.publico, 300), idadeMin: Math.min(min, max), idadeMax: Math.max(min, max), variacoes, saudacao: limpa(d.saudacao, 160), mensagemWhats: limpa(d.mensagemWhats, 120), palavras: arr(d.palavras, 12), negativas: arr(d.negativas, 10), autor };
 }
 
-const reprovados = (c: Criacao, preco: number | null) => [...c.variacoes.flatMap((v, i) => conferirTexto(`${v.titulo}\n${v.texto}\n${v.descricao}`, `anúncio ${i + 1}`, preco)), ...conferirTexto(`${c.saudacao}\n${c.mensagemWhats}`, 'WhatsApp', preco)].filter((a) => a.nivel === 'bloqueia');
+const reprovados = (c: Criacao, b: Briefing) => [...c.variacoes.flatMap((v, i) => conferirTexto(`${v.titulo}\n${v.texto}\n${v.descricao}`, `anúncio ${i + 1}`, b.preco, b.unidades)), ...conferirTexto(`${c.saudacao}\n${c.mensagemWhats}`, 'WhatsApp', b.preco, b.unidades)].filter((a) => a.nivel === 'bloqueia');
 
 /** Sem IA: um conjunto honesto de anúncios, já dentro das regras. */
 export function modeloPronto(b: Briefing): Criacao {
-  const s = b.servico.trim(), un = b.unidades.length ? b.unidades.join(' e ') : 'Guamá e Telégrafo';
+  const s = b.servico.trim(), un = b.unidades.map((u) => `no ${u}`).join(' e ');
   const valor = b.preco === null ? '' : b.preco.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }).replace(',00', '').replace(/ /g, ' ');
   const v = (angulo: string, titulo: string, texto: string, descricao: string, arte: string): Variacao => ({ id: randomUUID().slice(0, 8), angulo, titulo, texto, descricao, arte });
   return {
     nome: s.slice(0, 40), autor: 'modelo pronto', publico: `Pessoas de ${b.idadeMin} a ${b.idadeMax} anos em até ${b.raioKm} km.`, idadeMin: b.idadeMin, idadeMax: b.idadeMax,
     estrategia: 'Quatro ângulos simples para descobrir qual traz mais agendamento. A IA não respondeu agora, então este é um modelo pronto: revise os textos antes de publicar.',
     variacoes: [
-      v(valor ? 'Preço direto' : 'Direto ao ponto', valor ? `${s} por ${valor}` : `${s} na Clinex`, `${s} na Clinex${valor ? ` por ${valor}` : ''}. Atendimento no ${un}. Chame no WhatsApp e marque o seu horário.`, 'Marque pelo WhatsApp', `Fachada ou recepção da clínica, com o nome do serviço${valor ? ' e o valor' : ''} em destaque.`),
-      v('Fácil de marcar', `Marque ${s} pelo WhatsApp`, `Marque sem sair de casa: mande uma mensagem, escolha a unidade e o horário. ${s} na Clinex, no ${un}.`, 'Resposta no WhatsApp', 'Mão segurando um celular com uma conversa, fundo claro.'),
-      v('Perto de você', `${s} perto de você`, `Duas unidades em Belém: Guamá e Telégrafo. ${s} com hora marcada. Chame no WhatsApp para ver os horários.`, 'Guamá e Telégrafo', 'Mapa simples de Belém com as duas unidades marcadas.'),
-      v('Cuidar da rotina', 'Coloque sua saúde em dia', `Reserve um tempo para o seu cuidado. ${s} na Clinex, com atendimento no ${un}. Mande uma mensagem e marque.`, 'Chame no WhatsApp', 'Equipe da clínica sorrindo na recepção.'),
+      v(valor ? 'Preço direto' : 'Direto ao ponto', valor ? `${s} por ${valor}` : `${s} na Clinex`, `${s} na Clinex${valor ? ` por ${valor}` : ''}. Atendimento ${un}. Chame no WhatsApp e marque o seu horário.`, 'Marque pelo WhatsApp', `Fachada ou recepção da clínica, com o nome do serviço${valor ? ' e o valor' : ''} em destaque.`),
+      v('Fácil de marcar', `Marque ${s} pelo WhatsApp`, `Marque sem sair de casa: mande uma mensagem e escolha o horário. ${s} na Clinex, ${un}.`, 'Resposta no WhatsApp', 'Mão segurando um celular com uma conversa, fundo claro.'),
+      v('Perto de você', `${s} perto de você`, `${s} com hora marcada, ${un}, em Belém. Chame no WhatsApp para ver os horários.`, b.unidades.join(' e '), `Mapa simples de Belém com a Clinex marcada ${un}.`),
+      v('Cuidar da rotina', 'Coloque sua saúde em dia', `Reserve um tempo para o seu cuidado. ${s} na Clinex, com atendimento ${un}. Mande uma mensagem e marque.`, 'Chame no WhatsApp', 'Equipe da clínica sorrindo na recepção.'),
     ],
     saudacao: 'Olá! Que bom ter você aqui. Como podemos ajudar?', mensagemWhats: `Olá! Quero marcar ${s.toLowerCase()}.`,
-    palavras: [`${s} belem`, `${s} guama`, `${s} telegrafo`, `${s} particular belem`, `marcar ${s}`, `${s} perto de mim`].map((x) => x.toLowerCase()), negativas: ['vaga', 'emprego', 'curso', 'sus', 'salario', 'concurso'],
+    palavras: [`${s} belem`, ...b.unidades.map((u) => `${s} ${u}`), `${s} particular belem`, `marcar ${s}`, `${s} perto de mim`].map((x) => x.toLowerCase()), negativas: ['vaga', 'emprego', 'curso', 'sus', 'salario', 'concurso'],
   };
 }
 
@@ -107,10 +109,10 @@ export async function criarCampanha(b: Briefing, contexto: string): Promise<Cria
   try {
     const r = await perguntar(pedido(b, contexto));
     let c = arrumar(r.dados, b, r.modelo);
-    const ruins = reprovados(c, b.preco);
+    const ruins = reprovados(c, b);
     if (ruins.length) {
       const r2 = await perguntar(pedido(b, contexto, ruins.map((a) => `- ${a.onde}: "${a.trecho}". ${a.motivo}`).join('\n'))).catch(() => null);
-      if (r2) { const c2 = arrumar(r2.dados, b, r2.modelo); if (reprovados(c2, b.preco).length < ruins.length) c = c2; }
+      if (r2) { const c2 = arrumar(r2.dados, b, r2.modelo); if (reprovados(c2, b).length < ruins.length) c = c2; }
     }
     return c;
   } catch (e) {

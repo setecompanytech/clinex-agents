@@ -11,7 +11,7 @@ export const REGRAS: { id: RegraId; nome: string; texto: string; unidade: string
   { id: 'escalar', nome: 'Acelerar o que funciona', texto: 'Aumenta a verba quando o agendamento custa N% abaixo do aceito (a partir de 5 agendamentos), respeitando os tetos.', unidade: '% abaixo', padrao: 20, min: 5, max: 80, precisaMeta: true },
   { id: 'cansaco', nome: 'Trocar anúncio cansado', texto: 'Pede anúncio novo quando a mesma pessoa já viu o anúncio N vezes ou mais.', unidade: 'vezes por pessoa', padrao: 3.5, min: 2, max: 8, precisaMeta: true },
   { id: 'atendimento', nome: 'Avisar quando o gargalo é o atendimento', texto: 'Chega conversa mas menos de N% agenda: mais verba só aumentaria o desperdício.', unidade: '% de agendamento', padrao: 10, min: 2, max: 40, precisaMeta: false },
-  { id: 'destaque', nome: 'Achar o anúncio campeão', texto: 'Destaca o anúncio que agenda N vezes a média dos outros.', unidade: 'x a média', padrao: 1.5, min: 1.1, max: 4, precisaMeta: false },
+  { id: 'destaque', nome: 'Achar os anúncios campeões', texto: 'Destaca o anúncio que agenda N vezes a média dos outros.', unidade: 'x a média', padrao: 1.5, min: 1.1, max: 4, precisaMeta: false },
   { id: 'demanda', nome: 'Descobrir o que anunciar', texto: 'Sugere campanha para o que N pessoas ou mais procuraram no WhatsApp e ainda não tem anúncio.', unidade: 'procuras em 30 dias', padrao: 15, min: 3, max: 200, precisaMeta: false },
 ];
 
@@ -72,7 +72,7 @@ export function avaliarLinha(l: Linha, cfg: Config, media: number, folgaTeto: nu
     if (on('atendimento') && taxa < val('atendimento'))
       add('atendimento', 'atendimento', `Olhar as conversas de ${l.nome}`, `${l.pessoas} pessoas chamaram e ${l.agendaram} agendaram (${num(taxa)}%). O anúncio está trazendo gente; o que falta é fechar.`, 'Ver por que pararam antes de colocar mais verba.');
     else if (on('destaque') && media > 0 && l.agendaram >= 5 && taxa >= media * val('destaque'))
-      add('destaque', 'destaque', `${l.nome} é o anúncio campeão`, `${num(taxa)}% de quem chama agenda, contra ${num(media)}% da média dos outros (${l.pessoas} pessoas, ${l.agendaram} agendaram).`, 'Colocar mais verba nele e criar variações com o mesmo ângulo.');
+      add('destaque', 'destaque', `${l.nome} agenda bem acima da média`, `${num(taxa)}% de quem chama agenda, contra ${num(media)}% da média dos outros (${l.pessoas} pessoas, ${l.agendaram} agendaram).`, 'Candidato a receber mais verba e a ganhar novas versões.');
   }
   return out;
 }

@@ -32,7 +32,7 @@ const rota = (fn: Acao) => (req: Request, res: Response) => {
 };
 
 router.get('/app.js', (_req, res) => { res.setHeader('Cache-Control', 'no-cache'); res.type('application/javascript; charset=utf-8').send(clienteTrafego); });
-router.get('/painel.json', rota(async (req) => ({ ...(await s.painel()), admin: ehAdmin(req) })));
+router.get('/painel.json', rota(async (req) => ({ ...(await s.painel(req.query.vivo === '1')), admin: ehAdmin(req) })));
 router.post('/analisar', rota((req) => s.rodada(quem(req))));
 router.put('/config', soAdmin, rota((req) => s.mudarConfig(corpo(req), quem(req))));
 router.post('/meta/testar', soAdmin, rota(() => s.testarMeta()));

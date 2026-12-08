@@ -58,7 +58,12 @@ await teste('preço: só o que uma pessoa informou', () => {
   assert.ok(bloqueia('Consulta por R$ 99', 100)); assert.ok(bloqueia('Consulta por R$ 100')); assert.ok(!bloqueia('Consulta por R$ 100', 100)); assert.ok(!bloqueia('Exame por R$ 1.250,50', 1250.5));
 });
 await teste('o modelo pronto (sem IA) passa em todas as regras', () => {
-  for (const preco of [null, 100, 1250.5]) { const m = modeloPronto({ servico: 'Dermatologista', preco, unidades: [], orcamentoDia: 30, dias: 7, idadeMin: 18, idadeMax: 65, genero: 'todos', raioKm: 15, diferenciais: '' }); assert.equal(m.variacoes.length, 4); for (const v of m.variacoes) assert.ok(!bloqueia(`${v.titulo}\n${v.texto}\n${v.descricao}`, preco), v.titulo); }
+  for (const preco of [null, 100, 1250.5]) { const m = modeloPronto({ servico: 'Dermatologista', preco, unidades: ['Guamá'], orcamentoDia: 30, dias: 7, idadeMin: 18, idadeMax: 65, genero: 'todos', raioKm: 15, diferenciais: '' }); assert.equal(m.variacoes.length, 4); for (const v of m.variacoes) assert.ok(!conferirTexto(`${v.titulo}\n${v.texto}\n${v.descricao}`, 'x', preco, ['Guamá']).some((a) => a.nivel === 'bloqueia'), v.titulo); }
+});
+await teste('unidade só a que foi marcada para o serviço', () => {
+  const b = (t: string, u: string[]) => conferirTexto(t, 'x', null, u).some((a) => a.nivel === 'bloqueia');
+  assert.ok(b('Atendimento no Telégrafo', ['Guamá'])); assert.ok(b('Em nossas duas unidades', ['Guamá'])); assert.ok(b('Escolha a unidade mais perto de você', ['Guamá']));
+  assert.ok(!b('Atendimento no Guamá', ['Guamá'])); assert.ok(!b('Guamá e Telégrafo, escolha a unidade mais perto', ['Guamá', 'Telégrafo']));
 });
 await teste('identificação obrigatória da clínica e do diretor técnico (art. 5º)', () => {
   const c = configPadrao();
@@ -117,7 +122,7 @@ let id = '';
 await teste('cria o rascunho e recusa briefing inválido', async () => {
   const p = await S.criarPlano(BRIEF, 'Teste'); id = p.id;
   assert.equal(p.status, 'rascunho'); assert.equal(naMeta.length, 0);
-  await recusa(S.criarPlano({ ...BRIEF, orcamentoDia: 5 }, 'T'), /Verba por dia/); await recusa(S.criarPlano({ ...BRIEF, servico: '' }, 'T'), /anunciado/); await recusa(S.criarPlano({ ...BRIEF, dias: 400 }, 'T'), /Duração/);
+  await recusa(S.criarPlano({ ...BRIEF, orcamentoDia: 5 }, 'T'), /Verba por dia/); await recusa(S.criarPlano({ ...BRIEF, servico: '' }, 'T'), /anunciado/); await recusa(S.criarPlano({ ...BRIEF, dias: 400 }, 'T'), /Duração/); await recusa(S.criarPlano({ ...BRIEF, unidades: [] }, 'T'), /unidade/);
 });
 await teste('o rascunho não aparece como campanha do funil', async () => { assert.equal((await listarCampanhas(true)).length, 0); });
 await teste('não aprova texto fora das regras', async () => {
