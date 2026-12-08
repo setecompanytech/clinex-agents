@@ -47,11 +47,11 @@ const bloqueia = (t: string, preco: number | null = null) => conferirTexto(t, 'x
 
 console.log('Regras de publicidade (CFM 2.336/2023 e Meta)');
 await teste('reprova o que a resolução proíbe', () => {
-  for (const t of ['Resultado garantido', 'A cura para o seu problema', 'Somos a melhor clínica de Belém', 'Referência em urologia', 'Tratamento milagroso', 'Não espere piorar', 'Consulta grátis', 'Ganhe um brinde', 'Veja o antes e depois', 'Você sofre com diabetes?', 'Você tem pressão alta?', 'Procedimento sem dor', 'A única em Belém'])
+  for (const t of ['Resultado garantido', 'Garanta a sua cura', 'Garantimos a melhora', 'A cura para o seu problema', 'Somos a melhor clínica de Belém', 'Referência em urologia', 'Tratamento milagroso', 'Não espere piorar', 'Consulta grátis', 'Ganhe um brinde', 'Veja o antes e depois', 'Você sofre com diabetes?', 'Você tem pressão alta?', 'Procedimento sem dor', 'A única em Belém'])
     assert.ok(bloqueia(t), `deveria reprovar: ${t}`);
 });
 await teste('aprova anúncio normal, inclusive os que a clínica já usa', () => {
-  for (const t of ['Urologista por R$150', 'Marque sua consulta pelo WhatsApp', 'Procura dermatologista? Fale com a gente', 'Atendimento no Guamá e no Telégrafo', 'Você tem exames para fazer?', 'Ultrassom com hora marcada', 'Curativos e vacinas'])
+  for (const t of ['Urologista por R$150', 'Marque sua consulta pelo WhatsApp', 'Procura dermatologista? Fale com a gente', 'Atendimento no Guamá e no Telégrafo', 'Você tem exames para fazer?', 'Ultrassom com hora marcada', 'Clique e garanta seu horário', 'Chame para garantir a sua vaga', 'Curativos e vacinas'])
     assert.ok(!bloqueia(t, 150), `não deveria reprovar: ${t} (${JSON.stringify(conferirTexto(t, 'x', 150))})`);
 });
 await teste('preço: só o que uma pessoa informou', () => {
