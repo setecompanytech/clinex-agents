@@ -181,7 +181,7 @@ export function reporServicos(est: EstadoFunis, f: Funil, snaps: CardSnap[]): nu
 
 // ------------------------------------------------------------------------------------------------ rotina (busca + grava)
 
-export type Sincronizacao = { janela: Janela; orcamentos?: ResultadoIngestao; agendamentos?: ResultadoIngestao; erros: string[] };
+export type Sincronizacao = { janela: Janela; orcamentos?: ResultadoIngestao; agendamentos?: ResultadoIngestao; convertidos?: { movidos: number; repetidos: number }; erros: string[] };
 
 /**
  * A rodada da IA precisa dos orçamentos de ontem JÁ no CRM: card que entra um dia depois vira "passo atrasado" e ela não envia.

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Router } from 'express';
 import { estado, salvar } from '../banco.js';
 import { ClinilinkError, clinilinkConfigurado } from '../clinilink.js';
-import { conferirNoClinilink, POR_CONFERENCIA } from './conferencia-clinilink.js';
+import { conferirNoClinilink, converterPeloClinilink, moverConvertidos, POR_CONFERENCIA } from './conferencia-clinilink.js';
 import { aplicarAutomacoes, atrasado, diaBRT, diasNaEtapa, diffDia, estrelas, funisPadrao, moverCard, recortar, somaDia, validarAutomacoes, validarConfig, valorExibido, visiveis, type FiltroPor, type Recorte } from './regras.js';
 import { sincronizar } from './ingestao.js';
 import { leadsDosOrcamentos } from '../leadsOrcamento.js';
@@ -36,7 +36,23 @@ let sincronizando = false;
 export async function rodarSincronizacao(pedido?: unknown) {
   if (sincronizando) throw new FunilError('ocupado', 'Já existe uma sincronização em andamento.');
   sincronizando = true;
-  try { const agora = new Date(); const r = await sincronizar(P(), agora, pedido); leadsDosOrcamentos(estado, agora); leadsDosNoShow(estado, agora); alinharCardsELeads(estado, agora); salvar(); return r; } finally { sincronizando = false; }
+  try {
+    const agora = new Date(); const r = await sincronizar(P(), agora, pedido); leadsDosOrcamentos(estado, agora); leadsDosNoShow(estado, agora);
+    r.convertidos = await convertidosNaRotina(r);
+    alinharCardsELeads(estado, agora); salvar(); return r;
+  } finally { sincronizando = false; }
+}
+/**
+ * Pedido de 09/12: a cada sincronização, card de Em aberto que o Clinilink já mostra como convertido vai para CONVERTIDO - ORGANICO
+ * (antes da rodada da IA, que assim não manda a 1ª mensagem a quem já fechou). Clinilink lento ou fora não segura a sincronização.
+ */
+async function convertidosNaRotina(r: { erros: string[] }) {
+  try {
+    const c = await converterPeloClinilink(estado, new Date(), { prazoMs: 45_000, prazoAgendaMs: 30_000 });
+    if (c.atrasou) { r.erros.push('Convertidos: o Clinilink demorou, a conferência fica para a próxima sincronização.'); return undefined; }
+    if (c.movidos.length || c.repetidos.length) console.log(`[crm] convertidos no Clinilink: ${c.movidos.length} card(s) para ${c.destino}, ${c.repetidos.length} orçamento(s) repetido(s) deixados para a equipe`);
+    return { movidos: c.movidos.length, repetidos: c.repetidos.length };
+  } catch (e) { r.erros.push(`Convertidos: ${(e as Error).message}`); return undefined; }
 }
 export function rodarAutomacoesDosFunis(agora: Date) {
   let n = 0;
@@ -196,6 +212,17 @@ pipelines.post('/:id/cards/:cardId/mover', (req, res) => {
 pipelines.get('/:id/conferir-clinilink', (req, res, next) => {
   conferirNoClinilink(P(), achar(req.params.id), new Date())
     .then((r) => res.json(r))
+    .catch((e) => (e instanceof ClinilinkError ? res.status(502).json({ erro: 'clinilink', mensagem: e.message }) : next(e)));
+});
+// a mesma regra da sincronização, na hora: convertidos no Clinilink saem de Em aberto para CONVERTIDO - ORGANICO
+pipelines.post('/:id/conferir-clinilink/convertidos', (req, res, next) => {
+  const f = achar(req.params.id);
+  conferirNoClinilink(P(), f, new Date())
+    .then((conf) => {
+      const agora = new Date(); const r = moverConvertidos(estado, f, conf, agora);
+      if (r.movidos.length) { alinharCardsELeads(estado, agora); salvar(); }
+      res.json(r);
+    })
     .catch((e) => (e instanceof ClinilinkError ? res.status(502).json({ erro: 'clinilink', mensagem: e.message }) : next(e)));
 });
 pipelines.post('/:id/conferir-clinilink/aplicar', (req, res) => {

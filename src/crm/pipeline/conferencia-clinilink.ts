@@ -1,7 +1,9 @@
+import type { Estado } from '../banco.js';
 import { agendamentos, clinilinkConfigurado, orcamentos, type AgendamentoCrm, type OrcamentoCrm } from '../clinilink.js';
+import { aplicar } from '../motor.js';
 import { chaveFone } from '../whatsapp.js';
 import { UNIDADES_CLINEX } from './ingestao.js';
-import { classeDaEtapa, diaBRT, somaDia, topo, visiveis } from './regras.js';
+import { classeDaEtapa, diaBRT, diffDia, ehGanho, etapaDe, moverCard, somaDia, topo, visiveis } from './regras.js';
 import { FunilError, type Atribuicao, type EstadoFunis, type Funil } from './tipos.js';
 
 /**
@@ -98,7 +100,7 @@ export type Conferencia = {
 };
 
 /** Lê no Clinilink os orçamentos dos cards de Em aberto (um pedido por dia de criação) e a agenda das unidades. Não move nada. */
-export async function conferirNoClinilink(est: EstadoFunis, f: Funil, agora: Date, opc: { cardIds?: string[] } = {}): Promise<Conferencia> {
+export async function conferirNoClinilink(est: EstadoFunis, f: Funil, agora: Date, opc: { cardIds?: string[]; prazoAgendaMs?: number } = {}): Promise<Conferencia> {
   if (f.dimensao !== 'orcamento') throw new FunilError('funil', 'A conferência no Clinilink é só para o funil de Orçamentos.');
   if (!clinilinkConfigurado()) throw new FunilError('clinilink', 'A chave do CRM no Clinilink (CRM_CLINILINK_API_KEY) não está configurada.');
   const hoje = diaBRT(agora), t = topo(f);
@@ -108,7 +110,7 @@ export async function conferirNoClinilink(est: EstadoFunis, f: Funil, agora: Dat
   const janelaAgenda = { de: dias[0] && dias[0] > somaDia(hoje, -AGENDA_DIAS_ANTES) ? dias[0] : somaDia(hoje, -AGENDA_DIAS_ANTES), ate: somaDia(hoje, AGENDA_DIAS_DEPOIS) };
 
   const agendaP = cards.length
-    ? noPrazo(Promise.all(UNIDADES_CLINEX.map((u) => agendamentos({ unidadeId: u.id, dataInicial: janelaAgenda.de, dataFinal: janelaAgenda.ate }))).then((x) => x.flat()), PRAZO_AGENDA_MS)
+    ? noPrazo(Promise.all(UNIDADES_CLINEX.map((u) => agendamentos({ unidadeId: u.id, dataInicial: janelaAgenda.de, dataFinal: janelaAgenda.ate }))).then((x) => x.flat()), opc.prazoAgendaMs ?? PRAZO_AGENDA_MS)
     : Promise.resolve([] as AgendamentoCrm[]);
   agendaP.catch(() => {});
   const lotes = await emFila(dias, 4, (d) => orcamentos({ dataInicial: d, dataFinal: d }));
@@ -132,4 +134,70 @@ export async function conferirNoClinilink(est: EstadoFunis, f: Funil, agora: Dat
   const porSituacao: Partial<Record<Situacao, number>> = {};
   for (const x of itens) porSituacao[x.situacao] = (porSituacao[x.situacao] ?? 0) + 1;
   return { funil: f.nome, etapa: t.label, hoje, total: cards.length, porSituacao, agendaConferida: Boolean(ags), janelaAgenda, itens };
+}
+
+// ------------------------------------------------------------------------------------------------ convertidos -> CONVERTIDO - ORGANICO
+
+export type ResultadoConvertidos = {
+  destino?: string;
+  movidos: { cardId: string; paciente: string; valor: number; d0: string; motivo: string }[];
+  /** orçamento repetido: mesmo telefone e mesmos serviços de outro card que já conta como venda (fica para a equipe) */
+  repetidos: { cardId: string; paciente: string; valor: number; d0: string }[];
+};
+
+/**
+ * Pedido de 09/12: card que o Clinilink já mostra como convertido e segue em Em aberto vai para CONVERTIDO - ORGANICO. Conta como
+ * convertido o status "convertido" e também o orçamento ainda "aberto" com TODOS os serviços orçados pagos ou atendidos (a tela de
+ * orçamentos do Clinilink mostra os dois como Convertido). Nesse segundo caso, se o mesmo telefone já tem outro card com os mesmos
+ * serviços contando como venda, é orçamento repetido: fica onde está, senão a mesma venda contaria duas vezes.
+ * Não manda nada ao paciente; o lead acompanha o card (alinharCardsELeads, chamado por quem usa esta função).
+ */
+export function moverConvertidos(estado: Estado, f: Funil, conf: Conferencia, agora: Date): ResultadoConvertidos {
+  const destino = destinosDoFunil(f).convertido;
+  const out: ResultadoConvertidos = { destino: destino?.label, movidos: [], repetidos: [] };
+  if (!destino) return out;
+  const t = topo(f);
+  const doFunil = estado.pipelines.atribuicoes.filter((a) => a.funilId === f.id && a.caseStatus !== 'removido');
+  const porCard = new Map(doFunil.map((a) => [a.cardId, a] as const));
+  const chave = (a: Atribuicao) => `${a.ultimoSnapshot.contato ? chaveFone(a.ultimoSnapshot.contato) : `card:${a.cardId}`}|${[...new Set((a.ultimoSnapshot.itens ?? []).map(servico))].sort().join('|')}`;
+  // vendas que o CRM já conta (colunas de ganho), por telefone + serviços; só vale como repetido se os orçamentos são de até 30 dias
+  // um do outro (o mesmo pacote feito de novo meses depois é venda nova)
+  const vendas = new Map<string, string[]>();
+  const somar = (k: string, d: string) => vendas.set(k, [...(vendas.get(k) ?? []), d]);
+  for (const a of doFunil) if (ehGanho(classeDaEtapa(etapaDe(f, a.stageId)?.label ?? ''))) somar(chave(a), d0DoCard(a));
+  const repetido = (k: string, d: string) => (vendas.get(k) ?? []).some((v) => Math.abs(diffDia(v, d)) <= 30);
+  const leadPorCard = new Map(estado.leads.filter((l) => l.cardId).map((l) => [l.cardId as string, l] as const));
+  // primeiro os de status convertido (certeza do Clinilink); entre os pagos, o orçamento mais recente fica com a venda
+  const candidatos = conf.itens.filter((x) => x.situacao === 'convertido' || x.situacao === 'pago_total')
+    .sort((x, y) => (x.situacao !== y.situacao ? (x.situacao === 'convertido' ? -1 : 1) : y.d0.localeCompare(x.d0)));
+  for (const x of candidatos) {
+    const a = porCard.get(x.cardId);
+    if (!a || a.stageId !== t.id) continue; // a equipe já mexeu no card depois da leitura
+    const k = chave(a);
+    if (x.situacao === 'pago_total' && repetido(k, x.d0)) { out.repetidos.push({ cardId: a.cardId, paciente: x.paciente, valor: x.valor, d0: x.d0 }); continue; }
+    if (!moverCard(a, f, destino.stageId, agora, { por: POR_CONFERENCIA, manual: false })) continue;
+    somar(k, x.d0);
+    const motivo = x.situacao === 'convertido' ? 'o orçamento está convertido no Clinilink' : `todos os serviços orçados já foram pagos ou atendidos no Clinilink (${x.itensPagos.length} de ${x.itens.length})`;
+    const l = leadPorCard.get(a.cardId);
+    if (l) aplicar(l, { tipo: 'nota', texto: `Conferência Clinilink: ${motivo}. O card foi para "${destino.label}".`, atendente: POR_CONFERENCIA } as never, agora);
+    out.movidos.push({ cardId: a.cardId, paciente: x.paciente, valor: x.valor, d0: x.d0, motivo });
+  }
+  return out;
+}
+
+/**
+ * A conferência + a mudança, para todos os funis de Orçamentos visíveis. Quem chama alinha os leads e grava. Com `prazoMs`, se o
+ * Clinilink demorar, desiste ANTES de mexer em qualquer card (a leitura que ficou para trás nunca move nada depois).
+ */
+export async function converterPeloClinilink(estado: Estado, agora: Date, opc: { prazoMs?: number; prazoAgendaMs?: number } = {}): Promise<ResultadoConvertidos & { atrasou?: boolean }> {
+  const total: ResultadoConvertidos = { movidos: [], repetidos: [] };
+  const fim = opc.prazoMs ? Date.now() + opc.prazoMs : 0;
+  for (const f of estado.pipelines.funis.filter((x) => x.dimensao === 'orcamento' && !x.oculto)) {
+    const leitura = conferirNoClinilink(estado.pipelines, f, agora, { prazoAgendaMs: opc.prazoAgendaMs });
+    const conf = fim ? await noPrazo(leitura, Math.max(1, fim - Date.now())) : await leitura;
+    if (!conf) return { ...total, atrasou: true };
+    const r = moverConvertidos(estado, f, conf, new Date());
+    total.destino ??= r.destino; total.movidos.push(...r.movidos); total.repetidos.push(...r.repetidos);
+  }
+  return total;
 }
