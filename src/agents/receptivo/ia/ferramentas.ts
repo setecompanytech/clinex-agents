@@ -127,6 +127,8 @@ export function limiteDoSetor(sv: Servico, unidade: string, ymd: string): string
   return limites.length ? limites.sort()[0] : null;
 }
 /** O horário respeita a regra do setor? (manhã, e a agenda/vaga começa até a hora-limite) */
+/** Até onde a Amanda procura horário: primeiro 21 dias; sem vaga, até 45 (09/12/2026). */
+const JANELA_PERTO = 21, JANELA_LONGE = 45;
 const respeitaSetor = (sv: Servico, unidade: string, sl: Slot) => { const lim = limiteDoSetor(sv, unidade, sl.ymd); return !lim || (sl.turno === 'manhã' && sl.inicio <= lim && (!sl.livre || sl.livre <= lim)); };
 
 /** Horário que já passou (ou cujo período já está no fim) nunca é oferecido nem agendado. */
@@ -313,7 +315,7 @@ async function ofertaDeAnuncio(r: any, c: Contexto): Promise<unknown> {
     const hs: any[] = Array.isArray(h?.horarios) ? h.horarios : [];
     for (const x of hs.slice(porUnidade)) delete c.mem.slots[x.horario_id]; // só ficam os horários mostrados
     const { horarios: _h, lembrete: _l, servico: _s, total_encontrado: _t, ...extras } = h ?? {};
-    return { unidade: unidades[i].nome, horarios: hs.slice(0, porUnidade), ...(hs.length ? {} : { sem_vaga: 'sem vaga nos próximos 21 dias nesta unidade' }), ...extras };
+    return { unidade: unidades[i].nome, horarios: hs.slice(0, porUnidade), ...(hs.length ? {} : { sem_vaga: 'sem vaga nos próximos 45 dias nesta unidade' }), ...extras };
   });
   if (!ofertas.some((o) => o.horarios.length)) return r;
   return {
@@ -535,9 +537,13 @@ export async function executar(nome: string, args: any, c: Contexto): Promise<un
         // REGRA DA CLÍNICA (19/11/2026): feriado nacional a clínica não funciona (mesmo que a agenda do Clinilink tenha vaga aberta)
         if (args.data && feriadoEm(String(args.data))) return { horarios: [], feriado: feriadoEm(String(args.data)), orientacao: `${dataFalada(String(args.data), hoje)} é feriado nacional (${feriadoEm(String(args.data))}): a clínica não funciona nesse dia. Diga isso ao paciente e ofereça os próximos dias de atendimento (chame ver_horarios com a_partir_de no dia seguinte).` };
         const de = args.data ? String(args.data) : args.a_partir_de && String(args.a_partir_de) > hoje ? String(args.a_partir_de) : hoje;
-        const ate = args.data ? String(args.data) : somaDias(de, 21);
-        let lista = f.horariosPorProfissional ? await f.horariosPorProfissional(sv, un, de, ate) : await f.proximas(sv, un, de, 12);
-        lista = lista.filter((s) => !jaPassou(s, c.agora) && !feriadoEm(s.ymd) && !ehTeste(s.profissionalBruto) && !ehTeste(s.profissional));
+        const ate = args.data ? String(args.data) : somaDias(de, JANELA_PERTO);
+        const buscar = async (a: string, b: string) => (f.horariosPorProfissional ? await f.horariosPorProfissional(sv, un, a, b) : await f.proximas(sv, un, a, 12))
+          .filter((s) => !jaPassou(s, c.agora) && !feriadoEm(s.ymd) && !ehTeste(s.profissionalBruto) && !ehTeste(s.profissional));
+        let lista = await buscar(de, ate);
+        // nada que sirva nos primeiros 21 dias: procura até 45 (agenda de especialista costuma abrir só no mês seguinte)
+        const serve = (s: Slot) => respeitaSetor(sv, un.nome, s) && (!args.turno || s.turno === args.turno);
+        if (!args.data && f.horariosPorProfissional && !lista.some(serve)) lista = [...lista, ...(await buscar(somaDias(de, JANELA_PERTO + 1), somaDias(de, JANELA_LONGE)))];
         // REGRA DA CLÍNICA: coleta / ECG / raio-X só de manhã em certas unidades (limiteDoSetor)
         const limSetor = limiteDoSetor(sv, un.nome, de);
         const antesSetor = lista.length;
@@ -554,7 +560,7 @@ export async function executar(nome: string, args: any, c: Contexto): Promise<un
         // REGRA DA CLÍNICA (16/11/2026): só os 3 horários mais próximos; outras datas só quando o paciente pedir
         lista = lista.slice(0, 3);
         await prepararGeneros(lista.map((s) => s.profissional));
-        if (lista.length === 0) return { horarios: [], orientacao: args.data ? 'Sem vaga nesse dia. Ofereça os próximos dias (chame ver_horarios sem data).' : 'Sem vaga nos próximos 21 dias nesta unidade. Ofereça outra unidade ou passar para a equipe.' };
+        if (lista.length === 0) return { horarios: [], orientacao: args.data ? 'Sem vaga nesse dia. Ofereça os próximos dias (chame ver_horarios sem data).' : 'Sem vaga nos próximos 45 dias nesta unidade. Ofereça outra unidade ou passar para a equipe.' };
         return {
           servico: sv.frase, unidade: un.nome, total_encontrado: total,
           horarios: lista.map((s) => {

@@ -49,6 +49,8 @@ function pontuar(p: Procedimento, texto = '') {
 
 /** REGRA DA CLÍNICA (18/11/2026): o horário falado ao paciente é SEMPRE o início da agenda (ordem de chegada, ex.: "a partir das 8h"), nunca o slot livre
  * (antes, hoje, mostrava o primeiro slot que sobrou: "a partir das 9h24"). O agendamento continua gravado no slot livre. */
+/** Quantos dias à frente a agenda é consultada (era 30 para "tem agenda?" e 21 para horários; 45 desde 09/12/2026). */
+const HORIZONTE = 45;
 const inicioMostrado = (h: Horario) => h.agendaHoraInicio ?? h.hora;
 /** Período do horário como o paciente vai ver: pelo início da agenda. */
 function turnoDe(h: Horario): Periodo { return periodoDe(inicioMostrado(h)); }
@@ -80,7 +82,7 @@ async function montar(c: Cand, prof?: { id: string; nome: string }): Promise<Des
   // categoria EXTERNA no Clinilink (colonoscopia...): a equipe atende, com ou sem agenda; a Amanda não agenda
   if (/extern/i.test(c.proc.categoria ?? '')) return { servicoExterno: itemCurto(c.proc.nome) };
   const ini = hojeYmd();
-  const fim = somaDias(ini, 30);
+  const fim = somaDias(ini, HORIZONTE);
   // unidade só conta como disponível com agenda confirmada nesta consulta
   const comAgenda: { u: Clinica; proc: Procedimento; medicos: string[] }[] = [];
   await Promise.all(c.clinicas.map(async (u) => {
@@ -181,7 +183,7 @@ async function servicoDaProfissional(p: ProfMerged): Promise<Descoberta> {
   // sem especialidade no cadastro (caso real 23/11: Dr. Paulo Mergulhão, psiquiatra, saía "sem agenda"): o nome da agenda dele diz a especialidade
   if (!termos.length) {
     const nomesAgenda = new Set<string>();
-    for (const c of p.clinicas) for (const h of await listAgenda({ unidadeId: c.id, dataInicial: hojeYmd(), dataFinal: somaDias(hojeYmd(), 30), profissionalId: p.id }).catch(() => [] as Horario[])) if (h.agendaNome) nomesAgenda.add(norm(h.agendaNome));
+    for (const c of p.clinicas) for (const h of await listAgenda({ unidadeId: c.id, dataInicial: hojeYmd(), dataFinal: somaDias(hojeYmd(), HORIZONTE), profissionalId: p.id }).catch(() => [] as Horario[])) if (h.agendaNome) nomesAgenda.add(norm(h.agendaNome));
     for (const n of nomesAgenda) { const r = RAIZES.find((x) => x.re.test(n)); if (r) termos.push(r.busca, ...(r.alt ?? [])); else { const w = n.split(/\s+/).find((x) => x.length >= 5); if (w) termos.push(w.slice(0, 8)); } }
     if (!termos.length) termos = ['consulta'];
   }
@@ -333,7 +335,7 @@ async function vagasAbertas(c: Cand): Promise<number> {
   return r;
 }
 async function vagasAbertasAgora(c: Cand): Promise<number> {
-  const ini = hojeYmd(); const fim = somaDias(ini, 30);
+  const ini = hojeYmd(); const fim = somaDias(ini, HORIZONTE);
   const r = await Promise.all(c.clinicas.map((u) => listAgenda({ unidadeId: u.id, dataInicial: ini, dataFinal: fim, procedimentoId: c.proc.id }).then((h) => h.length).catch(() => 0)));
   return r.reduce((a, b) => a + b, 0);
 }
@@ -622,7 +624,7 @@ async function etapasComAgenda(info: ComboInfo): Promise<boolean[]> {
   return r;
 }
 async function etapasComAgendaAgora(info: ComboInfo): Promise<boolean[]> {
-  const clinicas = await listClinicas(); const ini = hojeYmd(); const fim = somaDias(ini, 30);
+  const clinicas = await listClinicas(); const ini = hojeYmd(); const fim = somaDias(ini, HORIZONTE);
   const pares = info.etapas.flatMap((ids, e) => clinicas.map((u) => ({ e, u, id: ids[0] })));
   const achou = await emLotes(pares, 4, (x) => listAgenda({ unidadeId: x.u.id, dataInicial: ini, dataFinal: fim, procedimentoId: x.id }).then((h) => h.length > 0).catch(() => true));
   return info.etapas.map((_, e) => pares.some((x, i) => x.e === e && achou[i]));
@@ -740,7 +742,7 @@ async function etapaDoComboFonte(cb: { id: string; rotulo: string; total?: numbe
   }
   const ids = itens.map((i) => i.id);
   const ancora = itens.find((i) => !ehLab(i.categoria)) ?? itens[0]; // o horário é o do primeiro serviço que não é coleta (a coleta tem agenda larga)
-  const ini = hojeYmd(); const fim = somaDias(ini, 30);
+  const ini = hojeYmd(); const fim = somaDias(ini, HORIZONTE);
   const comAgenda: { u: Clinica; medicos: string[]; porServico: { nome: string; profissionais: string[] }[] }[] = [];
   await Promise.all((await listClinicas()).map(async (u) => {
     const { horarios: h, medicos: porId } = await agendaDoGrupo(itens.map((i) => ({ id: i.id, nome: i.nome, lab: ehLab(i.categoria) })), ancora.id, u.id, ini, fim);
