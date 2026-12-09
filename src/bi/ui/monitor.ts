@@ -103,7 +103,48 @@ if (['todos', 'ia', 'roteiro'].indexOf(lerLS('mon-motor') || 'todos') < 0) grava
 MON.motor = lerLS('mon-motor') === 'anuncios' ? 'anuncios' : 'geral';
 var ESTAGIOS = ['Entrou em contato', 'Serviço identificado', 'Horários oferecidos', 'Dados do paciente', 'Agendou'];
 var SAIDAS = [['equipe', 'passaram para a equipe', 'var(--warn)', 'passou para a equipe'], ['parou', 'pararam ou encerraram sem agendar', 'var(--bad)', 'parou ou encerrou sem agendar'], ['andamento', 'ainda em andamento', 'var(--mut)', 'ainda em andamento']];
-function saidaDe(c) { return c.status === 'transferida' || c.status === 'emergencia' ? 'equipe' : c.status === 'andamento' ? 'andamento' : 'parou'; }
+function saidaDe(c) { return c.status === 'transferida' || c.status === 'emergencia' || c.status === 'equipe' ? 'equipe' : c.status === 'andamento' ? 'andamento' : 'parou'; }
+if (!STATUS.equipe) STATUS.equipe = ['atencao', 'Com a equipe'];
+
+/* Tráfego (anúncios) com a MESMA base do Funil de aquisição (pedido do usuário 09/12/2026: a tela dizia 94 conversas de anúncio em
+   30 dias e o funil mostrava bem mais). A lista é a das pessoas que mandaram mensagem por anúncio no período (mesmas datas do
+   funil: 7 dias = hoje e os 6 anteriores; 30 dias = hoje e os 29 anteriores; 24 h = as últimas 24 h); cada uma traz a conversa da
+   Amanda quando houve, e "agendou" é o do funil (confirmação enviada ou agendamento no Clinilink). */
+var FUNIL_MON = { chave: '', d: null, em: 0, carregando: '' };
+function hojeBelem() { return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Belem' }).format(new Date()); }
+function janelaFunilMon(p) {
+  var hoje = hojeBelem();
+  var menos = function (n) { var x = new Date(hoje + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() - n); return x.toISOString().slice(0, 10); };
+  return p === '30d' ? [menos(29), hoje] : p === '7d' ? [menos(6), hoje] : [menos(1), hoje];
+}
+function carregarFunilMon(forcar) {
+  var j = janelaFunilMon(MON.periodo), chave = j.join('|');
+  if (FUNIL_MON.carregando === chave) return;
+  if (!forcar && FUNIL_MON.chave === chave && Date.now() - FUNIL_MON.em < 60000) return;
+  FUNIL_MON.carregando = chave;
+  fetch('/painel/receptivo/funil/geral.json?desde=' + j[0] + '&ate=' + j[1], { credentials: 'same-origin', cache: 'no-store' })
+    .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(function (g) {
+      FUNIL_MON = { chave: chave, d: g, em: Date.now(), carregando: '' };
+      if (MON.motor === 'anuncios' && MON.dados) desenharMon();
+    })
+    .catch(function () { FUNIL_MON.carregando = ''; if (MON.motor === 'anuncios' && MON.dados) setTimeout(function () { carregarFunilMon(true); }, 15000); });
+}
+function convsDeAnuncio(todas) {
+  var j = janelaFunilMon(MON.periodo), g = FUNIL_MON.d;
+  if (!g || FUNIL_MON.chave !== j.join('|')) return null;
+  var porId = {}; todas.forEach(function (c) { porId[c.id] = c; });
+  var limite = MON.periodo === '24h' ? Date.now() - 86400000 : 0;
+  return (g.leads || []).filter(function (l) { return l.noPeriodo && l.noPeriodo.mensagem && (!limite || Date.parse(l.quando) >= limite); }).map(function (l, i) {
+    var c = l.atendimento ? porId[l.atendimento] : null;
+    var x = c ? Object.assign({}, c) : { id: l.atendimento || 'anuncio-' + i, curto: String(l.atendimento || '').slice(-6) || '–', inicio: Date.parse(l.quando), fim: Date.parse(l.quando), mensagens: 0, estagio: 0,
+      etapa: 'Sem conversa com a Amanda', status: 'equipe', motivo: l.motivo || 'Atendida pela equipe (a Amanda não conversou)', semConversa: true };
+    x.anuncio = l.titulo || x.anuncio || 'Anúncio';
+    if (!x.contato) x.contato = l.contato; if (!x.telefone) x.telefone = l.telefone;
+    if (l.agendou) x.status = 'agendada';
+    return x;
+  });
+}
 function svgEl(tag, at, filhos) {
   var e = document.createElementNS('http://www.w3.org/2000/svg', tag);
   Object.keys(at || {}).forEach(function (k) { if (at[k] != null) e.setAttribute(k, at[k]); });
@@ -286,6 +327,7 @@ function abrirConversa(c, origem) {
       h('p', { class: 'mut peq', text: 'Telefone, CPF e datas de nascimento são mascarados antes de qualquer registro. Para achar a conversa na Inovstar, use o id do atendimento.' })
     ]));
   document.body.appendChild(gavetaMon); document.body.classList.add('sem-rolagem'); fechar.focus();
+  if (c.semConversa) { corpo.textContent = ''; corpo.appendChild(h('p', { class: 'mut', text: 'Esta pessoa veio do anúncio "' + (c.anuncio || '') + '" mas não conversou com a Amanda: o atendimento foi da equipe. A conversa está na Inovstar' + (c.id.indexOf('anuncio-') ? ' (atendimento ' + c.id + ').' : '.') })); return; }
   fetch('/painel/receptivo/bi/conversas.json?periodo=' + MON.periodo + '&id=' + encodeURIComponent(c.id), { credentials: 'same-origin', cache: 'no-store' })
     .then(function (r) { if (!r.ok) throw new Error('O servidor respondeu ' + r.status); return r.json(); })
     .then(function (d) {
@@ -312,10 +354,17 @@ function desenharMon() {
   avisoMon('');
   var avisos = document.getElementById('avisos'); avisos.textContent = '';
   (d.avisos || []).forEach(function (a) { avisos.appendChild(h('div', { class: 'faixa' }, [chip('atencao', 'Atenção'), a])); });
-  var cs = (d.conversas || []).filter(function (c) { return MON.motor === 'anuncios' ? !!c.anuncio : (c.motor || 'roteiro') === 'ia'; });
+  var todas = (d.conversas || []).concat(d.resto || []);
+  var cs, notaAnuncio = '';
+  if (MON.motor === 'anuncios') {
+    var doFunil = convsDeAnuncio(todas), jf = janelaFunilMon(MON.periodo);
+    if (doFunil) { cs = doFunil; notaAnuncio = 'Mesma base do Funil de aquisição: quem mandou mensagem por anúncio ' + (MON.periodo === '24h' ? 'nas últimas 24 h' : 'de ' + jf[0].split('-').reverse().slice(0, 2).join('/') + ' a ' + jf[1].split('-').reverse().slice(0, 2).join('/')) + '. "Com êxito" = agendou (confirmação enviada ou agendamento no Clinilink); quem não conversou com a Amanda aparece como "Com a equipe".'; }
+    else { cs = todas.filter(function (c) { return !!c.anuncio; }); notaAnuncio = 'Conferindo com o Funil de aquisição…'; carregarFunilMon(); }
+  } else cs = todas.filter(function (c) { return (c.motor || 'roteiro') === 'ia'; });
   var n = { todas: cs.length, exito: 0, sem: 0, andamento: 0 };
   cs.forEach(function (c) { n[grupoDe(c.status)]++; });
   var fechadas = n.exito + n.sem;
+  if (notaAnuncio) raiz.appendChild(h('p', { class: 'meta', style: 'margin:0 0 10px', text: notaAnuncio }));
   raiz.appendChild(h('div', { class: 'mon-res', role: 'group', 'aria-label': 'Filtrar por resultado' }, GRUPOS.map(function (g) {
     var pct = g[0] === 'exito' || g[0] === 'sem' ? (fechadas ? Math.round(n[g[0]] / fechadas * 100) + '% das que terminaram' : g[2]) : g[2];
     return h('button', { type: 'button', class: 'g-' + g[0], 'aria-pressed': MON.filtro === g[0] ? 'true' : 'false', onclick: function () { MON.filtro = g[0]; gravarLS('mon-filtro', g[0]); desenharMon(); } },
@@ -415,8 +464,8 @@ function carregarMon(automatico) {
 }
 function marcarPeriodo() { document.querySelectorAll('[data-periodo]').forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-periodo') === MON.periodo ? 'true' : 'false'); }); }
 document.querySelectorAll('[data-periodo]').forEach(function (b) { b.addEventListener('click', function () { MON.periodo = b.getAttribute('data-periodo'); gravarLS('mon-periodo', MON.periodo); marcarPeriodo(); carregarMon(); }); });
-document.getElementById('btn-atualizar').addEventListener('click', function () { carregarMon(); });
+document.getElementById('btn-atualizar').addEventListener('click', function () { carregarMon(); if (MON.motor === 'anuncios') carregarFunilMon(true); });
 marcarPeriodo();
 carregarMon();
-setInterval(function () { if (document.visibilityState === 'visible' && !gavetaMon) carregarMon(true); }, 30000);
+setInterval(function () { if (document.visibilityState === 'visible' && !gavetaMon) { carregarMon(true); if (MON.motor === 'anuncios') carregarFunilMon(); } }, 30000);
 `;

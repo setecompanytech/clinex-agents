@@ -132,8 +132,10 @@ export async function montarMonitor(periodo: Periodo, id?: string, agora = Date.
     return { turnos: (c?.turnos ?? []).slice(0, 80).map((t) => ({ t: t.t, paciente: t.paciente.slice(0, 600), amanda: t.amanda.slice(0, 900), etapa: t.etapa, transferiu: t.transferiu, motivo: t.motivo?.slice(0, 240) })) };
   }
   const lista = convs.slice(0, 500);
+  const resto = convs.slice(500);
   const contatos = await lerContatos(lista.map((c) => c.id));
-  const anuncios = await anunciosDasConversas(lista.map((c) => ({ id: c.id, inicio: c.inicio, fim: c.fim, tel: contatos[c.id]?.telefone })), agora - janela);
+  // anúncio: as 500 mais recentes também pelo telefone; as demais só pelo id do atendimento (sem ler os contatos de todas)
+  const anuncios = await anunciosDasConversas([...lista.map((c) => ({ id: c.id, inicio: c.inicio, fim: c.fim, tel: contatos[c.id]?.telefone })), ...resto.map((c) => ({ id: c.id, inicio: c.inicio, fim: c.fim }))], agora - janela);
   temposBI.contatos = Date.now() - t - temposBI.conversas;
   return {
     geradoEm: agora, periodo, origens: r.origens, avisos: r.avisos, total: convs.length,
@@ -142,5 +144,8 @@ export async function montarMonitor(periodo: Periodo, id?: string, agora = Date.
       id: c.id, curto: c.id.slice(-6), inicio: c.inicio, fim: c.fim, status: c.status, mensagens: c.turnos.length, etapa: c.etapaFinal,
       motivo: c.motivo?.slice(0, 200), problemas: c.problemas, estagio: c.estagio, motor: c.motor, anuncio: anuncios[c.id], simulada: c.simulada, primeira: (c.turnos.find((t) => t.paciente)?.paciente ?? '').slice(0, 140),
     })),
+    // as demais conversas do período entram nas contagens e no fluxo, sem contato nem 1ª mensagem (antes ficavam de fora: "30 dias"
+    // contava no máximo as 500 mais recentes; caso real 09/12/2026)
+    resto: resto.map((c) => ({ id: c.id, curto: c.id.slice(-6), inicio: c.inicio, fim: c.fim, status: c.status, mensagens: c.turnos.length, etapa: c.etapaFinal, motivo: c.motivo?.slice(0, 120), estagio: c.estagio, motor: c.motor, anuncio: anuncios[c.id], resumida: true })),
   };
 }

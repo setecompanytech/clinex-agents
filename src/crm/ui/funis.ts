@@ -83,7 +83,7 @@ function telaPipelines() {
   else if (S.FVstale && !FV.carregando && FV.lista) { FV.carregando = true; fvAtualizar(); }
   var cab = cabecalhoTela('Pipelines', 'Os funis do Clinilink com colunas, histórico e relatórios. O guia de atendimento entra por cima de cada card.', h('div', { class: 'tela-ac' }, FV.lista ? [
     h('select', { class: 'in', 'aria-label': 'Funil', onchange: function (e) { FV.id = e.target.value; gravarLS('crm-fv-id', FV.id); FV.dados = null; FV.mais = {}; FV.REL = null; FV.LOG = null; FV.EXE = null; fvRecarregarCards(); desenhar(true); } },
-      FV.lista.map(function (f) { return h('option', { value: f.id, text: f.nome + ' (' + f.total + ')', selected: f.id === FV.id }); })),
+      FV.lista.map(function (f) { return h('option', { value: f.id, text: f.nome, selected: f.id === FV.id }); /* sem o total entre parênteses (pedido do usuário 09/12/2026) */ })),
     cfBotao(),
     botao('Sincronizar Clinilink', '', function () { fvDialogoSync(); }, 'bolt'),
     botao('Configurar funil', '', function () { fvConfig(); }, 'edit'),
