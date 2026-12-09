@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { sbGravar, sbInserirNovos, sbLer, supabaseConfigurado } from '../lib/supabase.js';
+import { sbApagar, sbGravar, sbInserirNovos, sbLer, supabaseConfigurado } from '../lib/supabase.js';
 import { contatoDoAtendimento, criarEtiqueta, empresaDoContato, etiquetarContato, listarEtiquetas, type MessageReceivedEvent } from '../integrations/inovstar.js';
 import { evt } from '../lib/log.js';
 
@@ -61,11 +61,15 @@ export const textoWhats = (c: Campanha, viaSite = false, base?: string) => {
 
 // ------------------------------------------------------------------------------------------------ leitura e gravação
 let cache: { em: number; lista: Campanha[]; falhou?: boolean } | null = null;
+let limpouCopias = false;
 export async function listarCampanhas(fresco = false): Promise<Campanha[]> {
   if (!supabaseConfigurado()) return [];
   if (!fresco && cache && Date.now() - cache.em < (cache.falhou ? 300_000 : 60_000)) return cache.lista;
   let linhas: { id: string; dados: Campanha }[];
-  try { linhas = await sbLer<{ id: string; dados: Campanha }>(T_CAMPANHAS, { ordem: 'id' }); }
+  // 09/12/2026: cópias grandes do funil e do BI (linhas "cache:*") sobrecarregaram o banco e foram retiradas. Não lê essas linhas e
+  // apaga as que sobraram (uma vez por instância). As linhas "trafego:*" são das automações de tráfego: também não são campanhas.
+  if (!limpouCopias) { limpouCopias = true; sbApagar(T_CAMPANHAS, { id: 'like.cache:*' }).catch(() => { limpouCopias = false; }); }
+  try { linhas = await sbLer<{ id: string; dados: Campanha }>(T_CAMPANHAS, { ordem: 'id', filtro: { id: 'not.like.cache:*' } }); }
   catch (e) {
     if (fresco) throw e;
     // tabela ainda não criada (docs/supabase-aquisicao.sql) ou banco fora: o webhook não tenta de novo a cada mensagem
@@ -73,7 +77,7 @@ export async function listarCampanhas(fresco = false): Promise<Campanha[]> {
     cache = { em: Date.now(), lista: [], falhou: true };
     return [];
   }
-  const lista = linhas.filter((l) => !l.id.startsWith('trafego:')).map((l) => ({ ...l.dados, id: l.id })).sort((a, b) => b.criadoEm.localeCompare(a.criadoEm));
+  const lista = linhas.filter((l) => !l.id.startsWith('trafego:') && !l.id.startsWith('cache:')).map((l) => ({ ...l.dados, id: l.id })).sort((a, b) => b.criadoEm.localeCompare(a.criadoEm));
   cache = { em: Date.now(), lista };
   return lista;
 }
