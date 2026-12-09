@@ -201,6 +201,8 @@ function identificar() {
     agAlternar = function () { if (!carregouW) { carregouW = true; carregar().catch(function () { carregouW = false; }); } return agAlternarW.apply(this, arguments); };
     return;
   }
+  /* dentro da V2 o kanban é a tela: pede funis e cards junto com o resto, em vez de esperar o /estado (era uma fila de 4 pedidos, ~8 s) */
+  if (S.aba === 'pipelines' && /[?&]embed=1/.test(location.search) && typeof fvAtualizar === 'function') { perSincPipelines(); FV.carregando = true; fvAtualizar(); }
   identificar().then(function () { return carregar(); }).then(function () {
     agConstruir();
     if (hs[1]) { if (hs[1].indexOf('lead-') === 0) abrirLead(hs[1].slice(5)); else if (itemDef(hs[1])) abrirItem(hs[1]); }

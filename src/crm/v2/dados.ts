@@ -114,7 +114,7 @@ export function leadParaV2(l: Lead, agora: Date, hoje: string, cards: Map<string
     msgs, events, checkAttend: l.status === 'agendado' && apptDay !== null && apptDay < 0, calls, discount,
     fu: [], obs: l.obs ?? '', nextDay: l.retornoData ? diffDias(hoje, l.retornoData) : null,
     _v: passoV2(l, agora),
-    _m: { cod: card?.codigo ?? l.id.toUpperCase(), conv: card?.convenio || 'Particular', stars: estrelas, prio: card?.prioridade || (l.valor >= 1000 ? 'Alta' : 'Normal') },
+    _m: { cod: card?.codigo ?? '—', conv: card?.convenio || 'não informado', stars: estrelas, prio: card?.prioridade || (l.valor >= 1000 ? 'Alta' : 'Normal') },
   };
 }
 
@@ -157,7 +157,7 @@ export function dadosV2(estado: Estado, agora: Date, usuario: { nome: string; pe
         noShowDay: f.dimensao === 'agendamento' ? d0 : null, recovered: classe === 'recuperado', discardDay: null, motivo: null, motivoTxt: '',
         msgs: [], events: [{ day: diffDias(hoje, hojeDe(new Date(a.enteredAt))), txt: `No Pipelines (${f.nome}) na coluna ${e.label}`, by: 'Clinilink' }],
         checkAttend: false, calls: 0, discount: false, fu: [], obs: x?.observacoesCrm ?? '', nextDay: null,
-        _m: { cod: s.codigo ?? a.cardId, conv: s.convenio || 'Particular', stars: 1 + ESTRELAS.filter((k) => valor >= k).length, prio: s.prioridade || 'Normal' },
+        _m: { cod: s.codigo ?? '—', conv: s.convenio || 'não informado', stars: 1 + ESTRELAS.filter((k) => valor >= k).length, prio: s.prioridade || 'Normal' },
         _v: { passo: null, contato: { ok: false, motivo: 'Card do Pipelines sem lead no CRM: abra no Pipelines.' } },
         _c: c, _card: true,
       });

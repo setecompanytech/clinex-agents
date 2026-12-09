@@ -15,7 +15,7 @@ function cfAtualizarBotoes() { CF.btns = CF.btns.filter(function (b) { return b.
 /* botão para o cabeçalho do Fluxo e dos Pipelines: mostra quantos cards/leads estão contados de forma diferente */
 function cfBotao() {
   var b = h('button', { class: 'btn', type: 'button', title: 'Leads sem card e cards sem lead: contam de um lado só no Fluxo e nos Pipelines.', onclick: function () { abrirConferencia(); } }, [ico('chart', 16), h('span', { class: 'cf-rot', text: cfRotuloBotao() })]);
-  CF.btns.push(b); cfPedir(false).catch(function () { /* o botão continua funcionando */ });
+  CF.btns.push(b); if (!/[?&]embed=1/.test(location.search)) cfPedir(false).catch(function () { /* o botão continua funcionando */ }); /* na V2 o botão fica escondido: não pede */
   return b;
 }
 function cfChips(l) {

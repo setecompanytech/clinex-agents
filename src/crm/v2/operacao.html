@@ -162,7 +162,7 @@ body.crm #app{display:block}
     <div class="logo">clinex</div>
     <nav id="nav" aria-label="Menu principal"></nav>
     <div class="foot">
-      <div class="who"><b>Giovanny</b>Administrador · Clinex</div>
+      <div class="who"></div>
       <button class="nv" data-theme type="button" id="thBtn"></button>
     </div>
   </aside>
@@ -588,83 +588,13 @@ const TIPO={orcamento:['Orçamento','Orçamentos','var(--orc)'],agendamento:['Ag
 const ACTIVE=['Em aberto','Sem retorno','Em negociação','Agendado','No-show'];
 const PIPE=['Em aberto','Sem retorno','Em negociação','Agendado'];
 
-/* ================= DADOS (simulados com as proporções reais) ================= */
+/* ================= DADOS (do CRM: /painel/crm/api/v2/dados) ================= */
 let LEADS=[],rawRows=0,merged=0;
 const isTestLead=l=>/teste/i.test(l.name)||/^(\d)\1+$/.test(l.phone)||/whatsapp do site/i.test(l.name);
 function ev(l,day,txt,by){l.events.push({day,txt,by:by||'Sistema'})}
 function sendMsg(l,n,day,by,kind){if(day>0)return null;const m={n,day,by,hour:MSGS[n][2],resp:false,kind:kind||'WhatsApp'};l.msgs.push(m);ev(l,day,'Msg '+n+' · '+MSGS[n][0]+' enviada ('+m.kind+')',by);return m}
 const respHour=()=>wpick([[8,6],[9,10],[10,12],[11,9],[12,6],[13,6],[14,8],[15,8],[16,7],[17,6],[18,6],[19,7],[20,6],[21,4],[22,2],[7,3]]);
-function gen(){
-  const rows=[];let id=1;
-  for(let d=-59;d<=0;d++){
-    const wd=dt(d).getDay();
-    let n=d<-29?(rnd()<.55?1:0):(wd===0?13:wd===6?26:40);if(d===0)n=34;
-    for(let k=0;k<n;k++){
-      const e=wpick(EXAMS.map(x=>[x,x[1]]));
-      const name=pick(FIRST)+' '+pick(LAST)+' '+pick(LAST);
-      const phone='919'+String(ri(80000000,99999999));
-      let value=Math.round((e[2]+(e[3]-e[2])*rnd()**1.6)/5)*5;if(rnd()<.025)value=0;
-      const resp=rnd()<.42?wpick(TEAM.map((t,i)=>[t,[40,26,12,5,5,5,2][i]])):null;
-      const unit=rnd()<.61?UNITS[0]:UNITS[1],origem=wpick(ORIG);
-      rows.push({id:id++,name,phone,unit,exams:[e[0]],value,resp,origem,d0:d});
-      if(rnd()<.03){const e2=wpick(EXAMS.map(x=>[x,x[1]]));rows.push({id:id++,name,phone,unit,exams:[e2[0]],value:Math.round((e2[2]+(e2[3]-e2[2])*rnd())/5)*5,resp,origem,d0:d})}
-    }
-  }
-  [['TESTE','00000000000',-12,37],['Contato pelo WhatsApp do site','99999999999',-3,0],['Contato pelo WhatsApp do site','99999999999',-2,0],['teste integração','11111111111',-20,0],['TESTE IA','00000000000',-8,120]].forEach(([n,p,d,v])=>rows.push({id:id++,name:n,phone:p,unit:UNITS[0],exams:['Orçamento (vários exames)'],value:v,resp:'Armando',origem:'Site',d0:d}));
-  rawRows=rows.length;
-  const map=new Map();
-  for(const r of rows){const k=r.phone+'|'+r.d0;if(map.has(k)&&!/^(\d)\1+$/.test(r.phone)){const m=map.get(k);m.exams.push(...r.exams);m.value+=r.value;merged++}else map.set(map.has(k)?k+'#'+r.id:k,r)}
-  LEADS=[...map.values()].map(simulate);
-}
-function simulate(l){
-  Object.assign(l,{stage:'Em aberto',contactDay:null,contactBy:null,respondDay:null,respHour:null,bookDay:null,apptDay:null,convDay:null,convType:null,noShowDay:null,recovered:false,discardDay:null,motivo:null,motivoTxt:'',msgs:[],events:[],checkAttend:false,calls:0,discount:false});
-  l.isTest=isTestLead(l);l.tipo=AG_RE.test(l.exams[0])?'agendamento':'orcamento';
-  ev(l,l.d0,'Lead entrou · '+l.exams.join(' + ')+' · '+fBRL(l.value),'Clinilink');
-  const age=-l.d0;
-  if(l.isTest||(age<1&&rnd()<.45))return l;
-  if(rnd()<.115){const cd=l.d0+ri(0,Math.min(age,8));l.stage='Convertido orgânico';l.convDay=cd;l.convType='organico';ev(l,cd,'Foi à recepção sem contato do comercial · compareceu e pagou','Clinilink');return l}
-  if(rnd()>.5)return l;
-  const sp=l.resp?SPEED[l.resp]:[1,1];const human=l.resp&&rnd()<.4;const by=human?l.resp:'IA CRM';
-  const delay=human?ri(sp[0],sp[1]):0;
-  const cday=Math.min(0,l.d0+1+delay);
-  l.contactDay=cday;l.contactBy=by;sendMsg(l,1,cday,by);
-  if(human&&l.value>500&&rnd()<.55){l.calls++;ev(l,cday,'Ligação (orçamento acima de R$ 500)',by)}
-  const since=-cday;const sk=l.resp?SKILL[l.resp]:1;
-  const pResp=Math.max(.08,.46-.035*Math.min(delay,10))*(l.value>1000?.85:1);
-  if(rnd()>pResp){
-    const kept=rnd()<.35;
-    if(since>=2){l.stage='Sem retorno';
-      if(kept||rnd()<.6)sendMsg(l,2,l.d0+3,by);
-      if(kept){const m=sendMsg(l,3,l.d0+4,by);if(m)l.discount=true}
-      if(kept)sendMsg(l,4,l.d0+7,by);
-      if(kept&&l.d0+8<=0){l.stage='Descarte';l.discardDay=l.d0+8;l.motivo='Sem retorno';ev(l,l.discardDay,'Descarte automático · motivo: Sem retorno')}}
-    return l}
-  const which=rnd()<.7?0:rnd()<.65?1:2;
-  if(which>=1&&since>=2)sendMsg(l,2,l.d0+3,by);
-  if(which>=2&&since>=3){sendMsg(l,3,l.d0+4,by);l.discount=true}
-  const lm=l.msgs[l.msgs.length-1];lm.resp=true;
-  l.respondDay=Math.min(0,lm.day+ri(0,1));l.respHour=respHour();ev(l,l.respondDay,'Paciente respondeu à Msg '+lm.n+' às '+l.respHour+'h','Paciente');
-  l.stage='Em negociação';const who=l.resp||'IA CRM';
-  sendMsg(l,5,l.respondDay,who);
-  const rAge=-l.respondDay;
-  const pBook=Math.min(.7,.45*sk*(l.discount?1.25:1)*(l.value>1000?.7:1));
-  if(rnd()<pBook){
-    l.bookDay=Math.min(0,l.respondDay+ri(0,Math.min(rAge,3)));
-    if(l.bookDay>l.respondDay){sendMsg(l,6,Math.min(l.bookDay,l.respondDay+2),who);l.msgs[l.msgs.length-1].resp=true}
-    else l.msgs[l.msgs.length-1].resp=true;
-    l.apptDay=l.bookDay+(l.tipo==='agendamento'?ri(0,4):ri(1,7));l.stage='Agendado';ev(l,l.bookDay,'Agendou para '+fD(l.apptDay)+' · confirmado no Clinilink',who);
-    if(l.apptDay<=-1||(l.apptDay===0&&rnd()<.6)){
-      if(rnd()<.05)l.checkAttend=true;
-      else if(rnd()<.8){l.stage='Convertido ativo';l.convDay=l.apptDay;l.convType='ativo';ev(l,l.apptDay,'Compareceu e pagou '+fBRL(l.value),'Clinilink')}
-      else{l.noShowDay=l.apptDay;l.stage='No-show';ev(l,l.apptDay,'Não compareceu (no-show)','Clinilink');
-        if(-l.apptDay>=2){const m=sendMsg(l,10,l.apptDay+1,who);
-          if(rnd()<.38&&l.apptDay+4<=0){m.resp=true;l.recovered=true;l.stage='Convertido ativo';l.convType='ativo';l.convDay=Math.min(0,l.apptDay+ri(3,6));ev(l,l.convDay,'No-show recuperado · reagendou e veio · '+fBRL(l.value),'Clinilink')}}}}
-    return l}
-  if(rAge>=2&&rnd()<.6){const m=sendMsg(l,6,l.respondDay+2,who);if(m&&rnd()<.18)m.resp=true}
-  if(rAge>=5&&rnd()<.35){const m=sendMsg(l,7,l.respondDay+5,who);if(m&&rnd()<.2)m.resp=true}
-  if(rAge>=10&&rnd()<.3){const m=sendMsg(l,8,l.respondDay+10,who);if(m&&rnd()<.15)m.resp=true}
-  if(rAge>=12&&rnd()<.5){l.stage='Descarte';l.discardDay=Math.min(0,l.respondDay+ri(10,15));l.motivo=wpick([['Outro',42],['Preço',20],['Desistiu',16],['Outro lugar',12],['Plano',10]]);ev(l,l.discardDay,'Descartado · motivo: '+l.motivo,who)}
-  return l}
+
 
 /* próximo passo */
 function nextStep(l){
@@ -692,8 +622,8 @@ function stageAt(l,t){ // foto do fim do dia t
   return'Em aberto'}
 
 /* ================= ESTADO ================= */
-const S={role:'admin',view:'hoje',gp:'hoje',anBy:'pessoa',dispK:'val',recTipo:'',tab:{regua:'regua',config:'saude',ia:'controle'},iaT:{1:{on:true,h:'08:30',min:'',max:'',u:''},10:{on:true,h:'08:30',min:'',max:'',u:''},2:{on:true,h:'11:30',min:'',max:'',u:''},3:{on:true,h:'16:00',min:'',max:'',u:''},4:{on:true,h:'16:00',min:'',max:'',u:''}},iaG:{ini:8,fim:19,rod:20,dia:1000,disj:true,days:[0,1,1,1,1,1,0]},iaLog:[{t:'30/11 16:30',txt:'IA ligada',by:'Acesso modo simulação'},{t:'30/11 16:30',txt:'IA em modo simulação',by:'Acesso modo simulação'},{t:'24/11 08:37',txt:'No-show: horário 08:00 → 08:30',by:'VANUZA GOMES DA SILVA'}],iaLast:null,period:'30',unit:'',person:'',hojeTab:'hoje',mine:false,leadQ:'',leadStage:'',leadPage:0,funQ:'',pf:{by:'criacao',per:'tudo',sort:'valor',stars:''},hf:'tudo',pipTab:'kanban',ex:{mode:'mes',m:10,metric:'qtd'},team:new Set(TEAM),includeTests:false,sortK:'rec',sortD:-1,msgFilter:'',fluxoTab:'leads',fluxoView:'mapa',ia:'ligada',tech:{credito:0,clinilink:0},pend:0};
-const USERS={atendente:'KARLA BRITO LOBO',gestao:'Armando (gestão)',admin:'Giovanny (administrador)'};
+const S={role:'admin',view:'hoje',gp:'hoje',anBy:'pessoa',dispK:'val',recTipo:'',tab:{regua:'regua',config:'saude',ia:'controle'},iaT:{1:{on:true,h:'08:30',min:'',max:'',u:''},10:{on:true,h:'08:30',min:'',max:'',u:''},2:{on:true,h:'11:30',min:'',max:'',u:''},3:{on:true,h:'16:00',min:'',max:'',u:''},4:{on:true,h:'16:00',min:'',max:'',u:''}},iaG:{ini:8,fim:19,rod:20,dia:1000,disj:true,days:[0,1,1,1,1,1,0]},iaLog:[],iaLast:null,period:'30',unit:'',person:'',hojeTab:'hoje',mine:false,leadQ:'',leadStage:'',leadPage:0,funQ:'',pf:{by:'criacao',per:'tudo',sort:'valor',stars:''},hf:'tudo',pipTab:'kanban',ex:{mode:'mes',m:10,metric:'qtd'},team:new Set(TEAM),includeTests:false,sortK:'rec',sortD:-1,msgFilter:'',fluxoTab:'leads',fluxoView:'mapa',ia:'ligada',tech:{credito:0,clinilink:0},pend:0};
+const USERS={atendente:'',gestao:'',admin:''};
 const PERIODS=[['hoje','Hoje'],['7','7 dias'],['30','30 dias'],['mes','Este mês'],['tudo','Tudo']];
 function win(p){return p==='hoje'?[0,0]:p==='7'?[-6,0]:p==='tudo'?[-59,0]:[-29,0]}
 function prevWin(p){if(p==='tudo')return null;const[a,b]=win(p);const len=b-a+1;return[a-len,a-1]}
@@ -884,7 +814,7 @@ function placar(w){const inW=d=>d>=w[0]&&d<=w[1];const R={};const get=n=>R[n]||(
 V.hoje=()=>{
   const w=win(S.gp),pw=prevWin(S.gp);const g=G(w),p=pw?G(pw):null;const lab=S.gp==='hoje'?'vs. ontem':'vs. período anterior';
   const suf=S.gp==='hoje'?'hoje':'· '+GPER.find(x=>x[0]===S.gp)[1];
-  const hr=new Date().getHours(),sau=hr<12?'Bom dia':hr<18?'Boa tarde':'Boa noite';const nm={atendente:'Karla',gestao:'Armando',admin:'Giovanny'}[S.role];
+  const hr=new Date().getHours(),sau=hr<12?'Bom dia':hr<18?'Boa tarde':'Boa noite';const nm=String(USERS.admin||'').split(' ')[0];
   /* 1. KPIs */
   const split=(o,a,f,add)=>{const T=o+a;return`<div class="split">${add?`<div class="sbar"><i style="width:${T?o/T*100:0}%;background:var(--orc)"></i><i style="width:${T?a/T*100:0}%;background:var(--agd)"></i></div>`:''}
     <div class="srow"><span><i class="sw" style="background:var(--orc)"></i>Orçamentos</span><b>${f(o)}</b></div><div class="srow"><span><i class="sw" style="background:var(--agd)"></i>Agendamentos</span><b>${f(a)}</b></div></div>`};
@@ -1399,7 +1329,7 @@ V.config=()=>{
    const zero=real.filter(l=>l.value===0),semR=real.filter(l=>ACTIVE.includes(l.stage)&&!l.resp);
    const rates=['hoje','7','30','tudo'].map(p=>M(win(p))).flatMap(m=>[m.taxaResp,m.conv,m.aprov]);const maxRate=Math.max(...rates);
    const sysIn=[...S.team].filter(t=>SYSTEM.includes(t));const outro=real.filter(l=>l.motivo==='Outro'&&!l.motivoTxt).length;
-   const checks=[['Mesmo período e filtros = mesmo valor em todas as telas',true,'Todas as telas leem a mesma função de métricas'],['Nenhuma taxa passa de 100%',maxRate<=100,'Maior taxa calculada agora: '+fP(maxRate)],['Nenhum teste ou usuário de sistema nos números',!S.includeTests&&!sysIn.length,`${tests.length} leads de teste marcados e fora · ${sysIn.length} usuário(s) de sistema na equipe comercial`],['Leads e cards numa base só',true,`${rawRows} linhas de entrada viraram ${all.length} leads (${merged} exames do mesmo dia mesclados)`],['Leads ativos sem responsável',semR.length===0,`${fInt(semR.length)} · use “Distribuir” no Painel geral`],['Orçamentos com R$ 0',zero.length===0,`${zero.length} leads · o card pede o valor antes de converter`],['Descarte “Outro” com frase',outro===0,`${outro} descartes antigos sem explicação`],['Sem erros na última rodada da IA de disparo',!(MGR&&MGR.ultimaRodada&&MGR.ultimaRodada.erros),MGR&&MGR.ultimaRodada?`${fInt(MGR.ultimaRodada.erros||0)} erros · ${fInt(MGR.ultimaRodada.enviados||0)} enviados de ${fInt(MGR.ultimaRodada.avaliados||0)} avaliados na rodada de ${new Date(MGR.ultimaRodada.quando).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}`:'nenhuma rodada registrada'],['Nenhum modal ou aviso abre sozinho',true,'Modais só abrem por clique'],['Toda tela abre em até 3 s ou mostra erro',true,'Erro de carregamento mostra aviso e botão de nova tentativa']];
+   const checks=[['Nenhuma taxa passa de 100%',maxRate<=100,'Maior taxa calculada agora: '+fP(maxRate)],['Nenhum teste ou usuário de sistema nos números',!S.includeTests&&!sysIn.length,`${tests.length} leads de teste marcados e fora · ${sysIn.length} usuário(s) de sistema na equipe comercial`],['Leads ativos sem responsável',semR.length===0,`${fInt(semR.length)} · use “Distribuir” no Painel geral`],['Orçamentos com R$ 0',zero.length===0,`${zero.length} leads · o card pede o valor antes de converter`],['Descarte “Outro” com frase',outro===0,`${outro} descartes antigos sem explicação`],['Sem erros na última rodada da IA de disparo',!(MGR&&MGR.ultimaRodada&&MGR.ultimaRodada.erros),MGR&&MGR.ultimaRodada?`${fInt(MGR.ultimaRodada.erros||0)} erros · ${fInt(MGR.ultimaRodada.enviados||0)} enviados de ${fInt(MGR.ultimaRodada.avaliados||0)} avaliados na rodada de ${new Date(MGR.ultimaRodada.quando).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}`:'nenhuma rodada registrada'],['Nenhum modal ou aviso abre sozinho',true,'Modais só abrem por clique'],['Toda tela abre em até 3 s ou mostra erro',true,'Erro de carregamento mostra aviso e botão de nova tentativa']];
    body=`<div class="card"><div class="bh"><div><h2>Pronto quando</h2><p class="note">Roda ao vivo sobre a base. ${checks.filter(c=>c[1]).length} de ${checks.length} em dia.</p></div></div><div class="scroll"><table><tbody>${checks.map(([t,ok,d])=>`<tr><td style="width:28px">${ok?'<span class="ok">✓</span>':'<span class="bad">✕</span>'}</td><td><b>${t}</b><div class="note">${esc(d)}</div></td></tr>`).join('')}</tbody></table></div>
    <div class="filters" style="margin-top:12px">${S.pend?`<button class="btn sm" data-pendok>Marcar as ${S.pend} pendências como tratadas</button>`:''}${S.tech.credito||S.tech.clinilink?`<button class="btn sm" data-techok>Registrar reserva de crédito e aviso à recepção</button>`:''}<button class="btn sm" data-sync>Sincronizar Clinilink</button></div>
    <label style="display:flex;gap:8px;align-items:center;margin-top:12px;font-size:13.5px"><input type="checkbox" data-tests ${S.includeTests?'checked':''}> Incluir leads de teste nos números (só para conferência)</label></div>`;
@@ -1420,15 +1350,14 @@ V.config=()=>{
    const conf=al.filter(l=>l.bookDay!=null&&l.bookDay>=w[0]&&l.bookDay<=w[1]).length;const iaMsgs=sentIn(w).filter(x=>x.by==='IA CRM').length;
    body=`<div class="card"><div class="bh"><div><h2>Prazos por etapa</h2><p class="note">Acima do limite o lead entra em “Acima do prazo” no Funil e no Painel.</p></div></div><div class="grid g3">${['Em aberto','Sem retorno','Em negociação'].map(k=>`<label class="form"><span>${k} · dias</span><input type="number" min="1" max="60" value="${LIMIT[k]}" disabled title="Regra do guia (Rubens): muda no código do CRM" data-limit="${k}"></label>`).join('')}</div></div>
    <div class="card mt"><div class="bh"><div><h2>O que o sistema fez sozinho</h2><p class="note">${periodLabel()}</p></div>${periodSeg()}</div><div class="grid g4">${kpi('Mensagens da IA de disparo',fInt(iaMsgs),'Msg 1 a 4, das 8h às 19h')}${kpi('Movidos para Sem retorno',fInt(toSR),'no D3, sem resposta')}${kpi('Descartes automáticos',fInt(autoDesc),'no D8, motivo Sem retorno')}${kpi('Agendamentos registrados',fInt(conf),'confirmação automática')}</div></div>
-   <div class="card mt"><div class="bh"><h2>Automações</h2><span class="pill p-warn">texto corrigido</span></div><ul class="insights">
+   <div class="card mt"><div class="bh"><h2>Automações</h2></div><ul class="insights">
     <li>A IA de disparo envia sozinha as Msg 1 a 4 nos horários da régua (D1 08:30, D3 11:30, D4 16:00, D7 16:00), entre 8h e 19h, quando o passo não foi feito pela equipe.</li>
     <li>No D3, quem não respondeu ao primeiro contato vai para Sem retorno. No D8, quem não respondeu ao encerramento é descartado com o motivo “Sem retorno”.</li>
     <li>Os passos viram tarefas em Hoje no dia certo, na ordem de prioridade: 1º no-show, 2º leads novos em aberto.</li>
     <li>A confirmação do agendamento é registrada automaticamente. Passou a data sem resultado: o lead sobe para a 1ª prioridade para conferir comparecimento.</li>
-    <li>Entre 30 e 60 dias depois do descarte, o lead entra na reativação (Msg 11).</li></ul>
-    <p class="note">Antes a tela Regras dizia que o sistema não envia sozinho, mas a IA dispara: o texto acima substitui aquele.</p></div>`;
+    <li>Entre 30 e 60 dias depois do descarte, o lead entra na reativação (Msg 11).</li></ul></div>`;
   }else if(tab==='dic'){
-   body=`<div class="card"><div class="bh"><div><h2>Dicionário de métricas</h2><p class="note">Proposta para validar com o Armando antes de programar. Todas as telas leem desta fonte.</p></div></div><div class="scroll"><table><thead><tr><th>Métrica</th><th>Como calcular</th><th>Regra</th></tr></thead><tbody>${DICT.map(d=>`<tr><td><b>${d.nome}</b></td><td>${d.como}</td><td class="note">${d.regra}</td></tr>`).join('')}</tbody></table></div></div>`;
+   body=`<div class="card"><div class="bh"><div><h2>Dicionário de métricas</h2><p class="note">Como cada número do CRM é calculado. Todas as telas leem desta mesma fonte.</p></div></div><div class="scroll"><table><thead><tr><th>Métrica</th><th>Como calcular</th><th>Regra</th></tr></thead><tbody>${DICT.map(d=>`<tr><td><b>${d.nome}</b></td><td>${d.como}</td><td class="note">${d.regra}</td></tr>`).join('')}</tbody></table></div></div>`;
   }else{
    const ev_=LEADS.filter(l=>!l.isTest).flatMap(l=>l.events.map(e=>({...e,l}))).sort((a,b)=>b.day-a.day||b.l.id-a.l.id).slice(0,80);
    body=`<div class="card"><div class="bh"><div><h2>Log de movimentações</h2><p class="note">As 80 últimas movimentações de todos os leads. Clique para abrir o card.</p></div></div><div class="scroll"><table><thead><tr><th class="n">Data</th><th>Lead</th><th>Movimento</th><th>Quem</th></tr></thead><tbody>${ev_.map(e=>`<tr class="click" data-lead="${e.l.id}"><td class="n">${fD(e.day)}</td><td><b>${esc(short(e.l.name))}</b></td><td>${esc(e.txt)}</td><td class="note">${esc(e.by)}</td></tr>`).join('')}</tbody></table></div></div>`;
@@ -1803,6 +1732,7 @@ function meuLead(l){const a=normNome(l.resp),b=normNome(USERS.atendente);if(!a||
 renderTopbar();
 $('#view').innerHTML='<div class="card" style="margin-top:24px"><h2>Carregando os leads do CRM…</h2><p class="note">Lendo os dados reais do CRM e do Clinilink.</p></div>';
 carregar().then(()=>{fromHash();try{const a=parent.CLX_ALVO;if(a&&a.view&&V[a.view])S.view=a.view}catch(_){}if(!canSee(S.view))S.view='hoje';render();try{parent.postMessage({clinex:'ready'},'*')}catch(_){}
+  setTimeout(()=>{let alvo=null;try{alvo=parent.CLX_ALVO&&parent.CLX_ALVO.lead}catch(_){}if(!EMB.pipeSlot&&!alvo&&canSee('funil'))embHost('pipeSlot')},1500);
   /* mantém a tela em dia: recarrega a cada 2 min quando não há card aberto */
   setInterval(()=>{if(cur||SALVANDO||document.hidden)return;carregar().then(render).catch(()=>{})},120000)})
  .catch(e=>{$('#view').innerHTML=`<div class="card err" style="margin-top:24px"><h2>Não foi possível abrir o CRM</h2><p class="note">${esc(e.message)}</p><button class="btn pri" onclick="location.reload()">Tentar de novo</button></div>`});
@@ -1860,8 +1790,8 @@ function janelaPer(per){const n=per==='hoje'?0:per==='7'?6:29;return[ymdL(somaD(
 function janelaFunil(fp){const h=new Date();if(fp==='mes')return[ymdL(new Date(h.getFullYear(),h.getMonth(),1)),ymdL(h)];if(fp==='passado')return[ymdL(new Date(h.getFullYear(),h.getMonth()-1,1)),ymdL(new Date(h.getFullYear(),h.getMonth(),0))];if(fp==='custom'&&S.fde&&S.fate)return[S.fde,S.fate];return janelaPer(fp==='hoje'?'hoje':fp==='7'?'7':'30')}
 const jget=(u,n=2)=>fetch(u,{credentials:'same-origin',cache:'no-store'}).catch(e=>{if(n>0)return new Promise(ok=>setTimeout(ok,2500)).then(()=>fetch(u,{credentials:'same-origin',cache:'no-store'}).catch(e2=>{if(n>1)return new Promise(ok=>setTimeout(ok,5000)).then(()=>fetch(u,{credentials:'same-origin',cache:'no-store'}));throw e2}));throw e}).catch(()=>{throw new Error('Sem conexão com o servidor agora (a internet caiu ou o painel está atualizando). Tento de novo sozinho em alguns segundos.')}).then(r=>{if(r.status===401||r.status===403)throw new Error('sem acesso a '+u.split('?')[0]+' (entre de novo no painel ou peça o módulo)');if(!r.ok)throw new Error('erro '+r.status+' em '+u.split('?')[0]);return r.json()});
 function carregarRecep(per){const E=RD[per];if(E&&(E.ok||E.carregando||(E.erro&&Date.now()-E.t<15000)))return;RD[per]={carregando:true};const[de,ate]=janelaPer(per);
-  Promise.all([jget('/painel/receptivo/bi/dados.json?periodo='+BIPER[per]),jget('/painel/receptivo/bi/conversas.json?periodo='+BIPER[per]),jget('/painel/receptivo/funil/geral.json?desde='+de+'&ate='+ate)])
-   .then(([bi,conv,geral])=>{RD[per]={ok:true,bi,conv,geral,em:new Date()};paint()}).catch(e=>{RD[per]={erro:e.message,t:Date.now()};paint();setTimeout(paint,15500)})}
+  Promise.all([jget('/painel/receptivo/bi/dados.json?periodo='+BIPER[per]),jget('/painel/receptivo/funil/geral.json?desde='+de+'&ate='+ate)])
+   .then(([bi,geral])=>{RD[per]={ok:true,bi,geral,em:new Date()};paint()}).catch(e=>{RD[per]={erro:e.message,t:Date.now()};paint();setTimeout(paint,15500)})}
 const chaveFunil=()=>S.fp+(S.fp==='custom'?(S.fde||'')+(S.fate||''):'');
 function carregarFunil(){const k=chaveFunil();const E=RG[k];if(E&&(E.ok||E.carregando||(E.erro&&Date.now()-E.t<15000)))return;RG[k]={carregando:true};const[de,ate]=janelaFunil(S.fp);
   jget('/painel/receptivo/funil/geral.json?desde='+de+'&ate='+ate).then(g=>{RG[k]={ok:true,g,em:new Date()};paint()}).catch(e=>{RG[k]={erro:e.message,t:Date.now()};paint();setTimeout(paint,15500)})}
@@ -1874,13 +1804,14 @@ function recep(per){const X=RD[per];if(!X||!X.ok){carregarRecep(per);return null
 
 /* ---------- ponte com o CRM ---------- */
 const crm=$('#crm');
+fetch('/painel/eu',{credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(u=>{if(!u)return;S.nome=u.nome;const w=$('.who');if(w)w.innerHTML='<b>'+esc(u.nome)+'</b>'+esc({admin:'Administrador',gestao:'Gestão',atendente:'Atendente',leitura:'Somente leitura'}[u.perfil]||'')+' · Clinex'}).catch(()=>{});
 const src=$('#crm-src').textContent.replace(/@@\/script/g,'</script');
 crm.srcdoc=src;
 function ask(){if(crm.contentWindow)crm.contentWindow.postMessage({clinex:'getMetrics',per:S.per},'*')}
 function sendTheme(){if(crm.contentWindow&&document.documentElement.dataset.theme)crm.contentWindow.postMessage({clinex:'theme',dark:isDark()},'*')}
 window.addEventListener('message',e=>{const d=e.data||{};
   if(d.clinex==='ready'){S.ready=true;sendTheme();ask()}
-  else if(d.clinex==='metrics'){if(d.m){S.crm[d.per]=d.m;if(d.m.nome&&d.m.nome!==S.nome){S.nome=d.m.nome;const w=$('.who');if(w)w.innerHTML='<b>'+esc(S.nome)+'</b>Clinex'}}else S.err=d.err;if(S.view==='home')paint()}
+  else if(d.clinex==='metrics'){if(d.m){S.crm[d.per]=d.m;if(d.m.nome&&!S.nome)S.nome=d.m.nome}else S.err=d.err;if(S.view==='home')paint()}
   else if(d.clinex==='home')go('home')
   else if(d.clinex==='theme'){document.documentElement.dataset.theme=d.dark?'dark':'light';renderNav()}});
 
@@ -1978,7 +1909,6 @@ function viewHome(){
   <p class="note">CRM interno: leads da equipe. Aquisição: conversas da Amanda (BI) e funil dos anúncios (Clinilink). Investimento e custo vêm das campanhas cadastradas em Funil de aquisição > Por campanha (valor investido e anúncios vinculados).</p>`}
 
 /* ---------- CANAIS DE AQUISIÇÃO · Visão geral aquisição (dados reais) ---------- */
-const HORAS=[1,0,0,0,0,1,3,9,16,22,26,22,18,17,19,18,15,14,13,11,7,4,2,1];
 const STATUS_FIM={abandonada:['Sem resposta do paciente','var(--mut)'],transferida:['Transferida para a equipe','var(--warn)'],agendada:['Agendada','var(--ok)'],finalizada:['Finalizada sem agendar','var(--orc)'],andamento:['Em andamento','var(--rec)']};
 const PALAVRA_VAZIA=/^(qual|quais|clinex|oi|ola|bom|boa|dia|tarde|noite|valor|preco|quanto|como|onde|hoje|amanha)$/;
 const cap=t=>t?t[0].toUpperCase()+t.slice(1):t;
@@ -2044,48 +1974,11 @@ const SUBS=[['visao','Visão geral aquisição'],['conversas','Conversas'],['tra
 const CST={ag:['Agendou','r'],eq:['Foi para a equipe','w'],par:['Parou sem agendar','n'],and:['Em andamento','b']};
 const STMAP={agendada:'ag',transferida:'eq',abandonada:'par',finalizada:'par',andamento:'and'};
 const fone=t=>{const d=String(t||'').replace(/[^0-9]/g,'').replace(/^55(?=[0-9]{10,11}$)/,'');return d.length===11?'('+d.slice(0,2)+') '+d.slice(2,7)+'-'+d.slice(7):d.length===10?'('+d.slice(0,2)+') '+d.slice(2,6)+'-'+d.slice(6):(t||'')};
-function convsReais(X){const ads=new Map((X.geral.leads||[]).map(l=>[String(l.atendimento||''),l.titulo]));
-  return(X.conv.conversas||[]).map(c=>({id:c.id,nm:c.paciente||c.contato||('Contato '+c.curto),tel:c.telefone||'',org:ads.get(c.id)?'Anúncio · '+ads.get(c.id):'WhatsApp',first:c.primeira||'—',st:STMAP[c.status]||'par',n:c.mensagens,dur:Math.max(0,(c.fim-c.inicio)/60000),etapa:c.etapa,motivo:c.motivo,inicio:c.inicio}))}
-function leadFlow(D){const B=D.B;const N=B.funil.map(f=>f.chegaram);const names=B.funil.map(f=>f.etapa==='Iniciou a conversa'?'Entrou em contato':f.etapa);
-  const porNome=(arr,nome)=>{const x=(arr||[]).find(y=>y.nome===nome||y.nome==='Parou em "'+nome+'"');return x?x.n:0};
-  const W=1000,H=380,nw=14,top=62,sc=250/Math.max(1,N[0]),px=i=>14+i*((W-250)/Math.max(1,N.length-1));
-  let out='';const exits=[];
-  for(let i=0;i<N.length-1;i++){const d=Math.max(0,N[i]-N[i+1]);const et=B.funil[i].etapa;const eq=Math.min(d,porNome(B.transferencias.porEtapa,et)),pa=Math.min(d-eq,porNome(B.paradas,et)),an=Math.max(0,d-eq-pa);const parts=[[eq,'para a equipe','var(--warn)'],[pa,'sem agendar','var(--acc)'],[an,'em andamento ou encerradas','var(--mut)']];
-    const x0=px(i)+nw,x1=px(i+1),xm=(x0+x1)/2;
-    const mh=N[i+1]*sc;
-    out+=`<path d="M${x0} ${top}C${xm} ${top} ${xm} ${top} ${x1} ${top}L${x1} ${top+mh}C${xm} ${top+mh} ${xm} ${top+mh} ${x0} ${top+mh}Z" style="fill:color-mix(in srgb,var(--rec) 30%,transparent)"/>`;
-    let cs=mh,ce=mh+18;
-    parts.forEach(([v,l,col])=>{if(v<=0)return;const h=v*sc,eh=Math.max(h,4);
-      out+=`<path d="M${x0} ${top+cs}C${xm} ${top+cs} ${xm} ${top+ce} ${x1} ${top+ce}L${x1} ${top+ce+eh}C${xm} ${top+ce+eh} ${xm} ${top+cs+h} ${x0} ${top+cs+h}Z" style="fill:color-mix(in srgb,${col} 30%,transparent)"/>`;
-      exits.push(`<rect x="${x1}" y="${top+ce}" width="${nw}" height="${eh}" rx="3" style="fill:${col}"/><text x="${x1+nw+7}" y="${top+ce+Math.max(eh/2,6)+4}" class="sk-t">${fInt(v)} ${l}</text>`);
-      cs+=h;ce+=eh+8})}
-  const nodes=N.map((n,i)=>`<text x="${px(i)}" y="20" class="sk-h">${esc(names[i])}</text><text x="${px(i)}" y="42" class="sk-n">${fInt(n)} <tspan class="sk-p">· ${fP(N[0]?n/N[0]*100:0)}</tspan></text><rect x="${px(i)}" y="${top}" width="${nw}" height="${Math.max(n*sc,4)}" rx="4" style="fill:${i===N.length-1?'var(--ok)':'var(--rec)'}"/>`).join('');
-  return`<svg class="skf" viewBox="0 0 ${W} ${H}" role="img" aria-label="Fluxo de leads">${out}${exits.join('')}${nodes}</svg><div class="sklg"><span><i style="background:var(--rec)"></i>Seguiu no fluxo</span><span><i style="background:var(--warn)"></i>Passou para a equipe</span><span><i style="background:var(--acc)"></i>Parou ou encerrou sem agendar</span><span><i style="background:var(--mut)"></i>Ainda em andamento ou encerrada</span></div>`}
-function cmodal(){const id=S.cmo;if(id==null)return'';const X=RD[S.per];if(!X||!X.ok)return'';const x=convsReais(X).find(c=>c.id===id);if(!x)return'';
-  let det=RDET[id];if(!det){RDET[id]=det={carregando:true};jget('/painel/receptivo/bi/conversas.json?periodo='+BIPER[S.per]+'&id='+encodeURIComponent(id)).then(d=>{RDET[id]={ok:true,turnos:d.turnos||[]};paint()}).catch(e=>{RDET[id]={erro:e.message};paint()})}
-  const L=[];(det.turnos||[]).forEach(t=>{const h=hhmm(new Date(t.t));if(t.paciente)L.push({r:'u',t:t.paciente,h});if(t.amanda)L.push({r:'a',t:t.amanda,h,d:t.etapa?'Etapa: '+t.etapa:''});if(t.transferiu)L.push({r:'s',t:'Passou para a equipe'+(t.motivo?': '+t.motivo:''),h})});
-  const res={ag:['Agendou','r','Agendamento feito pela Amanda nesta conversa.'],eq:['Foi para a equipe','w',x.motivo||'A Amanda passou o caso para uma pessoa da equipe.'],par:['Parou sem agendar','n',x.motivo||'O paciente deixou de responder ou a conversa foi encerrada sem agendar.'],and:['Em andamento','b','Conversa ainda acontecendo.']}[x.st];
-  const dec=[...new Set(L.filter(m=>m.d).map(m=>m.d.replace('Etapa: ','')))];
-  const corpo=det.carregando?'<p class="sub" style="padding:18px">Carregando a conversa…</p>':det.erro?`<p class="sub" style="padding:18px">${esc(det.erro)}</p>`:(L.map(m=>m.r==='s'?`<div class="csys">${esc(m.t)} · ${m.h}</div>`:`<div class="sm ${m.r}"><div class="sb2">${esc(m.t)}</div><div class="sd">${m.r==='u'?esc(x.nm):'Amanda'} · ${m.h}${m.d?' · '+esc(m.d):''}</div></div>`).join('')||'<p class="sub" style="padding:18px">Sem mensagens registradas.</p>');
-  return`<div class="fmask" data-cclose><div class="fmod"><div class="fmh"><div><h2>${esc(x.nm)}</h2><p class="sub" style="margin:2px 0 0">${esc(fone(x.tel))} · veio de ${esc(x.org)} · ${x.n} mensagens · ${x.dur.toLocaleString('pt-BR',{maximumFractionDigits:1})} min</p></div><button class="ibtn" data-cclose aria-label="Fechar">×</button></div>
-  <div class="cdg"><div class="smbox cdchat">${corpo}</div>
-   <aside class="cdside"><div class="card"><b class="fl">Resultado</b><div style="margin:6px 0"><span class="pill ${res[1]}">${res[0]}</span></div><p class="sub" style="margin:0">${esc(res[2])}</p></div>
-   <div class="card"><b class="fl">Decisões da Amanda</b><ol class="cdl">${dec.map(d=>`<li>${esc(d)}</li>`).join('')||'<li>'+esc(x.etapa||'—')+'</li>'}</ol></div>
-   <div class="card"><b class="fl">Origem</b><p class="sub" style="margin:4px 0 0">${esc(x.org)} · primeira mensagem: “${esc(x.first)}”</p></div>
-   </aside></div></div></div>`}
+
+
+
 function viewConversas(){return`<div class="crumb">Aquisição de clientes <span>/</span> <b>Conversas</b></div><div id="convSlot" style="height:640px"></div>`}
-function viewConversasV2(){
-  const topo=`<div class="crumb">Aquisição de clientes <span>/</span> <b>Conversas</b></div>`+head('Conversas monitoradas','Cada conversa que a Amanda atendeu: quais deram certo, quais não deram e quais ainda estão acontecendo.');
-  const D=aq(S.per);if(!D)return topo+carregando(RD[S.per]&&RD[S.per].erro);
-  const B=D.B;const sN=n=>(B.status.find(x=>x.nome===n)||{n:0}).n;
-  const ag=sN('agendada'),eq=sN('transferida'),and=sN('andamento'),par=sN('abandonada')+sN('finalizada'),total=ag+eq+and+par;
-  const f=S.cf||'all';const todas=convsReais(D.X);const rows=todas.filter(x=>f==='all'||x.st===f).slice(0,80);
-  const tabs=[['all','Todas',total,'no período'],['ag','Com êxito',ag,fP(total-and?ag/(total-and)*100:0)+' das que terminaram'],['eq','Foram para a equipe',eq,fP(total?eq/total*100:0)+' das conversas'],['par','Pararam sem agendar',par,fP(total?par/total*100:0)+' das conversas'],['and','Em andamento',and,'acontecendo agora']];
-  return topo+
-  `<div class="cvtabs">${tabs.map(([k,l,v,t])=>`<button type="button" data-cf="${k}" class="cvt ${f===k?'on':''}"><span>${l}</span><b>${fInt(v)}</b><em>${t}</em></button>`).join('')}</div>
-  <section class="card sec aqsec"><h3>Fluxo das conversas</h3><p class="sub" style="margin:0 0 8px">Até onde cada conversa chegou no caminho do agendamento, onde parou e onde passou para a equipe.</p>${leadFlow(D)}</section>
-  <section class="card sec aqsec"><h3>${f==='all'?'Todas as conversas':CST[f][0]}</h3><p class="sub" style="margin:0 0 10px">As mais recentes do período${rows.length<todas.filter(x=>f==='all'||x.st===f).length?' (mostrando 80 de '+fInt(todas.filter(x=>f==='all'||x.st===f).length)+')':''}. Clique numa conversa para ler.</p>
-   <div class="tw"><table class="cvt2"><thead><tr><th>Paciente</th><th>Origem</th><th>Primeira mensagem</th><th>Situação</th><th>Mensagens</th><th>Duração</th></tr></thead><tbody>${rows.map(x=>`<tr class="clk" data-cv="${esc(x.id)}"><td><b>${esc(x.nm)}</b></td><td>${esc(x.org)}</td><td>${esc(x.first)}</td><td><span class="pill ${CST[x.st][1]}">${CST[x.st][0]}</span></td><td>${x.n}</td><td>${x.dur.toLocaleString('pt-BR',{maximumFractionDigits:1})} min</td></tr>`).join('')||'<tr><td colspan="6" class="sub">Nenhuma conversa neste filtro.</td></tr>'}</tbody></table></div></section>`+cmodal()}
+
 function viewSoon(t){return`<div class="crumb">Aquisição de clientes <span>/</span> <b>${t}</b></div>`+head(t,'Esta tela continua como está hoje no sistema e entra no protótipo na próxima etapa.')+`<section class="card sec"><p class="sub" style="margin:0">Por enquanto, use <b>Visão geral aquisição</b> e <b>Conversas</b>.</p></section>`}
 
 /* ---------- Funil de aquisição: REAL (mesmo /painel/receptivo/funil/geral.json da tela atual) ---------- */
@@ -2227,21 +2120,7 @@ function viewUsuariosReal(){const top=headS('Usuários','Quem acessa o painel, c
    <p class="note">Para criar usuário, trocar perfil, liberar módulo ou redefinir senha: <a href="/painel/usuarios">abrir a tela de usuários</a>.</p></section>`}
 
 /* ---------- IA de atendimento ---------- */
-const IATXT='Você é a Amanda, recepcionista virtual da Clinex.\n- Seja cordial, objetiva e fale em português do Brasil.\n- Descubra o que o paciente precisa antes de oferecer horários.\n- Nunca dê orientação clínica; se houver sintoma ou urgência, passe para a equipe.\n- Se o serviço não estiver cadastrado, diga que vai verificar e chame a equipe.\n- Ofereça no máximo 3 horários por vez e confirme nome e data de nascimento antes de agendar.';
-const IASTEP=[['1','Cumprimenta e entende o pedido','Pergunta o que o paciente precisa e de qual unidade.'],['2','Identifica o serviço','Procura o exame ou consulta no catálogo da Clinex.'],['3','Informa valor e preparo','Passa preço, jejum e documentos necessários.'],['4','Oferece horários','Mostra até 3 opções na unidade mais próxima.'],['5','Coleta os dados','Nome completo, data de nascimento e convênio.'],['6','Confirma o agendamento','Resume tudo e envia a confirmação por WhatsApp.']];
-const IAOUT=[['Serviço não encontrado','Avisa que vai verificar e chama a equipe.'],['Paciente pede atendente','Passa na hora para a equipe, com o resumo da conversa.'],['Sintoma, urgência ou reclamação','Não responde sobre saúde: encaminha para a equipe.']];
-function iaReply(t){const x=t.toLowerCase();
- if(/atendente|humano|pessoa|gerente/.test(x))return['Claro! Vou passar você para uma pessoa da nossa equipe agora. Já deixei o resumo da conversa para ela.','Decisão: paciente pediu atendente → passou para a equipe'];
- if(/dor|sangr|febre|urgên|urgen|emerg|reclam|péssim/.test(x))return['Sinto muito por isso. Para sua segurança, vou chamar agora uma pessoa da equipe para cuidar do seu caso.','Decisão: sintoma/urgência/reclamação → passou para a equipe'];
- if(/otorrino|dermato|cardio|ortoped|psiqui|neuro/.test(x))return['Vou confirmar se temos esse atendimento e já te retorno. Posso chamar alguém da equipe para ajudar agora?','Decisão: serviço não encontrado no catálogo → verificar com a equipe'];
- if(/ultrassom|ultra/.test(x))return['Temos ultrassom obstétrico e de abdome. O obstétrico custa R$ 180 e não precisa de preparo. Para qual dos dois você precisa?','Decisão: serviço identificado (Ultrassom) → informou valor'];
- if(/hemograma|sangue|glicemia|exame/.test(x))return['Fazemos hemograma completo por R$ 35, com jejum de 8 horas. Quer que eu veja os horários de amanhã de manhã?','Decisão: serviço identificado (Hemograma) → informou valor e preparo'];
- if(/preço|preco|valor|quanto|custa/.test(x))return['Me diz qual exame ou consulta você procura que já te passo o valor certinho.','Decisão: ainda sem serviço identificado → perguntou o serviço'];
- if(/horário|horario|agendar|marcar|vaga/.test(x))return['Tenho amanhã às 8h, 9h30 e 10h45 na unidade Belém. Qual prefere?','Decisão: ofereceu 3 horários'];
- if(/unimed|convênio|convenio|plano/.test(x))return['Atendemos particular e alguns convênios. Me diz qual é o seu plano que eu confirmo para você.','Decisão: coletando convênio'];
- if(/endereço|endereco|onde|fica/.test(x))return['Temos unidades em Belém e Ananindeua. Qual fica mais perto de você? Assim te mando a localização.','Decisão: perguntou a unidade'];
- if(/obrigad|valeu|ok|certo|fechado/.test(x))return['Por nada! Qualquer coisa é só chamar. Até breve!','Decisão: encerrou a conversa'];
- return['Oi! Sou a Amanda, da Clinex. Me conta o que você precisa: consulta, exame ou outra dúvida?','Decisão: cumprimentou e perguntou o pedido'];}
+
 const IAREG=[['Fonte da verdade','Serviço, preço, unidade, médico e horários vêm sempre do Clinilink, ao vivo. Se o Clinilink não mostra, ela não afirma e chama a equipe.'],['Quem vem de anúncio','Resposta direta logo na 1ª mensagem: valor e horários por unidade, fechando com "Qual fica melhor pra você?".'],['Cadastro sem duplicidade','Mesmo telefone + nascimento + nome parecido: usa o cadastro existente. Nome parecido + nascimento com outro telefone: pergunta "é você?". Se a busca falhar, não cadastra.'],['Quando passa para a equipe','Paciente pede atendente, sintoma/urgência/reclamação, serviço não encontrado ou falha técnica: transfere com o resumo da conversa.']];
 const ASS={msgs:[]};
 function carregarAlertas(){if(ASS.carregando||ASS.ok||ASS.erro)return;ASS.carregando=true;jget('/painel/receptivo/agente/alertas').then(d=>{ASS.ok=true;ASS.d=d}).catch(e=>{ASS.erro=e.message}).then(()=>{ASS.carregando=false;paint()})}
@@ -2263,30 +2142,8 @@ function viewIA(){carregarAlertas();const A=(ASS.d&&ASS.d.alertas)||[];const sug
    <div class="smin"><input id="simin" placeholder="Ex.: quantas conversas viraram agendamento hoje?" autocomplete="off"><button class="btn pri" data-simsend type="button">Enviar</button></div></section></div>`}
 
 /* ---------- Site clinex.com.br (analytics interno · dados de exemplo) ---------- */
-const SP={hoje:1,'7':7,'30':30,mes:30,passado:30};
-function sdata(){const f=({hoje:1,'7':5.5,'30':20,mes:20,passado:26}[S.fp]||20);const R=x=>Math.round(x*f);
-  const vis=R(520),ses=R(640),pv=R(1830),wa=R(74),tel=R(21),frm=R(9),ag=R(12);
-  const n=S.fp==='hoje'?24:SP[S.fp];const lab=[],v1=[],v2=[];
-  for(let i=0;i<n;i++){const sh=S.fp==='hoje'?HORAS[i]/ (HORAS.reduce((a,b)=>a+b,0)/24):(0.82+0.3*Math.abs(Math.sin(i*1.3+.5))+(i%7>4?-.25:0));
-    lab.push(S.fp==='hoje'?i+'h':(S.fp==='7'?['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'][i%7]:'Dia '+(i+1)));v1.push(Math.round(vis/n*sh));v2.push(Math.round(wa/n*sh*(0.9+0.2*Math.sin(i))))}
-  return{f,vis,ses,pv,wa,tel,frm,ag,lab,v1,v2,
-   src:[['Busca orgânica (Google)',.31,'var(--rec)',4.1],['Anúncios Meta',.27,'var(--acc)',9.8],['Google Ads',.16,'var(--orc)',8.6],['Direto',.13,'var(--ok)',5.2],['Instagram orgânico',.08,'var(--wa)',3.4],['Indicação e outros',.05,'var(--mut)',6.0]],
-   pages:[['/','Página inicial',.28,'1:42',34],['/exames','Exames e preços',.19,'2:35',28],['/ultrassom','Ultrassom',.13,'2:12',31],['/check-up','Check-up completo',.11,'3:01',24],['/agendamento','Agendar online',.09,'3:20',19],['/unidades','Unidades e endereços',.08,'1:15',41],['/convenios','Convênios',.07,'1:48',37],['/contato','Contato',.05,'0:58',46]],
-   dev:[['Celular',.74,'var(--rec)'],['Computador',.23,'var(--ok)'],['Tablet',.03,'var(--orc)']],
-   cid:[['Belém',.46],['Ananindeua',.22],['Marituba',.08],['Castanhal',.06],['Benevides',.04],['Outras cidades',.14]],
-   utm:[['dermatologista-100','Meta Ads',.22,31],['ginecologista-100','Meta Ads',.12,24],['urologista-150','Meta Ads',.10,18],['checkup-60','Meta Ads',.09,20],['exame-sangue-belem','Google Ads',.10,29],['ultrassom-perto-de-mim','Google Ads',.08,26]]}}
-const SITE={};
-function viewSite(){const[de,ate]=janelaFunil(S.fp);const k=de+'_'+ate;
-  const top=`<div class="crumb">Aquisição de clientes <span>/</span> <b>Funil de aquisição</b></div>`+headS('Site clinex.com.br','Quem chegou ao site pelos links rastreados das campanhas e quantos foram para o WhatsApp.')+fseg()+fper();
-  if(SITE.k!==k&&!SITE.carregando){SITE.carregando=true;SITE.erro=null;jget('/painel/receptivo/funil/dados.json?desde='+de+'&ate='+ate).then(d=>{SITE.d=d;SITE.k=k;SITE.em=new Date()}).catch(e=>{SITE.erro=e.message;SITE.k=k}).then(()=>{SITE.carregando=false;paint()})}
-  if(SITE.k!==k||!SITE.d)return top+carregando(SITE.erro);
-  const L=(SITE.d.campanhas||[]).map(x=>({n:x.campanha.nome,c:x.campanha.codigo,m:x.metricas}));
-  const T=L.reduce((a,x)=>{['cliques','cliquesSite','visitasSite','cliquesSiteParaWhats','leadsSite','leads','agendaram'].forEach(q=>a[q]=(a[q]||0)+(x.m[q]||0));return a},{});
-  const K3=(l,v,sx)=>`<div class="card fk" style="--fk:var(--rec)"><b class="fl">${l}</b><div class="fv">${fInt(v)}</div><div class="sub">${sx}</div></div>`;
-  return top+`<p class="sub" style="margin:10px 0 16px">${de===ate?ddmmA(de):ddmmA(de)+' a '+ddmmA(ate)} · atualizado às ${hhmm(SITE.em)}</p>
-  <div class="fgrid">${K3('Cliques no anúncio',T.cliques||0,'nos links das campanhas')}${K3('Foram para o site',T.cliquesSite||0,'clicaram no link do site')}${K3('Visitas registradas',T.visitasSite||0,'o site.js registrou a visita')}${K3('Do site para o WhatsApp',T.cliquesSiteParaWhats||0,'clicaram no botão do WhatsApp')}${K3('Leads pelo site',T.leadsSite||0,'conversas que vieram do site')}</div>
-  <section class="card sec aqsec"><h3>Por campanha</h3><div class="tw"><table class="ftab"><thead><tr><th>Campanha</th><th>Cliques</th><th>Para o site</th><th>Visitas</th><th>Site → WhatsApp</th><th>Leads pelo site</th><th>Leads (total)</th><th>Agendaram</th></tr></thead><tbody>${L.map(x=>`<tr><td><b>${esc(x.n)}</b><div class="sub">${esc(x.c)}</div></td><td>${fInt(x.m.cliques)}</td><td>${fInt(x.m.cliquesSite)}</td><td>${fInt(x.m.visitasSite)}</td><td>${fInt(x.m.cliquesSiteParaWhats)}</td><td>${fInt(x.m.leadsSite)}</td><td>${fInt(x.m.leads)}</td><td>${fInt(x.m.agendaram)}</td></tr>`).join('')||'<tr><td colspan="8" class="sub">Nenhuma campanha no período.</td></tr>'}</tbody></table></div>
-  <p class="note">Visitantes, páginas mais vistas, dispositivos e cidades do site inteiro <b>não são medidos hoje</b>: o rastreador (site.js) só registra quem chega pelos links das campanhas. Para medir tudo, é preciso instalar um analytics no clinex.com.br.</p></section>`}
+
+
 function mixC(el,lab,v1,v2){cjSetup();const c=cv('--rec'),w=cv('--wa'),mut=cv('--mut');
  return new Chart(el,{data:{labels:lab,datasets:[{type:'bar',label:'Cliques no WhatsApp',data:v2,yAxisID:'y1',backgroundColor:A(w,.55),hoverBackgroundColor:w,borderRadius:6,borderSkipped:false,order:2},{type:'line',label:'Visitantes',data:v1,borderColor:c,borderWidth:3,tension:.4,pointRadius:0,pointHoverRadius:6,pointHoverBackgroundColor:c,fill:true,order:1,backgroundColor:ctx=>{const a=ctx.chart.chartArea;if(!a)return A(c,.15);const g=ctx.chart.ctx.createLinearGradient(0,a.top,0,a.bottom);g.addColorStop(0,A(c,.3));g.addColorStop(1,A(c,0));return g}}]},
   options:{interaction:{mode:'index',intersect:false},plugins:{legend:{position:'top',align:'end',labels:{usePointStyle:true,boxWidth:8,color:mut}},tooltip:{...tip(),displayColors:true}},scales:{x:{grid:{display:false},border:{display:false},ticks:{color:mut,maxTicksLimit:12,maxRotation:0}},y:{beginAtZero:true,grid:{color:A(mut,.15)},border:{display:false},ticks:{color:mut}},y1:{display:false,beginAtZero:true,max:Math.max(...v2)*4}}}})}
@@ -2295,10 +2152,6 @@ function viewTrafego(){return`<div style="display:flex;gap:12px;align-items:cent
 function trafMontar(){const el=document.getElementById('trafSlot');if(!el)return;if(window.CLX_TRAFEGO)return window.CLX_TRAFEGO.montar(el,{toast});if(trafMontar.s)return;trafMontar.s=1;
   const sc=document.createElement('script');sc.src='/painel/receptivo/trafego/app.js';sc.onload=trafMontar;sc.onerror=()=>{trafMontar.s=0;const e2=document.getElementById('trafSlot');if(e2)e2.innerHTML='<section class="card"><h3>Não consegui abrir as automações</h3><p class="sub">Confira se o seu usuário tem acesso à aquisição de clientes e tente de novo.</p></section>'};document.head.appendChild(sc)}
 function viewCanais(){return S.sub==='trafego'?viewTrafego():S.sub==='conversas'?viewConversas():S.sub==='visao'?viewVisao():S.sub==='funil'?viewFunil():S.sub==='fluxo'?viewIA():S.sub==='logs'?viewLogs():viewSoon((SUBS.find(x=>x[0]===S.sub)||[0,''])[1])}
-function viewUsuarios(){return head('Usuários','Quem acessa o painel e com qual perfil.').replace(/<div class="tools">[\s\S]*$/,'</div>')+
-  `<section class="card sec"><div class="tw"><table><thead><tr><th>Nome</th><th>Perfil</th><th>Acesso</th></tr></thead><tbody>
-   <tr><td>Giovanny</td><td>Administrador</td><td>Tudo</td></tr><tr><td>Armando</td><td>Gestão</td><td>CRM, canais e análises</td></tr><tr><td>Karla</td><td>Atendente</td><td>Fila do dia e leads</td></tr></tbody></table></div>
-   <p class="note">Esta tela segue como está hoje no sistema; aqui está só como lugar no menu.</p></section>`}
 
 function paint(){if(S.view==='crm')return;INST.forEach(c=>{try{c.destroy()}catch(_){}});INST=[];CH=[];const p=$('#page');
   cpGuardar();p.innerHTML=S.view==='home'?viewHome():S.view==='canais'?viewCanais():viewUsuariosReal();posFun();trafMontar();
@@ -2316,8 +2169,6 @@ document.addEventListener('click',e=>{if(e.target.classList.contains('fmask')){S
   if(d.lgmin){LOGS.min=+d.lgmin;S.lgo=null;return paint()}
   if(d.lgerr!==undefined){LOGS.soErros=!LOGS.soErros;S.lgo=null;return paint()}
   if(d.lgreload!==undefined){LOGS.ok=false;return paint()}
-  if(d.iasave!==undefined){S.iaTxt=$('#iatxt').value;S.iaSaved=true;paint();return toast('Instruções salvas (simulação)')}
-  if(d.iareset!==undefined){S.iaTxt=IATXT;S.iaSaved=true;return paint()}
   if(d.simreset!==undefined){ASS.msgs=[];return paint()}
   if(d.simq!==undefined||d.simsend!==undefined){const inp=$('#simin');const q=d.simq!==undefined?d.simq:(inp?inp.value.trim():'');return perguntarAss(q)}
   if(d.cclose!==undefined){S.cmo=null;return paint()}

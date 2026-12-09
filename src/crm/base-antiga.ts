@@ -4,7 +4,7 @@ import { agendamentos, clinilinkConfigurado, orcamentos } from './clinilink.js';
 import { diaDoInstante, diffDias, ehEspelho, type Lead } from './motor.js';
 import { snapDeOrcamento, UNIDADES_CLINEX } from './pipeline/ingestao.js';
 import { diaBRT, somaDia, topo } from './pipeline/regras.js';
-import { chaveFone } from './whatsapp.js';
+import { chaveFone, mesmoTelefone } from './whatsapp.js';
 
 /**
  * Base antiga: orçamentos que ficaram em Em aberto sem nenhum contato e cujo dia do primeiro contato já passou. Por padrão a IA
@@ -38,8 +38,7 @@ export function motivoForaDaBase(estado: Estado, l: Lead, hoje: string, cfg: Ant
   const card = l.cardId ? estado.pipelines.atribuicoes.find((a) => a.cardId === l.cardId) : undefined;
   const funil = card && estado.pipelines.funis.find((f) => f.id === card.funilId);
   if (card && funil && (card.caseStatus !== 'aberto' || card.stageId !== topo(funil).id)) return 'Base antiga: a equipe já moveu o card';
-  const fim = l.telefone.slice(-4), chave = chaveFone(l.telefone);
-  if (estado.leads.some((o) => o.id !== l.id && o.telefone.slice(-4) === fim && chaveFone(o.telefone) === chave && emAtendimento(o, l.d0))) return 'Base antiga: o paciente já está em atendimento em outro registro';
+  if (mesmoTelefone(estado, l).some((o) => emAtendimento(o, l.d0))) return 'Base antiga: o paciente já está em atendimento em outro registro';
   return null;
 }
 

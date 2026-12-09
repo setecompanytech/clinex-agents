@@ -527,6 +527,8 @@ await teste('antes da primeira rodada do dia o CRM sincroniza de novo com o Clin
   assert.equal(precisaSincronizar({ ultimaExecucao: iso('03:00') }, as('08:00')), true, 'só a rotina das 03:00 rodou');
   assert.equal(precisaSincronizar({}, as('08:00')), true);
   assert.equal(precisaSincronizar({ ultimaExecucao: iso('08:00') }, as('08:10')), false);
+  assert.equal(precisaSincronizar({ ultimaExecucao: iso('08:00') }, as('09:00')), true, 'de hora em hora durante o dia');
+  assert.equal(precisaSincronizar({ ultimaExecucao: iso('18:30') }, as('19:40')), false, 'depois das 19h para');
   assert.equal(precisaSincronizar({ ultimaExecucao: iso('03:00') }, as('06:00')), false, 'antes das 7h não');
   assert.equal(precisaSincronizar({ ultimaExecucao: iso('08:00'), erro: 'x' }, as('08:10')), false);
   assert.equal(precisaSincronizar({ ultimaExecucao: iso('08:00'), erro: 'x' }, as('08:30')), true, 'com erro tenta de novo em 30 min');

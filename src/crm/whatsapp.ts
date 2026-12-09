@@ -75,6 +75,18 @@ export const MODELOS: Modelo[] = [
 // ------------------------------------------------------------------------------------------------ configuração e travas
 
 export const chaveFone = (v: string) => { let n = v.replace(/\D/g, ''); if (n.length >= 12 && n.startsWith('55')) n = n.slice(2); return n.slice(0, 2) + n.slice(-8); };
+/** Os outros leads com o mesmo telefone. O índice é refeito quando a lista de leads muda (era uma varredura de todos os leads para cada
+ *  lead: com 1.600 leads o IA Manager levava 3 a 4 s). */
+const INDICE = new WeakMap<object, { n: number; mapa: Map<string, Estado['leads']> }>();
+export function mesmoTelefone(estado: Estado, l: Estado['leads'][number]): Estado['leads'] {
+  let x = INDICE.get(estado.leads);
+  if (!x || x.n !== estado.leads.length) {
+    const mapa = new Map<string, Estado['leads']>();
+    for (const o of estado.leads) { if (!o.telefone) continue; const k = chaveFone(o.telefone); const g = mapa.get(k); if (g) g.push(o); else mapa.set(k, [o]); }
+    x = { n: estado.leads.length, mapa }; INDICE.set(estado.leads, x);
+  }
+  return l.telefone ? (x.mapa.get(chaveFone(l.telefone)) ?? []).filter((o) => o.id !== l.id && o.telefone.slice(-4) === l.telefone.slice(-4)) : [];
+}
 export const disparoAtivo = () => process.env.DISPARO_WHATSAPP === 'true';
 export const disparoLiberado = () => process.env.DISPARO_LIBERADO === 'true';
 export const limiteDia = () => Number(process.env.DISPARO_LIMITE_DIA) || 100;
@@ -124,8 +136,7 @@ export function checarEnvio(estado: Estado, l: Lead, modeloId: string, agora: Da
   const marca = `${MARCA}${modeloId}`;
   if (l.eventos.some((e) => e.tipo === 'contato' && e.texto.startsWith(marca) && agora.getTime() - Date.parse(e.quando) < 24 * 3_600_000)) return new DisparoError('duplicado', 'Este modelo já foi enviado a este lead nas últimas 24 horas.', 409);
   // o mesmo paciente com dois orçamentos/agendamentos é uma pessoa só: não recebe a mesma mensagem duas vezes no dia
-  const fone = chaveFone(l.telefone), fim = l.telefone.slice(-4);
-  if (estado.leads.some((o) => o.id !== l.id && o.telefone.slice(-4) === fim && chaveFone(o.telefone) === fone && o.eventos.some((e) => e.tipo === 'contato' && e.texto.startsWith(marca) && agora.getTime() - Date.parse(e.quando) < 24 * 3_600_000))) return new DisparoError('duplicado', 'Este número já recebeu este modelo nas últimas 24 horas (outro orçamento ou agendamento do mesmo paciente).', 409);
+  if (mesmoTelefone(estado, l).some((o) => o.eventos.some((e) => e.tipo === 'contato' && e.texto.startsWith(marca) && agora.getTime() - Date.parse(e.quando) < 24 * 3_600_000))) return new DisparoError('duplicado', 'Este número já recebeu este modelo nas últimas 24 horas (outro orçamento ou agendamento do mesmo paciente).', 409);
   if (enviadosHoje(estado, agora) >= limiteDia()) return new DisparoError('limite', `Limite de ${limiteDia()} envios por dia atingido.`, 429);
   return null;
 }

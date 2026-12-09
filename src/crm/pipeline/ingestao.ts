@@ -18,6 +18,9 @@ export const UNIDADES_CLINEX = [
 
 export type Janela = { de: string; ate: string };
 export const janelaPadrao = (agora: Date): Janela => { const hoje = diaBRT(agora); return { de: somaDia(hoje, -2), ate: somaDia(hoje, -1) }; };
+/** Orçamentos: até hoje (pedido do usuário em 09/12/2026: nada de dado de ontem nas telas). As faltas seguem até ontem: puxar a falta de
+ *  hoje faria o convite de no-show sair para o paciente no mesmo dia, e isso muda o que o paciente recebe. */
+export const janelaOrcamentos = (agora: Date): Janela => ({ de: somaDia(diaBRT(agora), -2), ate: diaBRT(agora) });
 
 /** Corpo opcional da chamada manual: { dia } ou { de, ate } (máximo 60 dias). */
 export function janelaDoPedido(agora: Date, corpo: unknown): Janela {
@@ -185,18 +188,23 @@ export type Sincronizacao = { janela: Janela; orcamentos?: ResultadoIngestao; ag
  * Em 29/11 os orçamentos de sábado não entraram na rotina das 03:00 e só chegaram no dia seguinte. Por isso, antes da primeira
  * rodada do dia (a partir das 7h) sincroniza de novo, mesmo que a rotina tenha rodado; se deu erro, tenta outra vez em 30 min.
  */
+/** Da 7h às 19h o Clinilink é relido de hora em hora (com erro, depois de 30 min): os orçamentos do dia aparecem no mesmo dia. */
+export const SINCRONIA_MS = 60 * 60_000;
 export function precisaSincronizar(rotina: { ultimaExecucao?: string; erro?: string }, agora: Date): boolean {
-  const corte = Date.parse(`${diaBRT(agora)}T07:00:00-03:00`), ultima = Date.parse(rotina.ultimaExecucao ?? '') || 0;
+  const corte = Date.parse(`${diaBRT(agora)}T07:00:00-03:00`), fim = Date.parse(`${diaBRT(agora)}T19:00:00-03:00`), ultima = Date.parse(rotina.ultimaExecucao ?? '') || 0;
   if (agora.getTime() < corte) return false;
-  return ultima < corte || (!!rotina.erro && agora.getTime() - ultima >= 30 * 60_000);
+  if (ultima < corte) return true;
+  return agora.getTime() < fim && agora.getTime() - ultima >= (rotina.erro ? 30 * 60_000 : SINCRONIA_MS);
 }
 
 /** Busca no Clinilink (em paralelo) e grava. Um erro numa tarefa não desfaz a outra. */
 export async function sincronizar(est: EstadoFunis, agora: Date, pedido?: unknown): Promise<Sincronizacao> {
   const janela = janelaDoPedido(agora, pedido);
-  const out: Sincronizacao = { janela, erros: [] };
+  const pedida = janela.de !== janelaPadrao(agora).de || janela.ate !== janelaPadrao(agora).ate;
+  const jo = pedida ? janela : janelaOrcamentos(agora);
+  const out: Sincronizacao = { janela: jo, erros: [] };
   const [orc, ag] = await Promise.allSettled([
-    orcamentos({ status: 'aberto', dataInicial: janela.de, dataFinal: janela.ate }),
+    orcamentos({ status: 'aberto', dataInicial: jo.de, dataFinal: jo.ate }),
     Promise.all(UNIDADES_CLINEX.map((u) => agendamentos({ unidadeId: u.id, dataInicial: janela.de, dataFinal: janela.ate, status: 'faltou' }))),
   ]);
   if (orc.status === 'fulfilled') {
