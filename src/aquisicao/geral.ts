@@ -1,12 +1,12 @@
 import { funilPorTelefones, listAgendamentosPeriodo, listClinicas, type AgendamentoFunil } from '../integrations/clinilink.js';
 import { ehReacao, getHistory, usuarioDaIntegracao, type InovstarMessage } from '../integrations/inovstar.js';
-import { sbAtualizar, sbLer, supabaseConfigurado } from '../lib/supabase.js';
+import { sbAtualizar, sbLerEmOrdem, supabaseConfigurado } from '../lib/supabase.js';
 import { travaCurta } from '../lib/estado.js';
 import { evt } from '../lib/log.js';
 import { gravarEvento, T_EVENTOS, type EventoAq } from './campanhas.js';
 import { chaveTel } from './funil.js';
 import type { AdReferral } from './anuncios.js';
-import { conversasDesde } from '../bi/fonte.js';
+import { conversasJaCarregadas } from '../bi/fonte.js';
 import { waitUntil } from '@vercel/functions';
 import { ETAPAS_FUNIL } from '../bi/analise.js';
 
@@ -157,7 +157,7 @@ export async function sincronizarConfirmacoes(max = 25, forcar = false): Promise
   if (!supabaseConfigurado() || (!forcar && !(await travaCurta('aquisicao:sync-confirmacoes', 3 * 60_000)))) return 0;
   const desde = new Date(Date.now() - 30 * 86_400_000).toISOString();
   const recente = Date.now() - 14 * 86_400_000;
-  const leads = (await sbLer<EventoAq>(T_EVENTOS, { filtro: { campanha: `like.${PREFIXO}*`, etapa: 'eq.lead', t: `gte.${desde}` }, ordem: 'id' }))
+  const leads = (await sbLerEmOrdem<EventoAq>(T_EVENTOS, { filtro: { campanha: `like.${PREFIXO}*`, etapa: 'eq.lead' }, desde, ritmo: { esperaMs: 20_000, tentativas: 1 } }))
     .filter((l) => { const d = l.dados as { confirmacao?: unknown; confirmacoes?: unknown }; return l.atendimento && (!d.confirmacao || !d.confirmacoes || Date.parse(l.t) >= recente); })
     // quem foi conferido há menos de 1 h espera a vez; os mais antigos sem conferência primeiro
     .filter((l) => forcar || !(l.dados as { conferidoEm?: string }).conferidoEm || Date.now() - Date.parse(String((l.dados as { conferidoEm?: string }).conferidoEm)) > 3_600_000)
@@ -230,7 +230,7 @@ export type LeadGeral = {
   noPeriodo: { mensagem: boolean; agendou: boolean; naoAgendou: boolean; pagou: boolean; atendido: boolean };
 };
 export type LinhaAnuncio = { titulo: string; anuncio: string; etiqueta: string | null; origens: Record<string, number>; pessoas: number; agendaram: number; naoAgendaram: number; pagaram: number; atendidos: number; receita: number; projecao: number; agendamentos: number; conversao: number | null };
-export type FunilGeral = { desde: string; ate: string; geradoEm: string; fonteClinilink: 'funil' | 'lista' | 'indisponivel'; avisoClinilink?: string; total: { pessoas: number; agendaram: number; naoAgendaram: number; pagaram: number; atendidos: number; receita: number; projecao: number; agendamentos: number }; anuncios: LinhaAnuncio[]; leads: LeadGeral[] };
+export type FunilGeral = { desde: string; ate: string; geradoEm: string; fonteClinilink: 'funil' | 'lista' | 'indisponivel'; avisoClinilink?: string; avisoAtualizacao?: string; total: { pessoas: number; agendaram: number; naoAgendaram: number; pagaram: number; atendidos: number; receita: number; projecao: number; agendamentos: number }; anuncios: LinhaAnuncio[]; leads: LeadGeral[] };
 
 /** telefone completo, formatado: (91) 98372-3828 (a equipe precisa do número para retornar) */
 const mascarar = (t: string) => (t.length >= 10 ? `(${t.slice(0, 2)}) ${t.slice(2, -4)}-${t.slice(-4)}` : t || '—');
@@ -304,7 +304,13 @@ export async function montarFunilGeral(desde: string, ate: string): Promise<Funi
   };
   if (g && Date.now() - g.em < 25_000) return g.dados;
   if (g && Date.now() - g.em < 15 * 60_000) { waitUntil(calcular().catch(() => { /* fica o anterior */ })); return g.dados; }
-  return calcular();
+  try { return await calcular(); }
+  catch (e) {
+    // banco lento: entrega o último cálculo do período (com aviso) em vez de erro; sem nenhum, a tela mostra o que já tinha
+    if (!g) throw e;
+    const hora = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Belem', hour: '2-digit', minute: '2-digit' }).format(new Date(g.em));
+    return { ...g.dados, avisoAtualizacao: `Não consegui atualizar agora (${(e as Error).message}). Mostrando os números das ${hora}.` };
+  }
 }
 
 async function calcularFunilGeral(desde: string, ate: string): Promise<FunilGeral> {
@@ -312,18 +318,16 @@ async function calcularFunilGeral(desde: string, ate: string): Promise<FunilGera
   const t0 = Date.now();
   const noPer = (iso?: string | null) => Boolean(iso) && diaBelem(iso!) >= desde && diaBelem(iso!) <= ate;
   const fim = new Date(Date.parse(`${ate}T00:00:00-03:00`) + 86_400_000).toISOString();
-  const leads = (await sbLer<EventoAq>(T_EVENTOS, { filtro: { campanha: `like.${PREFIXO}*`, etapa: 'eq.lead', t: `gte.${somaDias(desde, -JANELA_ANTES)}T00:00:00-03:00` }, ordem: 'id' })).filter((l) => l.t < fim);
+  // paginação por tempo (sem offset, que refazia a varredura a cada página) e prazo de 20 s sem repetir por tempo esgotado
+  // (repetir somava outra consulta igual no banco já lento: caso real 09/12/2026)
+  const leads = (await sbLerEmOrdem<EventoAq>(T_EVENTOS, { filtro: { campanha: `like.${PREFIXO}*`, etapa: 'eq.lead' }, desde: `${somaDias(desde, -JANELA_ANTES)}T00:00:00-03:00`, ate: fim, ritmo: { esperaMs: 20_000, tentativas: 1 } })).filter((l) => l.t < fim);
   temposFunil.leads = Date.now() - t0;
   const primeiroDia = leads.length ? diaBelem(leads.map((l) => l.t).sort()[0]) : desde;
-  // Clinilink e conversas da Amanda (motivo de quem não agendou) ao mesmo tempo; do BI só o período pedido (antes eram 30 dias
-  // fixos, que obrigavam a carregar 60 dias de eventos: caso real 07/12/2026, a tela levava quase 1 min)
-  const [{ ags, fonte, aviso }, convs] = await Promise.all([
-    agendamentosDoClinilink([...new Set(leads.map((l) => l.telefone!).filter(Boolean))], primeiroDia, ate).finally(() => { temposFunil.clinilink = Date.now() - t0; }),
-    conversasDesde(Date.parse(`${desde}T00:00:00-03:00`))
-      .then((lista) => new Map<string, ConvBI>(lista.map((c) => [c.id, c])))
-      .catch(() => new Map<string, ConvBI>()) // sem BI: o motivo fica genérico
-      .finally(() => { temposFunil.conversas = Date.now() - t0; }),
-  ]);
+  // Conversas da Amanda (só para o motivo de quem não agendou): o que esta instância já tem do BI, sem ler o banco. Antes o funil
+  // esperava o BI carregar o período inteiro (30 dias = 30 dias de eventos) e travou o banco (caso real 09/12/2026); sem a conversa,
+  // o motivo sai da última mensagem guardada no próprio lead.
+  const convs = new Map<string, ConvBI>(conversasJaCarregadas(Date.parse(`${desde}T00:00:00-03:00`)).map((c) => [c.id, c]));
+  const { ags, fonte, aviso } = await agendamentosDoClinilink([...new Set(leads.map((l) => l.telefone!).filter(Boolean))], primeiroDia, ate).finally(() => { temposFunil.clinilink = Date.now() - t0; });
   const porTel = new Map<string, AgNorm[]>();
   for (const a of ags) porTel.set(a.telefone, [...(porTel.get(a.telefone) ?? []), a]);
 

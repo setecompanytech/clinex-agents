@@ -1,5 +1,6 @@
 import { appendFile, mkdir, readFile, stat } from 'node:fs/promises';
 import { dirname } from 'node:path';
+import { waitUntil } from '@vercel/functions';
 import { aoEvento } from '../lib/log.js';
 import { sbApagar, sbInserir, sbLer, sbLerEmOrdem, sbVazia, supabaseConfigurado } from '../lib/supabase.js';
 import type { Evento } from '../logs/vercel.js';
@@ -129,28 +130,44 @@ function limitar(n: number) {
 }
 /** Fatias do histórico ainda a caminho (ver carregarDoBanco). */
 let fatiasPendentes: { ate: number; p: Promise<void> }[] = [];
-/** Fatias ainda não pedidas (mais de 8 dias atrás) ou que falharam: são lidas quando um período que as cobre é pedido. */
-let fatiasAdiadas: { ate: number; iniciar: () => void }[] = [];
-/** 09/12/2026: cada instância nova lia 62 dias na subida; com várias instâncias novas o banco ficou lento (leituras de 20 a 70 s) e o BI vazio. */
-const LER_NA_SUBIDA_MS = 8 * 24 * 3_600_000;
+/** Fatias ainda não pedidas (mais de 2 dias atrás) ou que falharam: são lidas quando um período que as cobre é pedido; a que
+ *  falhou só depois da pausa (`depoisDe`). */
+let fatiasAdiadas: { ate: number; depoisDe: number; iniciar: () => void }[] = [];
+/**
+ * 09/12/2026: cada instância nova lia 62 dias na subida; com várias instâncias novas o banco ficou lento (leituras de 20 a 70 s)
+ * e o BI vazio. Depois, com 8 dias, a leitura que falhava era refeita no pedido seguinte (a tela de Conversas pede a cada 30 s),
+ * em todas as instâncias, e cada uma ainda repetia 3x por tempo esgotado: o banco lento ficava mais lento, até o funil e a
+ * gravação dos eventos passarem do tempo. Agora:
+ *  - a subida lê só as últimas 24 h (e as integrações das últimas 2 h), depois 2 dias de histórico;
+ *  - o resto vem sob pedido, UMA leitura por vez em cada instância, com prazo de 30 s e sem repetir por tempo;
+ *  - leitura que falha espera uma pausa crescente (1, 2, 4... até 15 min) antes de tentar de novo;
+ *  - quem pede espera no máximo ESPERA_CARGA_MS: a tela recebe "carregando" e mantém os números que já tinha (nunca zero).
+ */
+const LER_NA_SUBIDA_MS = 2 * 24 * 3_600_000;
+const PAUSA_MIN_MS = 60_000, PAUSA_MAX_MS = 15 * 60_000;
+let pausaFatia = PAUSA_MIN_MS;
+/** Depois de uma falha, as outras fatias da fila nem chegam ao banco até o fim da pausa (antes cada uma ia e falhava também). */
+let historicoPausadoAte = 0;
+const EM_PAUSA = new Error('histórico em pausa');
+const naFilaHistorico = limitar(1);
+const RITMO_BASE = { esperaMs: 20_000, tentativas: 1 };
+const RITMO_HISTORICO = { esperaMs: 30_000, tentativas: 1 };
 async function carregarDoBanco() {
-  const corte = new Date(Date.now() - RETENCAO_MS).toISOString();
-  // migração única: tabela vazia e arquivo antigo existente
-  if (await sbVazia(TABELA)) {
+  // migração única: tabela vazia e arquivo antigo existente (só fora da Vercel existe o arquivo)
+  if (PODE_ARQUIVO && await sbVazia(TABELA)) {
     const antigos = await lerArquivo();
     if (antigos.length) { await sbInserir(TABELA, antigos.map(linhaDe)); console.log(`[bi] ${antigos.length} eventos do arquivo enviados ao Supabase.`); }
   }
   const agora = Date.now();
   const inicioTudo = new Date(agora - JANELA_TUDO_MS).toISOString();
   const inicioRuido = new Date(agora - JANELA_RUIDO_MS).toISOString();
-  // Tudo em paralelo, por chave de tempo (sem offset) e sem o ruído das integrações (clinilink/inovstar com sucesso = ~94% do volume,
-  // ~20 mil por dia). O filtro de negócio usa só a coluna `evt` (o `dados->>ok` obrigava o banco a abrir o JSON de cada linha de ruído).
-  //  - últimas 24 h: eventos de negócio + falhas das integrações;  - últimas 2 h: também o ruído (saúde das integrações);
-  //  - até 62 dias: só eventos de negócio, em fatias de 7 dias (casos reais 05/12/2026: a tela de Conversas levava 1-2 min).
+  // Por chave de tempo (sem offset) e sem o ruído das integrações (clinilink/inovstar com sucesso = ~94% do volume, ~20 mil por
+  // dia). O filtro de negócio usa só a coluna `evt` (filtro dentro do JSON obrigava o banco a abrir cada linha).
+  //  - últimas 24 h: eventos de negócio;  - últimas 2 h: todas as chamadas às integrações (saúde e falhas);
+  //  - até 62 dias: só eventos de negócio, em fatias, sob pedido.
   const INTEGRACOES = 'in.(clinilink,inovstar)';
   const NEGOCIO = { evt: 'not.' + INTEGRACOES };
-  // fatias menores perto de agora (lidas em paralelo, é o que as telas de 24 h e 7 dias esperam): 24-36 h, 36-48 h, de 2 em 2 dias
-  // até 8 dias, e de 7 em 7 dias até 62 (cada página de 1000 eventos leva ~2 s no Supabase; medido em 05/12/2026)
+  // fatias menores perto de agora: 24-36 h, 36-48 h, de 2 em 2 dias até 8 dias, e de 7 em 7 dias até 62
   const HORA = 3_600_000, DIA = 24 * HORA;
   const marcos = [JANELA_TUDO_MS, 36 * HORA, 2 * DIA, 4 * DIA, 6 * DIA];
   for (let d = 8; d * DIA < JANELA_BI_MS; d += 7) marcos.push(d * DIA);
@@ -158,49 +175,54 @@ async function carregarDoBanco() {
   const fatias: [string, string][] = marcos.slice(1).map((m, i) => [new Date(agora - m).toISOString(), new Date(agora - marcos[i]).toISOString()]);
   type L = { id: number; dados: Evento; t: string };
   const t0 = Date.now();
-  const ler = (filtro: Record<string, string>, desde: string, ate?: string, nome = '') => sbLerEmOrdem<L>(TABELA, { filtro, desde, ate, select: 'id,t,dados', max: MAX_MEMORIA })
-    .then((r) => { ultimaCarga[nome || desde.slice(5, 10)] = `${r.length}/${Date.now() - t0}ms`; return r; });
+  const ler = (filtro: Record<string, string>, desde: string, ate: string | undefined, nome: string, ritmo: { esperaMs: number; tentativas: number }) =>
+    sbLerEmOrdem<L>(TABELA, { filtro, desde, ate, select: 'id,t,dados', max: MAX_MEMORIA, ritmo })
+      .then((r) => { ultimaCarga[nome] = `${r.length}/${Date.now() - t0}ms`; return r; });
   const meio = new Date(agora - JANELA_TUDO_MS / 2).toISOString();
-  const pNeg = Promise.all([ler(NEGOCIO, inicioTudo, meio, 'neg24-12h'), ler(NEGOCIO, meio, undefined, 'neg12h')]).then(([a, b]) => [...a, ...b]);
-  const pFalhas = ler({ evt: INTEGRACOES, 'dados->>ok': 'eq.false' }, inicioTudo, undefined, 'falhas').catch(() => [] as L[]);
-  const pRuido = ler({ evt: INTEGRACOES, or: '(dados->>ok.is.null,dados->>ok.neq.false)' }, inicioRuido, undefined, 'ruido2h').catch(() => [] as L[]);
-  // Carga em etapas: o histórico (fatias de 7 dias, até 62 dias) é lido junto, mas quem pede um período espera só as fatias que o
-  // cobrem (Conversas 24 h precisa de 48 h, 7 dias precisa de 14 dias...). Antes a tela esperava os 62 dias inteiros.
-  let baseOk!: () => void; let baseFalhou!: (e: unknown) => void;
-  const base = new Promise<void>((ok, falha) => { baseOk = ok; baseFalhou = falha; });
-  base.catch(() => { /* quem espera as fatias trata */ });
-  // A vazão do Supabase é o limite (tudo de uma vez só dividia a banda: 1.785 eventos levaram 17 s): o histórico vai numa fila de
-  // 3 leituras por vez, do mais recente para o mais antigo, e as últimas 24 h passam na frente.
-  const naFila = limitar(3);
-  let faltam = fatias.length; let falhou = false;
+  historicoBI = 'parcial';
+  const [neg, integ] = await Promise.all([
+    Promise.all([ler(NEGOCIO, inicioTudo, meio, 'neg24-12h', RITMO_BASE), ler(NEGOCIO, meio, undefined, 'neg12h', RITMO_BASE)]).then(([a, b]) => [...a, ...b]),
+    ler({ evt: INTEGRACOES }, inicioRuido, undefined, 'integracoes2h', RITMO_BASE).catch(() => [] as L[]),
+  ]);
+  ultimaCarga.recentes = `${Date.now() - t0}ms`;
+  const recentes = [...neg, ...integ].sort((a, b) => Date.parse(a.t) - Date.parse(b.t));
+  memoria = recentes.map((l) => l.dados);
+  podar();
+  ultimoT = recentes.length ? new Date(recentes[recentes.length - 1].t).toISOString() : inicioTudo;
+  // histórico só depois que a base entrou (antes as fatias eram lidas mesmo com a base falhando, e lidas de novo depois)
   const criar = ([de, ate]: [string, string]): { ate: number; p: Promise<void> } => ({
     ate: Date.parse(ate),
-    p: Promise.all([naFila(() => ler(NEGOCIO, de, ate)), base]).then(([ls]) => {
+    // a pausa é marcada DENTRO da fila, antes de liberar a vez: senão a próxima fatia já saía para o banco
+    p: naFilaHistorico(async () => {
+      if (Date.now() < historicoPausadoAte) throw EM_PAUSA;
+      try { return await ler(NEGOCIO, de, ate, de.slice(5, 10), RITMO_HISTORICO); }
+      catch (err) {
+        historicoPausadoAte = Date.now() + pausaFatia;
+        console.error(`[bi] não consegui ler o histórico de ${de.slice(0, 10)} (${(err as Error).message}): pauso o histórico por ${Math.round(pausaFatia / 60_000)} min.`);
+        pausaFatia = Math.min(pausaFatia * 2, PAUSA_MAX_MS);
+        throw err;
+      }
+    }).then((ls) => {
+      pausaFatia = PAUSA_MIN_MS;
       // fatias não se sobrepõem: encaixa na posição certa (antes do primeiro evento a partir do fim da fatia)
       const limite = Date.parse(ate);
       let a = 0, b = memoria.length;
       while (a < b) { const m = (a + b) >> 1; if (Date.parse(memoria[m].t) < limite) a = m + 1; else b = m; }
       memoria = [...memoria.slice(0, a), ...ls.map((l) => l.dados), ...memoria.slice(a)];
       podar();
-    }).catch((err) => {
-      falhou = true; console.error(`[bi] não consegui ler o histórico de ${de.slice(0, 10)} (${(err as Error).message}): tento de novo no próximo pedido.`);
-      fatiasAdiadas.push({ ate: Date.parse(ate), iniciar: () => { fatiasPendentes.push(criar([de, ate])); } });
-    }).finally(() => { if (--faltam === 0) { historicoBI = falhou ? 'parcial' : 'completo'; ultimaCarga.total = `${Date.now() - t0}ms`; } }),
+    }).catch(() => {
+      fatiasAdiadas.push({ ate: Date.parse(ate), depoisDe: historicoPausadoAte, iniciar: () => { fatiasPendentes.push(criar([de, ate])); } });
+    }),
   });
   const perto = agora - LER_NA_SUBIDA_MS;
   fatiasPendentes = fatias.filter(([, ate]) => Date.parse(ate) > perto).map(criar);
-  fatiasAdiadas = fatias.filter(([, ate]) => Date.parse(ate) <= perto).map((x) => ({ ate: Date.parse(x[1]), iniciar: () => { fatiasPendentes.push(criar(x)); } }));
-  historicoBI = 'parcial';
-  let neg: L[], falhas: L[], ruido: L[];
-  try { [neg, falhas, ruido] = await Promise.all([pNeg, pFalhas, pRuido]); }
-  catch (e) { baseFalhou(e); throw e; }
-  ultimaCarga.recentes = `${Date.now() - t0}ms`;
-  const recentes = [...neg, ...falhas, ...ruido].sort((a, b) => Date.parse(a.t) - Date.parse(b.t));
-  memoria = recentes.map((l) => l.dados);
-  podar();
-  ultimoT = recentes.length ? new Date(recentes[recentes.length - 1].t).toISOString() : inicioTudo;
-  baseOk();
-  sbApagar(TABELA, { t: `lt.${corte}` }).catch(() => { /* limpeza é só higiene */ });
+  fatiasAdiadas = fatias.filter(([, ate]) => Date.parse(ate) <= perto).map((x) => ({ ate: Date.parse(x[1]), depoisDe: 0, iniciar: () => { fatiasPendentes.push(criar(x)); } }));
+}
+
+/** Retenção de 90 dias: uma vez por dia, pelo Cron das 3 h (antes cada instância nova apagava na subida, junto com a carga). */
+export async function limparEventosAntigos() {
+  if (!USA_BANCO) return;
+  await sbApagar(TABELA, { t: `lt.${new Date(Date.now() - RETENCAO_MS).toISOString()}` });
 }
 
 let atualizadoEm = 0;
@@ -235,12 +257,15 @@ function guardar(e: Record<string, unknown>) {
 }
 
 /** Na Vercel não há arquivo: se a carga inicial do banco falhar, o BI CONTINUA gravando no banco e tenta carregar de novo depois
- *  (antes ele desistia do banco para sempre naquela instância e os eventos novos se perdiam: caso real 30/11/2026). */
+ *  (antes ele desistia do banco para sempre naquela instância e os eventos novos se perdiam: caso real 30/11/2026).
+ *  A nova tentativa espera uma pausa crescente (1, 2, 4... até 15 min) e roda por trás: antes era a cada 30 s, com a tela esperando. */
 let carregouBanco = false;
-let tentouCarregarEm = 0;
+let proximaCarga = 0;
+let pausaCarga = PAUSA_MIN_MS;
+let recarregando: Promise<void> | null = null;
 async function tentarCarregarBanco() {
-  tentouCarregarEm = Date.now();
-  await carregarDoBanco(); atualizadoEm = Date.now(); carregouBanco = true; erroBanco = null;
+  try { await carregarDoBanco(); atualizadoEm = Date.now(); carregouBanco = true; erroBanco = null; pausaCarga = PAUSA_MIN_MS; }
+  catch (err) { proximaCarga = Date.now() + pausaCarga; pausaCarga = Math.min(pausaCarga * 2, PAUSA_MAX_MS); throw err; }
 }
 
 async function carregar() {
@@ -248,7 +273,7 @@ async function carregar() {
     try { await tentarCarregarBanco(); }
     catch (err) {
       erroBanco = (err as Error).message;
-      if (!PODE_ARQUIVO) { console.error(`[bi] Supabase lento na subida (${erroBanco}): continuo gravando no banco e tento carregar de novo.`); return; }
+      if (!PODE_ARQUIVO) { console.error(`[bi] Supabase lento na subida (${erroBanco}): continuo gravando no banco e tento carregar de novo depois de uma pausa.`); return; }
       console.error(`[bi] Supabase indisponível (${erroBanco}). Usando o arquivo local.`);
       USA_BANCO = false; PERSISTIR = PODE_ARQUIVO;
       if (PERSISTIR) memoria = [...(await lerArquivo()).slice(-MAX_MEMORIA), ...memoria];
@@ -268,17 +293,49 @@ const garantirCarga = () => (carregado ??= carregar());
 /** Começa a carregar em segundo plano (chamado quando alguém abre a V2 ou o BI): a tela de Conversas já encontra tudo pronto. */
 export function aquecerBI() { garantirCarga().catch(() => { /* tenta de novo quando a tela pedir */ }); }
 aoEvento(guardar);
-if (USA_BANCO) setInterval(() => { if (!USA_BANCO) return; sbApagar(TABELA, { t: `lt.${new Date(Date.now() - RETENCAO_MS).toISOString()}` }).catch(() => { /* higiene */ }); }, 24 * 3_600_000).unref();
 
-export async function eventosDaMemoria(desdeMs: number): Promise<Evento[]> {
-  await garantirCarga();
-  const precisa = fatiasAdiadas.filter((f) => f.ate > desdeMs);
-  if (precisa.length) { fatiasAdiadas = fatiasAdiadas.filter((f) => f.ate <= desdeMs); for (const f of precisa) f.iniciar(); }
-  await Promise.all(fatiasPendentes.filter((f) => f.ate > desdeMs).map((f) => f.p));
-  if (USA_BANCO && !carregouBanco && Date.now() - tentouCarregarEm > 30_000) await tentarCarregarBanco().catch((err) => { erroBanco = (err as Error).message; });
-  if (USA_BANCO && carregouBanco) await atualizar(); else if (!USA_BANCO) await recarregarSeMudou();
+/** O histórico do período não chegou a tempo (ou falhou e está na pausa): a rota responde 503 e a tela mantém o que já mostrava. */
+export class HistoricoCarregando extends Error {
+  constructor(m = 'Os dados das conversas ainda estão carregando. Tente de novo em alguns segundos.') { super(m); this.name = 'HistoricoCarregando'; }
+}
+/** Quanto um pedido espera o histórico antes de responder "carregando" (a leitura continua por trás). */
+const ESPERA_CARGA_MS = 12_000;
+function noPrazo<T>(p: Promise<T>, prazo: number): Promise<T> {
+  let relogio: ReturnType<typeof setTimeout> | undefined;
+  const limite = new Promise<never>((_, falha) => { relogio = setTimeout(() => falha(new HistoricoCarregando()), Math.max(0, prazo - Date.now())); });
+  return Promise.race([p, limite]).finally(() => clearTimeout(relogio));
+}
+
+export async function eventosDaMemoria(desdeMs: number, opc: { esperaMs?: number } = {}): Promise<Evento[]> {
+  const prazo = Date.now() + (opc.esperaMs ?? ESPERA_CARGA_MS);
+  const carga = garantirCarga();
+  waitUntil(carga.catch(() => { /* tratado abaixo */ }));
+  await noPrazo(carga, prazo);
+  if (USA_BANCO && !carregouBanco) {
+    if (!recarregando && Date.now() >= proximaCarga) {
+      recarregando = tentarCarregarBanco().catch((err) => { erroBanco = (err as Error).message; }).finally(() => { recarregando = null; });
+      waitUntil(recarregando);
+    }
+    if (recarregando) await noPrazo(recarregando, prazo).catch(() => { /* segue carregando por trás */ });
+    if (!carregouBanco) throw new HistoricoCarregando();
+  }
+  const agora = Date.now();
+  const precisa = fatiasAdiadas.filter((f) => f.ate > desdeMs && f.depoisDe <= agora);
+  if (precisa.length) { fatiasAdiadas = fatiasAdiadas.filter((f) => !precisa.includes(f)); for (const f of precisa) f.iniciar(); }
+  const faltando = fatiasPendentes.filter((f) => f.ate > desdeMs).map((f) => f.p);
+  if (faltando.length) { const todas = Promise.all(faltando); waitUntil(todas); await noPrazo(todas, prazo); }
+  // uma fatia do período falhou e está na pausa: o número sairia menor que o real
+  if (USA_BANCO && fatiasAdiadas.some((f) => f.ate > desdeMs)) throw new HistoricoCarregando('Parte do histórico ainda não carregou (o banco está lento). Tento de novo em instantes; os números de antes continuam na tela.');
+  if (USA_BANCO && carregouBanco) await noPrazo(atualizar(), prazo).catch(() => { /* fica a memória; os novos entram na próxima */ });
+  else if (!USA_BANCO) await recarregarSeMudou();
   const base = memoria.filter((e) => Date.parse(e.t) >= desdeMs);
   // eventos ainda a caminho do banco também contam (senão sumiriam por alguns segundos)
+  return USA_BANCO ? [...base, ...pendentes.filter((e) => Date.parse(e.t) >= desdeMs)] : base;
+}
+
+/** Só o que esta instância já tem na memória, sem ler nada do banco (para quem usa o BI como complemento, como o funil). */
+export function eventosJaCarregados(desdeMs: number): Evento[] {
+  const base = memoria.filter((e) => Date.parse(e.t) >= desdeMs);
   return USA_BANCO ? [...base, ...pendentes.filter((e) => Date.parse(e.t) >= desdeMs)] : base;
 }
 

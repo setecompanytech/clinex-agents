@@ -1,10 +1,10 @@
 import { buscarEventos, logsConfigurado, type Evento } from '../logs/vercel.js';
-import { estadoArmazem, eventosDaMemoria } from './armazem.js';
+import { estadoArmazem, eventosDaMemoria, eventosJaCarregados } from './armazem.js';
 import { analisar, construirConversas } from './analise.js';
 import { gerarDemo } from './demo.js';
 import { lerContatos } from '../lib/estado.js';
-import { sbLer, supabaseConfigurado } from '../lib/supabase.js';
-import { T_EVENTOS, type EventoAq } from '../aquisicao/campanhas.js';
+import { sbLerEmOrdem, supabaseConfigurado } from '../lib/supabase.js';
+import { T_EVENTOS } from '../aquisicao/campanhas.js';
 
 const HORA = 3_600_000;
 export const PERIODOS = { '24h': 24 * HORA, '7d': 7 * 24 * HORA, '30d': 30 * 24 * HORA } as const;
@@ -66,6 +66,11 @@ export async function montarBI(periodo: Periodo, fonte: Fonte, agora = Date.now(
  */
 /** TODAS as conversas do período (sem o corte de 500 do monitor), só com a situação final: usado pelo motivo do não agendamento do funil. */
 /** Conversas que terminaram a partir de `desdeMs` (o funil pede só o período dele, não os 30 dias: a carga do BI fica curta). */
+/** Como conversasDesde, mas só com o que esta instância já tem na memória: não lê o banco (o funil usa só para o motivo de quem
+ *  não agendou, e antes um funil de 30 dias obrigava a ler 30 dias de eventos do BI: caso real 09/12/2026, o banco travou). */
+export function conversasJaCarregadas(desdeMs: number, agora = Date.now()) {
+  return construirConversas(eventosJaCarregados(desdeMs - 12 * HORA), agora).filter((c) => c.fim >= desdeMs).map((c) => ({ id: c.id, status: c.status as string, estagio: c.estagio, etapa: c.etapaFinal, motivo: c.motivo }));
+}
 export async function conversasDesde(desdeMs: number, agora = Date.now()) {
   const r = await eventosReais(agora, agora - desdeMs, desdeMs - 12 * HORA);
   return construirConversas(r.todos, agora).filter((c) => c.fim >= desdeMs).map((c) => ({ id: c.id, status: c.status as string, estagio: c.estagio, etapa: c.etapaFinal, motivo: c.motivo }));
@@ -81,15 +86,27 @@ export async function conversasDoPeriodo(periodo: Periodo, agora = Date.now()) {
  * o webhook grava um lead "ads:" com o id do atendimento quando a 1ª mensagem chega com o referral da Meta.
  * Casa pelo atendimento; se não houver, pelo telefone com o lead registrado até 1 dia antes do início da conversa.
  */
+/**
+ * Leads de anúncio do período, só com o que o monitor usa (antes vinha o JSON inteiro de cada lead, com a última mensagem e as
+ * confirmações, a cada 30 s em cada aba aberta: caso real 09/12/2026, o banco ficou lento). Vale 1 min por instância.
+ */
+type LeadAnuncio = { id: number | string; t: string; atendimento: string | null; telefone: string | null; titulo: string | null };
+let anunciosLidos: { desde: number; em: number; linhas: LeadAnuncio[] } | null = null;
+async function leadsDeAnuncio(desde: number): Promise<LeadAnuncio[]> {
+  if (anunciosLidos && anunciosLidos.desde <= desde && Date.now() - anunciosLidos.em < 60_000) return anunciosLidos.linhas;
+  const linhas = await sbLerEmOrdem<LeadAnuncio>(T_EVENTOS, { filtro: { campanha: 'like.ads:*', etapa: 'eq.lead' }, desde: new Date(desde).toISOString(), select: 'id,t,atendimento,telefone,titulo:dados->>titulo', max: 5000, ritmo: { esperaMs: 15_000, tentativas: 1 } });
+  anunciosLidos = { desde, em: Date.now(), linhas };
+  return linhas;
+}
 async function anunciosDasConversas(lista: { id: string; inicio: number; fim: number; tel?: string }[], desde: number): Promise<Record<string, string>> {
   const out: Record<string, string> = {};
   if (!lista.length || !supabaseConfigurado()) return out;
   try {
-    const leads = await sbLer<EventoAq>(T_EVENTOS, { filtro: { campanha: 'like.ads:*', etapa: 'eq.lead', t: `gte.${new Date(desde - 2 * 86_400_000).toISOString()}` }, ordem: 'id', max: 5000 });
+    const leads = await leadsDeAnuncio(desde - 2 * 86_400_000);
     const tel8 = (t?: string | null) => String(t ?? '').replace(/\D/g, '').slice(-8);
     const porAt = new Map<string, string>(); const porTel = new Map<string, { t: number; titulo: string }[]>();
     for (const l of leads) {
-      const titulo = String((l.dados as { titulo?: string } | null)?.titulo ?? 'Anúncio');
+      const titulo = String(l.titulo ?? 'Anúncio');
       if (l.atendimento) porAt.set(l.atendimento, titulo);
       const k = tel8(l.telefone); if (k.length === 8) (porTel.get(k) ?? porTel.set(k, []).get(k)!).push({ t: Date.parse(l.t), titulo });
     }

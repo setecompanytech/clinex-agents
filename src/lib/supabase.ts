@@ -25,23 +25,30 @@ function detalheRede(e: unknown, u: URL): string {
 }
 
 type Param = string | number;
-async function pedir<T>(metodo: string, tabela: string, query: Record<string, Param> = {}, corpo?: unknown, extra: Record<string, string> = {}): Promise<T> {
+/**
+ * Prazo e tentativas de uma leitura. As pesadas (histórico do BI, leads do funil) esperam mais e NÃO repetem por tempo
+ * esgotado: o banco continua executando a consulta abandonada, e repetir só somava outra igual por cima (09/12/2026: com o
+ * banco lento, cada leitura virava três e o banco ficava mais lento ainda). Falha de rede continua repetindo.
+ */
+export type Ritmo = { esperaMs?: number; tentativas?: number };
+async function pedir<T>(metodo: string, tabela: string, query: Record<string, Param> = {}, corpo?: unknown, extra: Record<string, string> = {}, ritmo: Ritmo = {}): Promise<T> {
   const max = repetivel(metodo, extra) ? TENTATIVAS : 1;
+  const maxTempo = Math.min(max, ritmo.tentativas ?? TENTATIVAS);
   for (let n = 1; ; n++) {
-    try { return await pedirUma<T>(metodo, tabela, query, corpo, extra); }
+    try { return await pedirUma<T>(metodo, tabela, query, corpo, extra, ritmo.esperaMs ?? ESPERA_MS); }
     catch (e) {
-      if (n >= max || !(e instanceof SupabaseError) || (e.codigo !== 'rede' && e.codigo !== 'tempo')) throw e;
+      if (n >= max || !(e instanceof SupabaseError) || (e.codigo !== 'rede' && e.codigo !== 'tempo') || (e.codigo === 'tempo' && n >= maxTempo)) throw e;
       console.warn(`[supabase] ${e.message} — tentativa ${n}/${max}, repetindo`);
     }
   }
 }
 
-async function pedirUma<T>(metodo: string, tabela: string, query: Record<string, Param>, corpo: unknown, extra: Record<string, string>): Promise<T> {
+async function pedirUma<T>(metodo: string, tabela: string, query: Record<string, Param>, corpo: unknown, extra: Record<string, string>, esperaMs = ESPERA_MS): Promise<T> {
   if (!supabaseConfigurado()) throw new SupabaseError('config', 'SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY não estão configuradas no .env.');
   const u = new URL(`${url()}/rest/v1/${tabela}`);
   for (const [k, v] of Object.entries(query)) u.searchParams.set(k, String(v));
   const ctl = new AbortController();
-  const t = setTimeout(() => ctl.abort(), ESPERA_MS);
+  const t = setTimeout(() => ctl.abort(), esperaMs);
   try {
     const res = await fetch(u, {
       method: metodo, signal: ctl.signal,
@@ -81,11 +88,11 @@ export async function diagnosticarSupabase(tabelas: string[]) {
 }
 
 /** Lê a tabela inteira (ou o filtro) em páginas de 1000. `ordem` deve ser estável (ex.: "id"). */
-export async function sbLer<T = Record<string, unknown>>(tabela: string, opc: { filtro?: Record<string, string>; ordem?: string; max?: number; select?: string } = {}): Promise<T[]> {
+export async function sbLer<T = Record<string, unknown>>(tabela: string, opc: { filtro?: Record<string, string>; ordem?: string; max?: number; select?: string; ritmo?: Ritmo } = {}): Promise<T[]> {
   const todos: T[] = [];
   const max = opc.max ?? Infinity;
   for (let desde = 0; todos.length < max; desde += PAGINA) {
-    const lote = await pedir<T[]>('GET', tabela, { select: opc.select ?? '*', ...(opc.filtro ?? {}), ...(opc.ordem ? { order: opc.ordem } : {}), limit: Math.min(PAGINA, max - todos.length), offset: desde });
+    const lote = await pedir<T[]>('GET', tabela, { select: opc.select ?? '*', ...(opc.filtro ?? {}), ...(opc.ordem ? { order: opc.ordem } : {}), limit: Math.min(PAGINA, max - todos.length), offset: desde }, undefined, {}, opc.ritmo);
     todos.push(...lote);
     if (lote.length < PAGINA) break;
   }
@@ -95,14 +102,14 @@ export async function sbLer<T = Record<string, unknown>>(tabela: string, opc: { 
 /** Leitura grande em ordem de tempo SEM offset (paginação por chave: cada página começa no `t` em que a anterior parou).
  *  Com offset o Postgres refaz a varredura do começo a cada página (custo quadrático): com filtro e ~20 mil eventos/dia isso
  *  passava dos 8 s por página, repetia 3x e o BI levava 1-2 min para subir (caso real 05/12/2026). Exige as colunas `id` e `t`. */
-export async function sbLerEmOrdem<T extends { id: number | string; t: string }>(tabela: string, opc: { filtro?: Record<string, string>; desde: string; ate?: string; select?: string; max?: number }): Promise<T[]> {
+export async function sbLerEmOrdem<T extends { id: number | string; t: string }>(tabela: string, opc: { filtro?: Record<string, string>; desde: string; ate?: string; select?: string; max?: number; ritmo?: Ritmo }): Promise<T[]> {
   const todos: T[] = [];
   const max = opc.max ?? Infinity;
   let desde = opc.desde;
   let vistosNoCorte = new Set<string>(); // linhas com o mesmo `t` do corte já lidas (o próximo pedido usa gte e as traria de novo)
   for (;;) {
     const faixa = opc.ate ? `(t.gte."${desde}",t.lt."${opc.ate}")` : `(t.gte."${desde}")`;
-    const lote = await pedir<T[]>('GET', tabela, { select: opc.select ?? '*', ...(opc.filtro ?? {}), and: faixa, order: 't.asc,id.asc', limit: PAGINA });
+    const lote = await pedir<T[]>('GET', tabela, { select: opc.select ?? '*', ...(opc.filtro ?? {}), and: faixa, order: 't.asc,id.asc', limit: PAGINA }, undefined, {}, opc.ritmo);
     const novos = lote.filter((l) => !(l.t === desde && vistosNoCorte.has(String(l.id))));
     todos.push(...novos);
     if (lote.length < PAGINA || todos.length >= max) break;

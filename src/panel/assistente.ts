@@ -2,7 +2,7 @@ import { env } from '../lib/env.js';
 import { estadoAtivo } from '../lib/estado.js';
 import { flow, type FlowNode } from './flow.js';
 import { montarBI, type Periodo } from '../bi/fonte.js';
-import { estadoArmazem, eventosDaMemoria } from '../bi/armazem.js';
+import { estadoArmazem, eventosDaMemoria, eventosJaCarregados } from '../bi/armazem.js';
 import type { Evento } from '../logs/vercel.js';
 
 /**
@@ -168,7 +168,7 @@ async function responderPorRegras(pergunta: string): Promise<Resposta> {
 
   // --- logs / erros
   if (tem(/erro|falha|falhou|problema|log|ultimos eventos|recentes|deu ruim|quebrou/) && !tem(/o que acontece|se (o |a )?\w+ falhar|quando (o |a )?\w+ falha/)) {
-    const evs: Evento[] = (await eventosDaMemoria(Date.now() - 24 * 3_600_000)).sort((a, b) => String(b.t).localeCompare(String(a.t)));
+    const evs: Evento[] = (await eventosDaMemoria(Date.now() - 24 * 3_600_000).catch(() => eventosJaCarregados(Date.now() - 24 * 3_600_000))).sort((a, b) => String(b.t).localeCompare(String(a.t)));
     const prob = evs.filter((e) => e.ok === false || e.evt === 'erro' || e.gpt === 'falhou' || e.status === 'falhou');
     if (!evs.length) return r('Não há eventos registrados nas últimas 24 horas, então não há erros para mostrar. Quando a Amanda atender, cada consulta e resposta aparece nos logs.', [{ titulo: 'Abrir os logs', href: L.logs }]);
     const linhas = prob.slice(0, 5).map((e) => `• ${hora(e.t)} · ${e.evt}${typeof e.caminho === 'string' ? ` ${String(e.caminho).replace('/v1/agendamento/', '')}` : ''}: ${cortar(String(e.erro ?? e.mensagem ?? e.motivo ?? (e.status ? `status ${e.status}` : 'falha sem detalhe')), 100)}`);

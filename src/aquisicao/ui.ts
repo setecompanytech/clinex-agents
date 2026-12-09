@@ -133,7 +133,7 @@ const css = `
 .c-azul{color:#1d4ed8}.c-verde{color:#15803d}.c-verm{color:#b91c1c}
 [data-theme="dark"] .c-azul{color:#60a5fa}[data-theme="dark"] .c-verde{color:#4ade80}[data-theme="dark"] .c-verm{color:#f87171}
 .fn-total td{border-top:2px solid var(--line2)}
-#avisos{display:flex;flex-direction:column;gap:8px}#avisos:empty{display:none}#avisos .faixa{margin:0}
+#avisos{display:flex;flex-direction:column;gap:8px}#avisos:empty{display:none}#avisos .faixa{margin:0}#fn-aviso-atual:empty{display:none}#fn-aviso-atual .faixa{margin:0 0 12px}
 .meta{font-size:12.5px;color:var(--mut);margin-top:-8px}
 .fn-dot{display:inline-block;width:8px;height:8px;border-radius:50%;flex:none}
 .fn-nome b{display:block}.fn-nome small{color:var(--mut);font-size:12px}
@@ -188,6 +188,7 @@ const main = `
   </div>
   <div class="fn-meta-l"><div class="meta" id="meta" aria-live="polite"></div><div class="fn-vivo" id="fn-vivo"></div></div>
   <div id="avisos"></div>
+  <div id="fn-aviso-atual" aria-live="polite"></div>
   <div id="app-geral"></div>
   <div id="app"></div>
 </div></main>`;
@@ -227,8 +228,9 @@ function acharCampanha(id) { return (FN.d && FN.d.campanhas || []).filter(functi
 
 /* indicador de carregamento: na 1a carga um esqueleto da tela; com a tela já desenhada, um aviso flutuante "Atualizando…" */
 function textoCarga() { return PER.de === PER.ate ? (PER.de === ymdBelem(new Date()) ? 'Carregando o funil de hoje…' : 'Carregando o funil do dia…') : 'Carregando o funil do período…'; }
-function mostrarCarga(app) {
+function mostrarCarga(app, texto) {
   app.classList.add('carregando');
+  [].forEach.call(document.querySelectorAll('.fn-atualizando span:last-child'), function (x) { x.textContent = texto || 'Atualizando…'; });
   var temConteudo = [].some.call(app.children, function (c) { return !c.classList.contains('fn-load'); });
   if (!temConteudo) {
     if (!app.querySelector('.fn-load')) app.appendChild(h('div', { class: 'fn-load', role: 'status' }, [
@@ -237,7 +239,7 @@ function mostrarCarga(app) {
       h('div', { class: 'fn-sk fn-sk-g' }), h('div', { class: 'fn-sk fn-sk-t' }),
     ]));
   } else if (!document.querySelector('.fn-atualizando')) {
-    document.body.appendChild(h('div', { class: 'fn-atualizando', role: 'status' }, [h('span', { class: 'fn-spin' }), h('span', { text: 'Atualizando…' })]));
+    document.body.appendChild(h('div', { class: 'fn-atualizando', role: 'status' }, [h('span', { class: 'fn-spin' }), h('span', { text: texto || 'Atualizando…' })]));
   }
 }
 function tirarCarga(app) {
@@ -245,13 +247,14 @@ function tirarCarga(app) {
   [].forEach.call(document.querySelectorAll('.fn-atualizando'), function (x) { x.remove(); });
   [].forEach.call(app.querySelectorAll('.fn-load'), function (x) { x.remove(); });
 }
+var SEQ_CAMP = 0;
 function carregar() {
-  var meta = document.getElementById('meta'), app = document.getElementById('app');
-  meta.textContent = ''; mostrarCarga(app);
+  var meta = document.getElementById('meta'), app = document.getElementById('app'), seq = ++SEQ_CAMP;
+  mostrarCarga(app, textoCarga());
   return api('GET', '/painel/receptivo/funil/dados.json?' + qsPeriodo())
-    .then(function (d) { FN.d = d; tirarCarga(app); if (VIVO_VISAO() === 'site') desenharSite(); else desenhar(); })
-    .catch(function (e) { meta.textContent = 'Não consegui carregar: ' + e.message; })
-    .then(function () { tirarCarga(app); });
+    .then(function (d) { if (seq !== SEQ_CAMP) return; FN.d = d; tirarCarga(app); if (VIVO_VISAO() === 'site') desenharSite(); else desenhar(); })
+    .catch(function (e) { if (seq !== SEQ_CAMP) return; if (FN.d) aviso('Não consegui atualizar agora: ' + e.message + '. Os números na tela são da última atualização.', 'erro'); else meta.textContent = 'Não consegui carregar: ' + e.message; })
+    .then(function () { if (seq === SEQ_CAMP) tirarCarga(app); });
 }
 
 /* ------------------------------------------------------------------ lista */
@@ -559,7 +562,7 @@ function resumoCanais(leads) {
 }
 
 /* ------------------------------------------------------------------ AO VIVO: atualiza sozinho e toca um sininho quando entra agendamento novo */
-var VIVO = { conhecidos: null, chavePeriodo: '', som: true, ctx: null, carregando: false };
+var VIVO = { conhecidos: null, chavePeriodo: '', som: true, ctx: null, carregando: false, seq: 0, nova: null };
 try { VIVO.som = localStorage.getItem('fn-som') !== 'nao'; } catch (e) {}
 /* o navegador só deixa tocar som depois de um clique na página: o 1º clique libera o áudio */
 document.addEventListener('pointerdown', function () { try { if (!VIVO.ctx) VIVO.ctx = new (window.AudioContext || window.webkitAudioContext)(); if (VIVO.ctx.state === 'suspended') VIVO.ctx.resume(); } catch (e) {} }, { once: false, passive: true });
@@ -605,16 +608,54 @@ function marcarVivo(d) {
   el.appendChild(h('span', { text: 'Ao vivo · atualizado às ' + qHora(d.geradoEm) }));
   el.appendChild(h('button', { type: 'button', class: 'fn-som', title: VIVO.som ? 'Desligar o som de novo agendamento' : 'Ligar o som de novo agendamento', 'aria-pressed': VIVO.som ? 'true' : 'false', text: VIVO.som ? '🔔 som ligado' : '🔕 som desligado', onclick: function () { VIVO.som = !VIVO.som; try { localStorage.setItem('fn-som', VIVO.som ? 'sim' : 'nao'); } catch (e) {} if (VIVO.som) sininho(); marcarVivo(d); } }));
 }
+var CACHE_GERAL = 'fn-geral-v1';
+function lerCacheGeral(chave) { try { var c = JSON.parse(localStorage.getItem(CACHE_GERAL) || '{}'); return c[chave] || null; } catch (e) { return null; } }
+function gravarCacheGeral(chave, d) {
+  try {
+    var c = JSON.parse(localStorage.getItem(CACHE_GERAL) || '{}');
+    c[chave] = { em: Date.now(), d: d };
+    Object.keys(c).sort(function (a, b) { return c[b].em - c[a].em; }).slice(3).forEach(function (k) { delete c[k]; });
+    var txt = JSON.stringify(c);
+    if (txt.length > 1200000) { var so = {}; so[chave] = c[chave]; txt = JSON.stringify(so); }
+    if (txt.length <= 1200000) localStorage.setItem(CACHE_GERAL, txt); else localStorage.removeItem(CACHE_GERAL);
+  } catch (e) {}
+}
+function chaveGer(d) { return d ? d.desde + '|' + d.ate : ''; }
+function avisoAtual(txt) {
+  var el = document.getElementById('fn-aviso-atual'); if (!el) return;
+  limpar(el);
+  if (txt) el.appendChild(h('div', { class: 'faixa' }, [ico('alert', 16), h('span', { text: txt })]));
+}
 function carregarGeral(silencioso) {
   var meta = document.getElementById('meta'), app = document.getElementById('app-geral');
-  if (VIVO.carregando) return Promise.resolve();
-  VIVO.carregando = true;
-  if (!silencioso) { meta.textContent = ''; mostrarCarga(app); }
+  // a atualização automática não atropela um pedido em andamento; o pedido do usuário sempre vale (o anterior é ignorado)
+  if (silencioso && VIVO.carregando) return Promise.resolve();
+  var seq = ++VIVO.seq, chave = PER.de + '|' + PER.ate;
+  VIVO.carregando = true; clearTimeout(VIVO.nova);
+  if (!silencioso) {
+    var c = lerCacheGeral(chave);
+    if (chaveGer(GER.d) !== chave) {
+      avisoAtual('');
+      if (c) { GER.d = c.d; desenharGeral(); marcarVivo(c.d); } else { limpar(app); meta.textContent = ''; }
+    }
+    mostrarCarga(app, textoCarga());
+  }
   var y = window.scrollY;
   return api('GET', '/painel/receptivo/funil/geral.json?' + qsPeriodo())
-    .then(function (d) { GER.d = d; tirarCarga(app); desenharGeral(); marcarVivo(d); avisarNovos(d); if (silencioso) window.scrollTo(0, y); })
-    .catch(function (e) { if (!silencioso) meta.textContent = 'Não consegui carregar: ' + e.message; })
-    .then(function () { VIVO.carregando = false; if (!silencioso) tirarCarga(app); });
+    .then(function (d) {
+      if (seq !== VIVO.seq) return;
+      GER.d = d; gravarCacheGeral(chave, d); tirarCarga(app); desenharGeral(); marcarVivo(d); avisarNovos(d);
+      if (silencioso) window.scrollTo(0, y);
+    })
+    .catch(function (e) {
+      if (seq !== VIVO.seq) return;
+      tirarCarga(app);
+      if (chaveGer(GER.d) === chave) { avisoAtual('Não consegui atualizar agora (' + e.message + '). Os números abaixo são da última atualização; tento de novo em 30 s.'); return; }
+      meta.textContent = '';
+      limpar(app).appendChild(h('div', { class: 'faixa' }, [ico('alert', 16), h('span', { text: 'O banco de dados está lento e o funil ainda não carregou (' + e.message + '). Tento de novo sozinho em 15 s.' })]));
+      VIVO.nova = setTimeout(function () { if (VIVO_VISAO() === 'geral') carregarGeral(); }, 15000);
+    })
+    .then(function () { if (seq === VIVO.seq) { VIVO.carregando = false; tirarCarga(app); } });
 }
 /* a cada 30 s, só com a aba visível, na visão geral e sem nenhuma lista aberta */
 setInterval(function () {
@@ -627,6 +668,7 @@ function desenharGeral() {
   var d = GER.d, app = limpar(document.getElementById('app-geral')), meta = document.getElementById('meta');
   if (d.aviso) { app.appendChild(h('div', { class: 'faixa' }, [ico('alert', 16), h('span', { text: 'O painel está sem o Supabase configurado.' })])); meta.textContent = ''; return; }
   meta.textContent = textoPeriodo(d.desde, d.ate) + ' · cada etapa conta no dia em que aconteceu · atualizado às ' + qHora(d.geradoEm);
+  avisoAtual(d.avisoAtualizacao || '');
   meta.title = 'Mensagem no dia em que chegou, agendamento no dia em que foi agendado, pagamento no dia do pagamento, consulta no dia da consulta.';
   // o aviso de "consulta completa do Clinilink não respondeu" não aparece mais na tela (pedido em 05/12): o funil usa o caminho alternativo
   // em silêncio; o motivo continua em d.avisoClinilink para diagnóstico.

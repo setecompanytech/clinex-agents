@@ -1,5 +1,6 @@
 import { timingSafeEqual } from 'node:crypto';
 import { Router } from 'express';
+import { limparEventosAntigos } from '../bi/armazem.js';
 import { atualizarLeadsDoBanco, bancoFora, estado, pronto, tentarVoltarAoBanco } from './banco.js';
 import { clinilinkConfigurado } from './clinilink.js';
 import { esvaziar } from './persistencia.js';
@@ -36,6 +37,8 @@ cron.get('/crm', (req, res, next) => {
   if (!igual(String(req.headers.authorization ?? ''), `Bearer ${segredo}`)) return void res.status(401).json({ erro: 'auth' });
   if (!clinilinkConfigurado()) return void res.status(503).json({ erro: 'clinilink', mensagem: 'CRM_CLINILINK_API_KEY não está configurada.' });
   (async () => {
+    // retenção do BI (90 dias), fora do horário de atendimento; antes cada instância nova apagava na subida
+    await limparEventosAntigos().catch((e) => console.error('[cron] limpeza do BI falhou:', (e as Error).message));
     await pronto();
     await tentarVoltarAoBanco();
     await atualizarLeadsDoBanco(); // a rotina (e as automações dos funis) parte do que o banco tem agora, não da memória desta instância

@@ -1980,7 +1980,8 @@ function viewVisao(){
   <p class="note">Fontes: conversas da Amanda (BI do receptivo) e funil dos anúncios (Clinilink). Investimento e custo vêm das campanhas cadastradas em Funil de aquisição > Por campanha (valor investido e anúncios vinculados). Avisos técnicos (integrações, créditos, erros) ficam em Configurações.</p>`}
 
 /* ---------- Canais · submenu e Conversas ---------- */
-const SUBS=[['visao','Visão geral aquisição'],['conversas','Conversas'],['funil','Funil de aquisição'],['fluxo','IA de atendimento'],['logs','Logs']];
+/* 09/12/2026: 'IA de atendimento' (fluxo) fora do menu por enquanto, a pedido do usuário; o endereço antigo cai na visão geral */
+const SUBS=[['visao','Visão geral aquisição'],['conversas','Conversas'],['funil','Funil de aquisição'],['logs','Logs']];
 const CST={ag:['Agendou','r'],eq:['Foi para a equipe','w'],par:['Parou sem agendar','n'],and:['Em andamento','b']};
 const STMAP={agendada:'ag',transferida:'eq',abandonada:'par',finalizada:'par',andamento:'and'};
 const fone=t=>{const d=String(t||'').replace(/[^0-9]/g,'').replace(/^55(?=[0-9]{10,11}$)/,'');return d.length===11?'('+d.slice(0,2)+') '+d.slice(2,7)+'-'+d.slice(7):d.length===10?'('+d.slice(0,2)+') '+d.slice(2,6)+'-'+d.slice(6):(t||'')};
@@ -2163,7 +2164,7 @@ function mixC(el,lab,v1,v2){cjSetup();const c=cv('--rec'),w=cv('--wa'),mut=cv('-
 function viewTrafego(){return`<div style="display:flex;gap:12px;align-items:center"><button class="ibtn burger" data-burger aria-label="Abrir menu">${ico('menu')}</button><div class="crumb">Aquisição de clientes <span>/</span> <b>Automações de tráfego</b></div></div><div id="trafSlot"></div>`}
 function trafMontar(){const el=document.getElementById('trafSlot');if(!el)return;if(window.CLX_TRAFEGO)return window.CLX_TRAFEGO.montar(el,{toast});if(trafMontar.s)return;trafMontar.s=1;
   const sc=document.createElement('script');sc.src='/painel/receptivo/trafego/app.js';sc.onload=trafMontar;sc.onerror=()=>{trafMontar.s=0;const e2=document.getElementById('trafSlot');if(e2)e2.innerHTML='<section class="card"><h3>Não consegui abrir as automações</h3><p class="sub">Confira se o seu usuário tem acesso à aquisição de clientes e tente de novo.</p></section>'};document.head.appendChild(sc)}
-function viewCanais(){return S.sub==='trafego'?viewVisao():S.sub==='conversas'?viewConversas():S.sub==='visao'?viewVisao():S.sub==='funil'?viewFunil():S.sub==='fluxo'?viewIA():S.sub==='logs'?viewLogs():viewSoon((SUBS.find(x=>x[0]===S.sub)||[0,''])[1])}
+function viewCanais(){return S.sub==='trafego'?viewVisao():S.sub==='conversas'?viewConversas():S.sub==='visao'?viewVisao():S.sub==='funil'?viewFunil():S.sub==='fluxo'?viewVisao():S.sub==='logs'?viewLogs():viewSoon((SUBS.find(x=>x[0]===S.sub)||[0,''])[1])}
 
 function paint(){if(S.view==='crm')return;INST.forEach(c=>{try{c.destroy()}catch(_){}});INST=[];CH=[];const p=$('#page');
   cpGuardar();p.innerHTML=S.view==='home'?viewHome():S.view==='canais'?viewCanais():viewUsuariosReal();posFun();trafMontar();

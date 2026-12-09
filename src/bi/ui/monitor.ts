@@ -43,6 +43,17 @@ const css = `${cssBi}
 .fx-sel-cab h3{margin:0;font:800 14px "Segoe UI",system-ui}
 .mon-tel{color:var(--mut);font-size:12px;display:block}
 .fx details{margin-top:10px}.fx summary{cursor:pointer;color:var(--mut);font-size:12.5px}
+.mon-carga{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;color:var(--ink2,var(--ink))}.mon-carga[hidden]{display:none}
+.mon-spin{width:14px;height:14px;border-radius:50%;border:2px solid color-mix(in srgb,var(--acc) 25%,transparent);border-top-color:var(--acc);animation:monspin .8s linear infinite;flex:none}
+@keyframes monspin{to{transform:rotate(360deg)}}
+#app.mon-carregando{pointer-events:none}#app.mon-carregando>*{opacity:.45;transition:opacity .2s}
+.btn.mon-ocupado{opacity:.75;pointer-events:none}
+.mon-sk{border-radius:16px;border:1px solid var(--line);background:linear-gradient(100deg,var(--card) 30%,var(--line) 50%,var(--card) 70%);background-size:300% 100%;animation:monsk 1.3s ease-in-out infinite}
+@keyframes monsk{0%{background-position:100% 0}100%{background-position:0 0}}
+.mon-sk-res{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));gap:12px;margin-bottom:14px}.mon-sk-res .mon-sk{height:92px}
+.mon-sk-g{height:220px;margin-bottom:14px}.mon-sk-t{height:320px}
+#mon-aviso:empty{display:none}#mon-aviso .faixa{margin:0 0 12px}
+@media (prefers-reduced-motion:reduce){.mon-spin,.mon-sk{animation:none}}
 `;
 
 const main = `
@@ -55,10 +66,12 @@ const main = `
         <button type="button" data-periodo="7d" aria-pressed="false">7 dias</button>
         <button type="button" data-periodo="30d" aria-pressed="false">30 dias</button>
       </div>
+      <span class="mon-carga" id="mon-carga" role="status" hidden><span class="mon-spin" aria-hidden="true"></span><span>Carregando…</span></span>
       <button class="btn" id="btn-atualizar" type="button">Atualizar</button>
     </div>
   </header>
   <div class="meta" id="meta" aria-live="polite">Carregando…</div>
+  <div id="mon-aviso" aria-live="polite"></div>
   <div id="avisos"></div>
   <div id="app"></div>
 </div></main>`;
@@ -296,6 +309,7 @@ function desenharMon() {
   var d = MON.dados; var raiz = document.getElementById('app'); raiz.textContent = '';
   var meta = document.getElementById('meta');
   meta.textContent = 'Atualizado às ' + fmtHora(d.geradoEm) + ' · ' + (d.origens || []).join(' + ') + ' · atualiza sozinho a cada 30 s';
+  avisoMon('');
   var avisos = document.getElementById('avisos'); avisos.textContent = '';
   (d.avisos || []).forEach(function (a) { avisos.appendChild(h('div', { class: 'faixa' }, [chip('atencao', 'Atenção'), a])); });
   var cs = (d.conversas || []).filter(function (c) { return MON.motor === 'anuncios' ? !!c.anuncio : (c.motor || 'roteiro') === 'ia'; });
@@ -347,17 +361,62 @@ function desenharMon() {
   }
   desenharTabela();
 }
-function carregarMon() {
-  var meta = document.getElementById('meta');
-  return fetch('/painel/receptivo/bi/conversas.json?periodo=' + MON.periodo, { credentials: 'same-origin', cache: 'no-store' })
-    .then(function (r) { if (!r.ok) throw new Error('O servidor respondeu ' + r.status); return r.json(); })
-    .then(function (d) { MON.dados = d; desenharMon(); })
-    .catch(function (e) { meta.textContent = 'Não consegui carregar as conversas: ' + e.message; });
+var CARGA_MON = { seq: 0, ativo: false, nova: null, cache: {} };
+function nomePeriodoMon(p) { return p === '24h' ? 'as últimas 24 h' : p === '7d' ? 'os últimos 7 dias' : 'os últimos 30 dias'; }
+function avisoMon(txt) {
+  var el = document.getElementById('mon-aviso'); if (!el) return;
+  el.textContent = '';
+  if (txt) el.appendChild(h('div', { class: 'faixa' }, [chip('atencao', 'Atenção'), txt]));
+}
+function marcarCargaMon(on) {
+  var app = document.getElementById('app'), bt = document.getElementById('btn-atualizar'), ind = document.getElementById('mon-carga');
+  app.classList.toggle('mon-carregando', on && !!MON.dados);
+  if (bt) { bt.classList.toggle('mon-ocupado', on); bt.textContent = on ? 'Atualizando…' : 'Atualizar'; bt.setAttribute('aria-busy', on ? 'true' : 'false'); }
+  if (ind) { ind.hidden = !on; ind.lastChild.textContent = 'Carregando ' + nomePeriodoMon(MON.periodo) + '…'; }
+}
+function esqueletoMon() {
+  var raiz = document.getElementById('app'); raiz.textContent = '';
+  raiz.appendChild(h('div', { class: 'mon-sk-res', 'aria-hidden': 'true' }, [h('div', { class: 'mon-sk' }), h('div', { class: 'mon-sk' }), h('div', { class: 'mon-sk' }), h('div', { class: 'mon-sk' })]));
+  raiz.appendChild(h('div', { class: 'mon-sk mon-sk-g', 'aria-hidden': 'true' }));
+  raiz.appendChild(h('div', { class: 'mon-sk mon-sk-t', 'aria-hidden': 'true' }));
+}
+function carregarMon(automatico) {
+  if (automatico === true && CARGA_MON.ativo) return Promise.resolve();
+  var meta = document.getElementById('meta'), periodo = MON.periodo, seq = ++CARGA_MON.seq;
+  clearTimeout(CARGA_MON.nova); CARGA_MON.ativo = true;
+  if (automatico !== true && MON.dadosPeriodo !== periodo) {
+    // trocou o período: o que já foi visto nesta sessão aparece na hora; senão, esqueleto
+    var c = CARGA_MON.cache[periodo];
+    if (c) { MON.dados = c; MON.dadosPeriodo = periodo; desenharMon(); }
+    else { MON.dados = null; MON.dadosPeriodo = null; avisoMon(''); esqueletoMon(); meta.textContent = 'Carregando ' + nomePeriodoMon(periodo) + '…'; }
+  }
+  if (automatico !== true || !MON.dados) marcarCargaMon(true);
+  return fetch('/painel/receptivo/bi/conversas.json?periodo=' + periodo, { credentials: 'same-origin', cache: 'no-store' })
+    .then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        if (r.status === 503 && j.erro === 'carregando') { var e = new Error(j.mensagem || 'Os dados ainda estão carregando.'); e.carregando = true; throw e; }
+        if (!r.ok) throw new Error(j.mensagem || j.erro || ('O servidor respondeu ' + r.status));
+        return j;
+      });
+    })
+    .then(function (d) {
+      if (seq !== CARGA_MON.seq) return;
+      MON.dados = d; MON.dadosPeriodo = periodo; CARGA_MON.cache[periodo] = d; desenharMon();
+    })
+    .catch(function (e) {
+      if (seq !== CARGA_MON.seq) return;
+      var tem = !!MON.dados && MON.dadosPeriodo === periodo;
+      if (tem) avisoMon((e.carregando ? 'Os dados novos ainda estão chegando do banco' : 'Não consegui atualizar agora (' + e.message + ')') + '. Os números abaixo são da última atualização; tento de novo sozinho.');
+      else meta.textContent = e.carregando ? 'Carregando ' + nomePeriodoMon(periodo) + '… o histórico ainda está chegando do banco, tento de novo sozinho.' : 'Não consegui carregar as conversas (' + e.message + '). Tento de novo em instantes.';
+      CARGA_MON.nova = setTimeout(function () { carregarMon(tem); }, e.carregando ? 8000 : 20000);
+      return tem ? null : 'segue';
+    })
+    .then(function (x) { if (seq === CARGA_MON.seq) { CARGA_MON.ativo = false; if (x !== 'segue') marcarCargaMon(false); } });
 }
 function marcarPeriodo() { document.querySelectorAll('[data-periodo]').forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-periodo') === MON.periodo ? 'true' : 'false'); }); }
 document.querySelectorAll('[data-periodo]').forEach(function (b) { b.addEventListener('click', function () { MON.periodo = b.getAttribute('data-periodo'); gravarLS('mon-periodo', MON.periodo); marcarPeriodo(); carregarMon(); }); });
-document.getElementById('btn-atualizar').addEventListener('click', carregarMon);
+document.getElementById('btn-atualizar').addEventListener('click', function () { carregarMon(); });
 marcarPeriodo();
 carregarMon();
-setInterval(function () { if (document.visibilityState === 'visible' && !gavetaMon) carregarMon(); }, 30000);
+setInterval(function () { if (document.visibilityState === 'visible' && !gavetaMon) carregarMon(true); }, 30000);
 `;

@@ -1,4 +1,4 @@
-import { aquecerBI, ultimaCarga } from './armazem.js';
+import { aquecerBI, HistoricoCarregando, ultimaCarga } from './armazem.js';
 import { Router } from 'express';
 import { exigirModulo, painelAuth } from '../lib/painel-auth.js';
 import { montarBI, montarMonitor, PERIODOS, temposBI, type Fonte, type Periodo } from './fonte.js';
@@ -49,10 +49,16 @@ router.get('/conversas.json', async (req, res) => {
     res.setHeader('Server-Timing', Object.entries(temposBI).map(([k, v]) => `${k};dur=${v}`).join(', ')); res.setHeader('X-BI-Carga', JSON.stringify(ultimaCarga));
     res.json(corpo);
   } catch (e) {
+    if (e instanceof HistoricoCarregando) return void carregando(res, e);
     console.error('[bi] falha ao montar o monitor:', (e as Error).message);
     res.status(500).json({ erro: 'Falha ao montar a lista de conversas.' });
   }
 });
+/** Histórico ainda a caminho: 503 com aviso; a tela mantém os números que já mostrava e pede de novo (nunca mostra zero). */
+function carregando(res: import('express').Response, e: Error) {
+  res.setHeader('Retry-After', '10'); res.setHeader('X-BI-Carga', JSON.stringify(ultimaCarga));
+  res.status(503).json({ erro: 'carregando', mensagem: e.message });
+}
 
 router.get('/dados.json', async (req, res) => {
   const periodo = (String(req.query.periodo) in PERIODOS ? String(req.query.periodo) : '7d') as Periodo;
@@ -63,6 +69,7 @@ router.get('/dados.json', async (req, res) => {
     res.setHeader('Server-Timing', Object.entries(temposBI).map(([k, v]) => `${k};dur=${v}`).join(', ')); res.setHeader('X-BI-Carga', JSON.stringify(ultimaCarga));
     res.json(corpo);
   } catch (e) {
+    if (e instanceof HistoricoCarregando) return void carregando(res, e);
     console.error('[bi] falha ao montar os dados:', (e as Error).message);
     res.status(500).json({ erro: 'Falha ao montar o BI.' });
   }

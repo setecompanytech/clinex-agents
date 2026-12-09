@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { exigirModulo, painelAuth } from '../lib/painel-auth.js';
 import { buscarEventos, logsConfigurado, type Evento } from './vercel.js';
-import { eventosDaMemoria, estadoArmazem } from '../bi/armazem.js';
+import { eventosDaMemoria, eventosJaCarregados, estadoArmazem } from '../bi/armazem.js';
 import { DS_CSP, paginaModulo } from '../ui/ds.js';
 import { clientJs } from './client.js';
 
@@ -45,7 +45,7 @@ router.get('/data.json', async (req, res) => {
   const min = Math.min(Math.max(Number.isFinite(pedido) ? pedido : 60, 5), 24 * 60);
   const desde = Date.now() - min * 60_000;
   const arm = estadoArmazem();
-  let eventos: Evento[] = await eventosDaMemoria(desde);
+  let eventos: Evento[] = await eventosDaMemoria(desde).catch(() => eventosJaCarregados(desde)); // banco lento: o que esta instância já tem
   let fonte = arm.destino === 'supabase' ? 'Supabase' : arm.destino === 'arquivo' ? 'arquivo local' : 'memória do servidor';
   let erro: string | undefined = arm.erro ?? undefined;
   if (logsConfigurado()) {
