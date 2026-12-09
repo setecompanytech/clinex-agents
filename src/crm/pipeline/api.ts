@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { Router } from 'express';
 import { estado, salvar } from '../banco.js';
-import { clinilinkConfigurado } from '../clinilink.js';
+import { ClinilinkError, clinilinkConfigurado } from '../clinilink.js';
+import { conferirNoClinilink, POR_CONFERENCIA } from './conferencia-clinilink.js';
 import { aplicarAutomacoes, atrasado, diaBRT, diasNaEtapa, diffDia, estrelas, funisPadrao, moverCard, recortar, somaDia, validarAutomacoes, validarConfig, valorExibido, visiveis, type FiltroPor, type Recorte } from './regras.js';
 import { sincronizar } from './ingestao.js';
 import { leadsDosOrcamentos } from '../leadsOrcamento.js';
@@ -189,6 +190,27 @@ pipelines.post('/:id/cards/:cardId/mover', (req, res) => {
   alinharCardsELeads(estado, new Date()); // o lead desse orçamento acompanha o card
   atribuirResponsaveis(estado); // e o responsável é quem movimentou primeiro
   salvar(); res.json(dto(a, f, new Date()));
+});
+// Conferência da coluna Em aberto no Clinilink: a leitura não move nada; a aplicação move só os cards pedidos, um a um, para a coluna
+// escolhida (quem confere decide o destino), e só se o card ainda estiver em Em aberto. Não manda mensagem a paciente.
+pipelines.get('/:id/conferir-clinilink', (req, res, next) => {
+  conferirNoClinilink(P(), achar(req.params.id), new Date())
+    .then((r) => res.json(r))
+    .catch((e) => (e instanceof ClinilinkError ? res.status(502).json({ erro: 'clinilink', mensagem: e.message }) : next(e)));
+});
+pipelines.post('/:id/conferir-clinilink/aplicar', (req, res) => {
+  const f = achar(req.params.id); const agora = new Date(); const t = f.stages[0];
+  const pedido = (Array.isArray(req.body?.mover) ? req.body.mover : []).slice(0, 500) as { cardId?: unknown; stageId?: unknown }[];
+  const movidos: string[] = []; const recusados: { cardId: string; motivo: string }[] = [];
+  for (const m of pedido) {
+    const cardId = String(m?.cardId ?? '');
+    const a = P().atribuicoes.find((x) => x.funilId === f.id && x.cardId === cardId && x.caseStatus !== 'removido');
+    if (!a) { recusados.push({ cardId, motivo: 'Card não encontrado neste funil.' }); continue; }
+    if (a.stageId !== t.id) { recusados.push({ cardId, motivo: 'O card já saiu de Em aberto.' }); continue; }
+    try { if (moverCard(a, f, String(m?.stageId ?? ''), agora, { por: POR_CONFERENCIA, manual: false })) movidos.push(cardId); } catch (e) { recusados.push({ cardId, motivo: (e as Error).message }); }
+  }
+  if (movidos.length) { alinharCardsELeads(estado, agora); salvar(); } // o lead de cada orçamento acompanha o card
+  res.json({ movidos: movidos.length, cardIds: movidos, recusados });
 });
 pipelines.post('/:id/cards/:cardId/remover', (req, res) => {
   const f = achar(req.params.id); const a = atrib(f.id, req.params.cardId);
