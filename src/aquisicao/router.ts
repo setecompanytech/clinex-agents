@@ -7,11 +7,13 @@ import { montarFunil } from './funil.js';
 import { custosDasCampanhas, limparCacheCustos } from './custos.js';
 import { importarConversasDeAnuncio, montarFunilGeral, sincronizarConfirmacoes, temposFunil } from './geral.js';
 import { funilClienteJs, funilEmbedJs, paginaFunil, paginaFunilEmbutida } from './ui.js';
+import { lerInvestimentos, salvarInvestimentos, validarInvest } from './investimentos.js';
 
 /**
  * Painel > Agente receptivo > Funil de aquisição (/painel/receptivo/funil).
  *   /              a tela              /app.js        o comportamento
  *   /dados.json    campanhas + funil   POST /campanhas, PUT /campanhas/:id
+ *   /investimentos.json, PUT /investimentos   valor usado de cada anúncio (tabela Performance dos anúncios)
  */
 const router = Router();
 router.use(painelAuth, exigirModulo('agente'), exigirEscrita);
@@ -148,6 +150,21 @@ router.put('/campanhas/:id', async (req, res) => {
     await salvarCampanha(c); limparCacheCustos();
     res.json({ ok: true, campanha: c });
   } catch (e) { res.status(500).json({ erro: 'gravar', mensagem: `Não consegui salvar: ${(e as Error).message}` }); }
+});
+
+// investimento (valor usado) de cada anúncio, informado pela equipe; a tabela "Performance dos anúncios" calcula custo e retorno
+router.get('/investimentos.json', async (_req, res) => {
+  if (!supabaseConfigurado()) return res.json({ aviso: 'semBanco', itens: [], atualizadoEm: null, por: null });
+  try { res.json(await lerInvestimentos()); }
+  catch (e) { res.status(503).json({ erro: 'ler', mensagem: `Não consegui ler o investimento agora: ${(e as Error).message}` }); }
+});
+router.put('/investimentos', async (req, res) => {
+  if (!supabaseConfigurado()) return res.status(503).json({ erro: 'semBanco', mensagem: 'O painel está sem o banco configurado.' });
+  const hoje = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Belem' }).format(new Date());
+  const p = validarInvest((req.body ?? {}) as Record<string, unknown>, hoje);
+  if (typeof p === 'string') return res.status(400).json({ erro: 'campo', mensagem: p });
+  try { res.json({ ok: true, ...(await salvarInvestimentos(p, req.sessao?.nome ?? 'painel')) }); }
+  catch (e) { res.status(500).json({ erro: 'gravar', mensagem: `Não consegui salvar o investimento: ${(e as Error).message}` }); }
 });
 
 export default router;

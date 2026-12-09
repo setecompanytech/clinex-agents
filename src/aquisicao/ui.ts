@@ -1,4 +1,5 @@
 import { paginaModulo } from '../ui/ds.js';
+import { performanceCss, performanceJs } from './ui-performance.js';
 
 // Tela do Funil de aquisição (Agente receptivo). Usa os helpers globais do design system (h, ico, modal, barras, kpi2...).
 // REGRAS: dentro dos textos não usar crases nem "dollar-chave" (são template literals).
@@ -193,10 +194,10 @@ const main = `
   <div id="app"></div>
 </div></main>`;
 
-export const paginaFunil = paginaModulo({ titulo: 'Funil de aquisição', modulo: 'receptivo', ativo: 'funil', main, css, scripts: ['/painel/receptivo/funil/app.js'] });
+export const paginaFunil = paginaModulo({ titulo: 'Funil de aquisição', modulo: 'receptivo', ativo: 'funil', main, css: css + performanceCss, scripts: ['/painel/receptivo/funil/app.js'] });
 /** A mesma tela dentro do CRM V2 (Canais de aquisição > Funil de aquisição): sem o menu lateral e o topo do painel, tema vindo da V2. */
 export const paginaFunilEmbutida = paginaModulo({ titulo: 'Funil de aquisição', modulo: 'receptivo', ativo: 'funil', main, agente: false, bodyClass: 'emb',
-  css: css + '.app{display:block}.side,.topo{display:none!important}body::before,body::after{display:none!important}html,body,.app,.corpo,main{background:transparent!important;background-image:none!important}', scripts: ['/painel/receptivo/funil/embed.js', '/painel/receptivo/funil/app.js'] });
+  css: css + performanceCss + '.app{display:block}.side,.topo{display:none!important}body::before,body::after{display:none!important}html,body,.app,.corpo,main{background:transparent!important;background-image:none!important}', scripts: ['/painel/receptivo/funil/embed.js', '/painel/receptivo/funil/app.js'] });
 export const funilEmbedJs = "(function(){function ap(t){document.documentElement.setAttribute('data-theme',t)}var m=/[?&]tema=(dark|light)/.exec(location.search);if(m){ap(m[1]);document.addEventListener('DOMContentLoaded',function(){ap(m[1])})}window.addEventListener('message',function(e){if(e.origin===location.origin&&e.data&&e.data.clinexEmbed==='tema')ap(e.data.dark?'dark':'light')});var ab=false;function av(m){try{parent.postMessage(m,location.origin)}catch(e){}}document.addEventListener('DOMContentLoaded',function(){new MutationObserver(function(){var a=!!document.querySelector('.m-fundo,.gaveta-fundo');if(a!==ab){ab=a;av({clinexEmbed:'modal',aberto:a})}}).observe(document.body,{childList:true,subtree:true});var ul=0;function alt(){var x=Math.ceil(document.documentElement.scrollHeight);if(Math.abs(x-ul)>4){ul=x;av({clinexEmbed:'altura',h:x})}}new ResizeObserver(alt).observe(document.body);alt()});})();";
 
 export const funilClienteJs = String.raw`(function () {
@@ -722,51 +723,9 @@ function desenharGeral() {
   app.appendChild(h('div', { class: 'g12' }, blocoCartao('Funil geral dos anúncios', 'Cada etapa conta no dia em que aconteceu no período escolhido (quem agendou hoje pode ter escrito antes). Não agendaram: ' + inteiro(t.naoAgendaram) + ' das conversas do período.',
     h('div', { class: 'fn-barras' }, barras(linhasFunil, { alta: true, cor: 'var(--g1)' })), 12)));
 
-  // TABELA POR ANÚNCIO: anúncio com selo da etiqueta; números de destaque coloridos; conversão com barrinha; zeros apagados
-  function num(v, cls) { return v ? h('b', { class: 'fn-n ' + (cls || ''), text: inteiro(v) }) : h('span', { class: 'fn-zero', text: '0' }); }
-  function dinheiro(v) { return v ? h('b', { class: 'fn-rs', text: reais(v) }) : h('span', { class: 'fn-zero', text: '—' }); }
-  function conv(p) {
-    if (p === null || p === undefined) return h('span', { class: 'fn-zero', text: '—' });
-    var tom = p >= 20 ? 'alta' : p >= 10 ? 'media' : 'baixa';
-    return h('div', { class: 'fn-conv ' + tom }, [h('b', { text: N0.format(p) + '%' }), h('span', { class: 'fn-conv-t' }, h('i', { style: 'width:' + Math.min(100, p).toFixed(0) + '%' }))]);
-  }
-  var linhas = d.anuncios.map(function (a) {
-    var origens = Object.keys(a.origens).length ? h('span', { class: 'fn-orig' }, Object.keys(a.origens).map(function (o) { return h('span', { class: 'fn-orig-i', title: (NOME_REDE[o] || o) + ': ' + a.origens[o] }, [logoRede(o, 14), h('b', { text: String(a.origens[o]) })]); })) : null;
-    var abrir = function () { abrirAnuncio(a); };
-    return h('tr', { class: 'clic fn-linha', tabindex: '0', onclick: abrir, onkeydown: function (e) { if (e.key === 'Enter') abrir(); } }, [
-      h('td', null, h('div', { class: 'fn-anuncio' }, [
-        h('b', { text: a.titulo }),
-        h('div', { class: 'fn-anuncio-s' }, [h('span', { class: 'fn-selo', text: a.etiqueta || 'sem etiqueta' }), origens])
-      ])),
-      h('td', { class: 'dir' }, num(a.pessoas, 'azul')),
-      h('td', { class: 'dir' }, [num(a.agendaram, 'verde'), a.agendamentos > a.agendaram ? h('small', { class: 'fn-ag-n', text: a.agendamentos + ' ag.' }) : null]),
-      h('td', { class: 'dir' }, num(a.naoAgendaram, 'verm')),
-      h('td', null, conv(a.conversao)),
-      h('td', { class: 'dir' }, num(a.pagaram)),
-      h('td', { class: 'dir' }, num(a.atendidos)),
-      h('td', { class: 'dir' }, dinheiro(a.projecao)),
-      h('td', { class: 'dir' }, dinheiro(a.receita)),
-      h('td', { class: 'fn-seta', 'aria-hidden': 'true', text: '›' })
-    ]);
-  });
-  linhas.push(h('tr', { class: 'fn-total' }, [
-    h('td', null, h('b', { text: 'Total' })),
-    h('td', { class: 'dir' }, num(t.pessoas, 'azul')),
-    h('td', { class: 'dir' }, [num(t.agendaram, 'verde'), t.agendamentos > t.agendaram ? h('small', { class: 'fn-ag-n', text: t.agendamentos + ' ag.' }) : null]),
-    h('td', { class: 'dir' }, num(t.naoAgendaram, 'verm')),
-    h('td', null, conv(t.pessoas ? t.agendaram / t.pessoas * 100 : null)),
-    h('td', { class: 'dir' }, num(t.pagaram)),
-    h('td', { class: 'dir' }, num(t.atendidos)),
-    h('td', { class: 'dir' }, dinheiro(t.projecao)),
-    h('td', { class: 'dir' }, dinheiro(t.receita)),
-    h('td', null)
-  ]));
-  var cab = [['Anúncio'], ['Mensagens', 'dir'], ['Agendaram', 'dir'], ['Não agend.', 'dir'], ['Conversão'], ['Pagaram', 'dir'], ['Atendidos', 'dir'], ['Projeção', 'dir'], ['Efetivada', 'dir'], ['']];
-  var tabela = h('div', { class: 'tbl-w' }, h('table', { class: 'tbl fn-tab-anuncios' }, [
-    h('thead', null, h('tr', null, cab.map(function (x) { return h('th', { scope: 'col', class: x[1] || null, text: x[0] }); }))),
-    h('tbody', null, linhas)
-  ]));
-  app.appendChild(h('div', { class: 'g12' }, blocoCartao('Por anúncio', 'Mesma regra: mensagens pelo dia em que chegaram, agendamentos pelo dia do agendamento. Clique num anúncio para ver cada pessoa.', tabela, 12)));
+  // PERFORMANCE DOS ANÚNCIOS (ui-performance.ts, pedido de 09/12/2026): substitui a tabela "Por anúncio". Visões Funil/Receita/Custo/
+  // Qualidade, por anúncio ou por etiqueta, destaques, sinal, comparação com o período anterior, investimento, CSV e os gráficos.
+  pfBloco(d).forEach(function (el) { if (el) app.appendChild(el); });
 }
 var METRICA = { mensagem: 'mandaram mensagem', agendou: 'agendaram', naoAgendou: 'não agendaram', pagou: 'pagaram', atendido: 'foram atendidos' };
 function textoAgendou(l) {
@@ -893,9 +852,10 @@ function abrirMetrica(chave, rotulo) {
 }
 function abrirAnuncio(a) {
   var leads = (GER.d.leads || []).filter(function (l) { return l.titulo === a.titulo; });
-  modal({ titulo: a.titulo, sub: inteiro(a.pessoas) + ' mandaram mensagem · ' + inteiro(a.agendaram) + ' agendaram no período · ' + (a.etiqueta || 'sem etiqueta'), largura: 1200, gaveta: true, corpo: [resumoCanais(leads), tabelaPessoas(leads)] });
+  modal({ titulo: a.titulo, sub: inteiro(a.pessoas) + ' mandaram mensagem · ' + inteiro(a.agendaram) + ' agendaram no período · ' + (a.etiqueta || 'sem etiqueta'), largura: 1200, gaveta: true, corpo: [pfResumoAnuncio(a), resumoCanais(leads), tabelaPessoas(leads)] });
 }
 
+${performanceJs}
 /* ------------------------------------------------------------------ troca de visão */
 var VISAO = 'geral';
 try { VISAO = localStorage.getItem('fn-visao') || 'geral'; } catch (e) {}
