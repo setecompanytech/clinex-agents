@@ -4,7 +4,6 @@
 //   - ordena por qualquer coluna, busca, destaques do período, sinal (Escalar/Manter/Ajustar/Rever) com a conta explicada
 //   - compara com o período anterior (só quando pedido: é mais uma consulta ao funil), exporta CSV
 //   - investimento por anúncio informado pela equipe (investimentos.ts) -> custo por conversa/agendamento/atendido, ROAS, resultado
-//   - gráficos: mapa de desempenho (conversas x conversão x projeção) e participação nas conversas x agendamentos x investimento
 // Roda no navegador DENTRO do app.js do funil (mesmo escopo de ui.ts: h, modal, GER, PER, categoriaMotivo, abrirAnuncio...).
 // Não muda nenhum número do funil: tudo é calculado aqui a partir do geral.json. Dentro do texto não usar crases nem "dollar-chave".
 export const performanceJs = String.raw`
@@ -76,8 +75,6 @@ function pfTempo(hrs) {
   if (hrs < 48) return N1.format(hrs) + ' h';
   return N1.format(hrs / 24) + ' dias';
 }
-/* "Urologista por R$150" -> "Urologista R$150" (rótulo curto dos gráficos) */
-function pfCurto(t) { var s = String(t || '').replace(/\s+por\s+(R\$)\s*/i, ' $1'); return s.length > 26 ? s.slice(0, 25) + '…' : s; }
 function pfNumBR(v) { return (Math.round(v * 100) / 100).toFixed(2).replace('.', ','); }
 /* aceita 1.234,56 | 1234,56 | 1234.56 | 1,234.56 | R$ 150 */
 function pfLerNum(t) {
@@ -447,14 +444,12 @@ function pfBloco(d) {
   if (PF.comparar) pfCarregarAnterior();
   var sec = h('section', { class: 'cartao sp12 pf', id: 'pf', 'aria-label': 'Performance dos anúncios' });
   pfDesenhar(sec);
-  return [h('div', { class: 'g12' }, sec), pfGraficos(d)];
+  return [h('div', { class: 'g12' }, sec)];
 }
 function pfRedesenhar() {
   var sec = document.getElementById('pf');
   if (!sec || !PF.d) return;
   pfDesenhar(sec);
-  var g = document.getElementById('pf-graf'), novo = pfGraficos(PF.d);
-  if (g && novo) g.replaceWith(novo); else if (g) g.remove();
 }
 function pfCarregarAnterior() {
   var d = PF.d; if (!d) return;
@@ -574,51 +569,6 @@ function pfDesenhar(sec) {
     // redesenho pela busca: o bloco já está na tela; pela atualização automática ele entra na tela logo depois
     if (sec.isConnected) focar(); else requestAnimationFrame(function () { if (busca.isConnected) focar(); });
   }
-}
-
-/* ------------------------------------------------------------------ gráficos: mapa de desempenho + onde está o resultado */
-function pfBarraPart(v, cor) {
-  return h('div', { class: 'pf-pbar' }, [h('span', { class: 'pf-pbar-t' }, h('i', { style: 'width:' + (v > 0 ? Math.max(1.5, Math.min(100, v)) : 0).toFixed(1) + '%;background:' + cor })), h('small', { text: N0.format(v || 0) + '%' })]);
-}
-function pfParticipacao(todos, T) {
-  var temInv = T.invest > 0;
-  var lista = todos.filter(function (p) { return p.pessoas || p.agendamentos || p.invest; }).sort(function (a, b) { return b.pessoas - a.pessoas || (b.invest || 0) - (a.invest || 0); }).slice(0, 10);
-  var leg = function (cor, t) { return h('span', null, [h('i', { style: 'background:' + cor, 'aria-hidden': 'true' }), t]); };
-  return [
-    h('div', { class: 'pf-leg' }, [leg('var(--g1)', 'Conversas'), leg('var(--g3)', 'Agendamentos'), temInv ? leg('var(--g4)', 'Investimento') : null]),
-    h('div', { class: 'pf-parts' }, lista.map(function (p) {
-      var pc = p.partConv || 0, pa = p.partAg || 0, pi = temInv ? p.partInv || 0 : 0, ef = pc && p.pessoas >= 5 ? pa / pc : null;
-      var el = h('div', { class: 'pf-part-l' }, [
-        h('div', { class: 'pf-part-n' }, [h('span', { text: p.nome }), ef !== null ? h('b', { class: 'pf-ef ' + (ef >= 1.15 ? 'bom' : ef <= 0.85 ? 'ruim' : ''), text: N1.format(ef) + 'x' }) : null]),
-        pfBarraPart(pc, 'var(--g1)'), pfBarraPart(pa, 'var(--g3)'), temInv ? pfBarraPart(pi, 'var(--g4)') : null
-      ]);
-      ligarTip(el, function () {
-        return { titulo: p.nome, linhas: [{ cor: 'var(--g1)', valor: N0.format(pc) + '%', rotulo: 'das conversas (' + inteiro(p.pessoas) + ')' }, { cor: 'var(--g3)', valor: N0.format(pa) + '%', rotulo: 'dos agendamentos (' + inteiro(p.agendamentos) + ')' }]
-          .concat(temInv ? [{ cor: 'var(--g4)', valor: N0.format(pi) + '%', rotulo: 'do investimento (' + pfRs(p.invest || 0) + ')' }] : []),
-          nota: ef !== null ? 'Transforma a sua fatia de conversas em ' + N1.format(ef) + 'x essa fatia em agendamentos.' : 'Menos de 5 conversas: sem comparação.' };
-      });
-      return el;
-    }))
-  ];
-}
-function pfGraficos(d) {
-  var tudo = pfTudo(d), todos = tudo.todos, T = tudo.T;
-  var comConv = todos.filter(function (p) { return p.a && p.pessoas > 0; });
-  if (comConv.length < 2) return null;
-  var mapa = bolhas({
-    pontos: comConv.map(function (p) { return { x: p.pessoas, y: Math.min(100, p.conv || 0), r: p.projecao, nome: pfCurto(p.nome), pk: p }; }),
-    cor: 'var(--g1)', quadrantes: true, rotuloX: 'Conversas no período', rotuloY: 'Conversão (%)', yPct: true,
-    aria: 'Mapa de desempenho dos anúncios: conversas no eixo horizontal, conversão no vertical, tamanho da bolha = projeção de receita',
-    dica: function (pt) {
-      var p = pt.pk;
-      return [{ valor: inteiro(p.pessoas), rotulo: 'conversas' }, { valor: inteiro(p.agendamentos), rotulo: 'agendamentos' }, { valor: p.conv === null ? '–' : N0.format(p.conv) + '%', rotulo: 'conversão' }, { valor: pfRs(p.projecao), rotulo: 'projeção' }]
-        .concat(p.cpa !== null ? [{ valor: pfRs(p.cpa), rotulo: 'custo por agendamento' }] : []);
-    }
-  });
-  return h('div', { class: 'g12', id: 'pf-graf' }, [
-    blocoCartao('Mapa de desempenho', 'Cada bolha é um anúncio: mais à direita, mais conversas; mais alto, mais conversão; maior, mais projeção de receita. As linhas tracejadas são a média dos anúncios.', mapa, 7),
-    blocoCartao('Onde está o resultado', 'Fatia de cada anúncio nas conversas e nos agendamentos' + (T.invest > 0 ? ' e no investimento' : '') + '. O número à direita mostra quantas vezes a fatia de conversas vira fatia de agendamentos (acima de 1x: rende mais que a média).', pfParticipacao(todos, T), 5)
-  ]);
 }
 
 /* ------------------------------------------------------------------ resumo no topo da gaveta do anúncio */
@@ -811,20 +761,6 @@ export const performanceCss = `
 .pf-nota-r{flex-basis:100%}
 .pf-aviso{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 14px;margin:0 0 12px;border-radius:12px;border:1px dashed var(--line2);font-size:12.5px;color:var(--ink2)}
 .pf-aviso span{flex:1;min-width:240px}
-.pf-leg{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--ink2);margin:0 0 12px}
-.pf-leg span{display:inline-flex;align-items:center;gap:6px}
-.pf-leg i{width:10px;height:10px;border-radius:3px}
-.pf-parts{display:flex;flex-direction:column;gap:10px}
-.pf-part-l{display:flex;flex-direction:column;gap:4px;border-radius:10px;padding:5px 8px;margin:0 -8px}
-.pf-part-l:hover,.pf-part-l:focus-visible{background:var(--card2);outline:none}
-.pf-part-n{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;font-weight:600}
-.pf-part-n span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-.pf-ef{font-size:11.5px;color:var(--mut);font-variant-numeric:tabular-nums}.pf-ef.bom{color:#15803d}.pf-ef.ruim{color:#b91c1c}
-[data-theme="dark"] .pf-ef.bom{color:#4ade80}[data-theme="dark"] .pf-ef.ruim{color:#f87171}
-.pf-pbar{display:flex;align-items:center;gap:8px}
-.pf-pbar-t{flex:1;height:6px;border-radius:99px;background:color-mix(in srgb,var(--ink) 7%,transparent);overflow:hidden}
-.pf-pbar-t i{display:block;height:100%;border-radius:99px}
-.pf-pbar small{width:34px;text-align:right;font-size:11px;color:var(--mut);font-variant-numeric:tabular-nums}
 .pf-res{display:flex;flex-direction:column;gap:12px;margin:0 0 16px;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
 .pf-res-top{display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap}
 .pf-res-por{font-size:12.5px;color:var(--ink2);flex:1;min-width:240px}

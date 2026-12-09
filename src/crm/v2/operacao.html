@@ -562,6 +562,8 @@ const ri=(a,b)=>a+Math.floor(rnd()*(b-a+1));
 /* ================= CADASTROS ================= */
 const TEAM=['VANUZA GOMES DA SILVA','KARLA BRITO LOBO','ALEXYA BRUNA LOPES BARARUÁ','RAFAELA DOS REIS BARROS','MARIA GEOVANNA ARAGÃO DE LIMA AMÂNCIO','ANA LUIZA FERREIRA LOBÃO CAMPOS','BIANCA CAROLINE GOUVEA TRINDADE'];
 const SYSTEM=['IA CRM','Rubens Eduardo','Giovanny','Armando'];
+/* fora do ranking "Quem está movimentando" (pedido de 09/12): gestão e integrações não disputam conversão. Compara sem acento e sem caixa. */
+const FORA_RANK=new Set(['ARMANDO','CLINILINK','GIOVANNY','CONFERENCIA CLINILINK']);
 const SPEED={'VANUZA GOMES DA SILVA':[0,2],'KARLA BRITO LOBO':[1,6],'ALEXYA BRUNA LOPES BARARUÁ':[2,9],'RAFAELA DOS REIS BARROS':[0,1],'MARIA GEOVANNA ARAGÃO DE LIMA AMÂNCIO':[8,25],'ANA LUIZA FERREIRA LOBÃO CAMPOS':[0,2],'BIANCA CAROLINE GOUVEA TRINDADE':[1,4]};
 const SKILL={'VANUZA GOMES DA SILVA':1.25,'KARLA BRITO LOBO':.9,'ALEXYA BRUNA LOPES BARARUÁ':.95,'RAFAELA DOS REIS BARROS':1.35,'MARIA GEOVANNA ARAGÃO DE LIMA AMÂNCIO':.8,'ANA LUIZA FERREIRA LOBÃO CAMPOS':1,'BIANCA CAROLINE GOUVEA TRINDADE':1};
 const UNITS=['CLINEX GUAMÁ','CLINEX TELÉGRAFO'];
@@ -1037,7 +1039,7 @@ V.funil=()=>{
     const who=(x.to==='Convertido ativo'||['Paciente','Clinilink','Sistema'].includes(x.by))?(l.resp||l.contactBy||x.by):x.by;const u=U(who);u.tot++;u.L.add(l.id);
     if(m[1]==='Em aberto'&&m[2]==='Em negociação')u.a++;else if(m[1]==='Em negociação'&&m[2]==='Agendado')u.b++;
     else if(m[2]==='Convertido ativo'){u.c++;u.conv++;u.val+=l.value}else if(m[2]==='Sem retorno'||m[2]==='Descarte')u.d++}
-  const rank=Object.values(US).sort((a,b)=>b.val-a.val||b.tot-a.tot);const totVal=Math.max(1,rank.reduce((t,u)=>t+u.val,0));
+  const rank=Object.values(US).filter(u=>!FORA_RANK.has(normNome(u.n))).sort((a,b)=>b.val-a.val||b.tot-a.tot);const totVal=Math.max(1,rank.reduce((t,u)=>t+u.val,0));
   const ini=n=>n.split(/[\s(]+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase();
   const top=Object.entries(mv).sort((a,b)=>b[1]-a[1]).slice(0,6);
   const MOV=`<div class="card"><div class="bh"><div><h2>Visão geral de movimentação</h2><p class="note">Quantos leads foram de uma etapa para outra no período: ${fInt(mvN)} movimentações em ${fInt(mvL.size)} leads. A entrada inicial no kanban não conta. Leia da linha (de onde saiu) para a coluna (para onde foi).</p></div></div>
