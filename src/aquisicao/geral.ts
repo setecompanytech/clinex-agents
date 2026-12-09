@@ -230,7 +230,7 @@ export type LeadGeral = {
   noPeriodo: { mensagem: boolean; agendou: boolean; naoAgendou: boolean; pagou: boolean; atendido: boolean };
 };
 export type LinhaAnuncio = { titulo: string; anuncio: string; etiqueta: string | null; origens: Record<string, number>; pessoas: number; agendaram: number; naoAgendaram: number; pagaram: number; atendidos: number; receita: number; projecao: number; agendamentos: number; conversao: number | null };
-export type FunilGeral = { desde: string; ate: string; geradoEm: string; fonteClinilink: 'funil' | 'lista' | 'indisponivel'; avisoClinilink?: string; total: { pessoas: number; agendaram: number; naoAgendaram: number; pagaram: number; atendidos: number; receita: number; projecao: number; agendamentos: number }; anuncios: LinhaAnuncio[]; leads: LeadGeral[] };
+export type FunilGeral = { desde: string; ate: string; geradoEm: string; /** veio da cópia guardada: o número de agora está sendo refeito */ copiaDe?: string; fonteClinilink: 'funil' | 'lista' | 'indisponivel'; avisoClinilink?: string; total: { pessoas: number; agendaram: number; naoAgendaram: number; pagaram: number; atendidos: number; receita: number; projecao: number; agendamentos: number }; anuncios: LinhaAnuncio[]; leads: LeadGeral[] };
 
 /** telefone completo, formatado: (91) 98372-3828 (a equipe precisa do número para retornar) */
 const mascarar = (t: string) => (t.length >= 10 ? `(${t.slice(0, 2)}) ${t.slice(2, -4)}-${t.slice(-4)}` : t || '—');
@@ -323,7 +323,7 @@ export async function montarFunilGeral(desde: string, ate: string): Promise<Funi
   if (g && Date.now() - g.em < 25_000) return g.dados;
   if (g && Date.now() - g.em < 15 * 60_000) { waitUntil(calcular().catch(() => { /* fica o anterior */ })); return g.dados; }
   const copia = await lerCopia(desde, ate);
-  if (copia) { guardados.set(chave, copia); waitUntil(calcular().catch(() => { /* fica a cópia */ })); return copia.dados; }
+  if (copia) { guardados.set(chave, copia); waitUntil(calcular().catch(() => { /* fica a cópia */ })); return { ...copia.dados, copiaDe: new Date(copia.em).toISOString() }; }
   return calcular();
 }
 
