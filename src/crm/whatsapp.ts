@@ -95,15 +95,9 @@ const numeroPermitido = (tel: string) => disparoLiberado() || numerosDeTeste().s
 export const MARCA = 'WhatsApp · modelo ';
 export const ehEnvio = (t: string) => t.startsWith(MARCA);
 
-const CONTA_HOJE = new WeakMap<object, { chave: string; n: number }>();
 export function enviadosHoje(estado: Estado, agora: Date): number {
   const hoje = hojeDe(agora);
-  let eventos = 0; for (const l of estado.leads) eventos += l.eventos.length;
-  const chave = `${hoje}|${estado.leads.length}|${eventos}`, guardada = CONTA_HOJE.get(estado.leads);
-  if (guardada && guardada.chave === chave) return guardada.n;
-  const n = estado.leads.reduce((s, l) => s + l.eventos.filter((e) => e.tipo === 'contato' && ehEnvio(e.texto) && hojeDe(new Date(e.quando)) === hoje).length, 0);
-  CONTA_HOJE.set(estado.leads, { chave, n });
-  return n;
+  return estado.leads.reduce((s, l) => s + l.eventos.filter((e) => e.tipo === 'contato' && ehEnvio(e.texto) && hojeDe(new Date(e.quando)) === hoje).length, 0);
 }
 
 export function statusDisparo(estado: Estado, agora: Date) {
