@@ -154,7 +154,8 @@ body.crm #app{display:block}
 @media(max-width:1180px){.iag{grid-template-columns:1fr}.simc{position:static}}
 .cvw{position:relative;width:100%}.dnw{max-width:240px;margin:0 auto 12px}
 .skf path{animation:skfi .9s ease both}.skf rect,.skf text{animation:skfi 1.2s ease both}.skf path:hover{filter:brightness(.93)}@keyframes skfi{from{opacity:0}to{opacity:1}}
-.sgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:18px}.sgrid .k{border:1px solid var(--line);background:var(--panel)}.ptab td,.ptab th{text-align:right}.ptab td:first-child,.ptab th:first-child{text-align:left}.heat{display:grid;gap:4px}.hm{display:grid;grid-template-columns:36px repeat(12,1fr);gap:4px;align-items:center;font-size:12px;color:var(--mut)}.hm i{height:26px;border-radius:6px;display:block;transition:transform .15s}.hm i:hover{transform:scale(1.12)}.hm.hx em{font-style:normal;text-align:center;font-size:11px}.code{background:var(--panel2);border-radius:12px;padding:12px;overflow:auto;font-size:12.5px;margin:0}@media(max-width:1180px){.sgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}.cvt2 tr.clk{cursor:pointer}.cvt2 tr.clk:hover td{background:var(--panel2)}.cdg{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px}.cdchat{height:62vh;max-height:560px;margin:0}.cdside{display:grid;gap:12px;align-content:start}.cdl{margin:8px 0 0;padding-left:18px;font-size:13px;display:grid;gap:4px}.csys{align-self:center;font-size:12px;color:var(--mut);background:var(--panel);border:1px solid var(--line);border-radius:99px;padding:4px 12px}@media(max-width:900px){.cdg{grid-template-columns:1fr}.cdchat{height:340px}}.nsum{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}.nch{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.nchip{background:var(--panel2);border:1px solid var(--line);border-radius:99px;padding:5px 11px;font-size:12.5px}.nchip b{color:var(--acc);margin-right:3px}@media(max-width:900px){.nsum{grid-template-columns:1fr}}</style>
+.sgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:18px}.sgrid .k{border:1px solid var(--line);background:var(--panel)}.ptab td,.ptab th{text-align:right}.ptab td:first-child,.ptab th:first-child{text-align:left}.heat{display:grid;gap:4px}.hm{display:grid;grid-template-columns:36px repeat(12,1fr);gap:4px;align-items:center;font-size:12px;color:var(--mut)}.hm i{height:26px;border-radius:6px;display:block;transition:transform .15s}.hm i:hover{transform:scale(1.12)}.hm.hx em{font-style:normal;text-align:center;font-size:11px}.code{background:var(--panel2);border-radius:12px;padding:12px;overflow:auto;font-size:12.5px;margin:0}@media(max-width:1180px){.sgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}.cvt2 tr.clk{cursor:pointer}.cvt2 tr.clk:hover td{background:var(--panel2)}.cdg{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px}.cdchat{height:62vh;max-height:560px;margin:0}.cdside{display:grid;gap:12px;align-content:start}.cdl{margin:8px 0 0;padding-left:18px;font-size:13px;display:grid;gap:4px}.csys{align-self:center;font-size:12px;color:var(--mut);background:var(--panel);border:1px solid var(--line);border-radius:99px;padding:4px 12px}@media(max-width:900px){.cdg{grid-template-columns:1fr}.cdchat{height:340px}}.nsum{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}.nch{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.nchip{background:var(--panel2);border:1px solid var(--line);border-radius:99px;padding:5px 11px;font-size:12.5px}.nchip b{color:var(--acc);margin-right:3px}@media(max-width:900px){.nsum{grid-template-columns:1fr}}.skl{position:relative;overflow:hidden;background:var(--panel2)}.k.skl{min-height:92px;display:grid;gap:10px;align-content:start}.k.skl i{display:block;height:10px;border-radius:6px;background:color-mix(in srgb,var(--ink) 9%,transparent)}.k.skl i:nth-child(1){width:55%}.k.skl i:nth-child(2){width:38%;height:24px}.k.skl i:nth-child(3){width:72%}.skl.ln{height:16px;border-radius:8px;margin:8px 0}.skl::after{content:"";position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--panel) 75%,transparent),transparent);animation:skl 1.15s ease-in-out infinite}@keyframes skl{to{transform:translateX(100%)}}.atl{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;color:var(--mut);margin-left:10px;vertical-align:middle}.atl i{width:7px;height:7px;border-radius:50%;background:var(--warn);animation:pul .9s ease-in-out infinite alternate}@keyframes pul{to{opacity:.25}}@media(prefers-reduced-motion:reduce){.skl::after,.atl i{animation:none}}
+</style>
 </head>
 <body>
 <div id="app">
@@ -1806,7 +1807,7 @@ const crm=$('#crm');
 fetch('/painel/eu',{credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(u=>{if(!u)return;S.nome=u.nome;const w=$('.who');if(w)w.innerHTML='<b>'+esc(u.nome)+'</b>'+esc({admin:'Administrador',gestao:'Gestão',atendente:'Atendente',leitura:'Somente leitura'}[u.perfil]||'')+' · Clinex'}).catch(()=>{});
 const src=$('#crm-src').textContent.replace(/@@\/script/g,'</script');
 crm.srcdoc=src;
-function ask(){if(crm.contentWindow)crm.contentWindow.postMessage({clinex:'getMetrics',per:S.per},'*')}
+function ask(){if(!crm.contentWindow)return;crm.contentWindow.postMessage({clinex:'getMetrics',per:'7'},'*');if(S.per!=='7')crm.contentWindow.postMessage({clinex:'getMetrics',per:S.per},'*')}
 function sendTheme(){if(crm.contentWindow&&document.documentElement.dataset.theme)crm.contentWindow.postMessage({clinex:'theme',dark:isDark()},'*')}
 window.addEventListener('message',e=>{const d=e.data||{};
   if(d.clinex==='ready'){S.ready=true;sendTheme();ask()}
@@ -1862,50 +1863,61 @@ const esc=t=>String(t).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 const plab=()=>S.per==='hoje'?'hoje':S.per==='7'?'nos últimos 7 dias':'nos últimos 30 dias';
 const vs=()=>S.per==='hoje'?'vs. ontem':'vs. período anterior';
 
+/* Tela inicial (pedido do usuário em 09/12/2026): só os últimos 7 dias e abrir na hora. Mostra os últimos números já vistos neste
+   navegador (guardados ao renderizar, até 24 h) com a marca "atualizando" e troca pelos de agora quando chegam; na primeira vez, um
+   esqueleto animado no lugar do "Carregando". */
+const HC={get(k){try{const x=JSON.parse(localStorage.getItem('clx-home-'+k)||'null');return x&&Date.now()-x.em<864e5?x.v:null}catch(_){return null}},set(k,v){try{localStorage.setItem('clx-home-'+k,JSON.stringify({em:Date.now(),v}))}catch(_){}}};
+const SKL_K='<div class="k skl" aria-hidden="true"><i></i><i></i><i></i></div>';
+const SKL=`<div class="kp" role="status" aria-label="Carregando">${SKL_K.repeat(4)}</div><div class="blk" aria-hidden="true"><div class="skl ln"></div><div class="skl ln"></div><div class="skl ln"></div></div>`;
+const ATL='<span class="atl" title="Números da última visita; os de agora estão chegando"><i></i>atualizando</span>';
 function viewHome(){
-  const m=S.crm[S.per],R=recep(S.per),c=R?R.cur:null;
+  const P='7',m=S.crm[P],R=recep(P),c=R?R.cur:null,vs7=' vs. 7 dias anteriores';
   const hr=new Date().getHours(),sau=hr<12?'Bom dia':hr<18?'Boa tarde':'Boa noite';
-  const A=m?`<div class="kp">
-     ${K('Leads novos',fInt(m.leads),dv(m.leads,m.leadsPrev)+' '+vs())}
-     ${K('Conversões',fInt(m.conv),dv(m.conv,m.convPrev)+' '+vs())}
-     ${K('Receita convertida',fBRL(m.val),dv(m.val,m.valPrev)+' '+vs())}
-     ${K('Taxa de conversão',fP(m.taxa),dv(m.taxa,m.taxaPrev,1)+' '+vs())}</div>
+  let A,velhoA=false,alA;
+  if(m){A=`<div class="kp">
+     ${K('Leads novos',fInt(m.leads),dv(m.leads,m.leadsPrev)+vs7)}
+     ${K('Conversões',fInt(m.conv),dv(m.conv,m.convPrev)+vs7)}
+     ${K('Receita convertida',fBRL(m.val),dv(m.val,m.valPrev)+vs7)}
+     ${K('Taxa de conversão',fP(m.taxa),dv(m.taxa,m.taxaPrev,1)+vs7)}</div>
    <div class="blk"><div class="bt">Por tipo de lead</div><div class="lst">
      <div class="li"><span><i class="sw" style="background:var(--orc)"></i>Orçamentos</span><b>${fInt(m.o.rec)} leads · ${fInt(m.o.conv)} conv. · ${fBRL(m.o.val)}</b></div>
      <div class="li"><span><i class="sw" style="background:var(--agd)"></i>Agendamentos</span><b>${fInt(m.a.rec)} leads · ${fInt(m.a.conv)} conv. · ${fBRL(m.a.val)}</b></div></div></div>
    <div class="blk"><div class="bt">Para recuperar agora</div><div class="lst">
      <div class="li"><span>Leads na fila de recuperação</span><b>${fInt(m.recN)}</b></div>
-     <div class="li"><span>Valor ainda em jogo</span><b>${fBRL(m.recV)}</b></div></div></div>`
-   :`<div class="k"><div class="l">Carregando os números do CRM…</div><div class="v">—</div></div>`;
-  let B;
-  if(!R){const E=RD[S.per];B=`<div class="k"><div class="l">${E&&E.erro?'Não consegui ler os números do Receptivo':'Carregando os números da Amanda…'}</div><div class="v">—</div><div class="s">${E&&E.erro?esc(E.erro):'&nbsp;'}</div></div>`}
-  else{const F=R.X.bi.funil;const mx=Math.max(1,(F[0]||{}).chegaram||0);const G=R.X.geral.total;
+     <div class="li"><span>Valor ainda em jogo</span><b>${fBRL(m.recV)}</b></div></div></div>`;
+    alA=[['a','Leads para recuperar no CRM',`${fInt(m.recN)} leads · ${fBRL(m.recV)} em valor`,'crm','Abrir CRM']];
+    if(m.top&&m.top[0])alA.push(['a','Maior valor parado',`${m.top.map(t=>esc(t.n.toLowerCase().replace(/(^|\s)\S/g,x=>x.toUpperCase()))+' ('+fBRL(t.v)+')').join(' · ')}`,'crm','Abrir CRM']);
+    HC.set('A',A);HC.set('alA',alA)}
+  else{A=HC.get('A');alA=HC.get('alA')||[];velhoA=!!A;if(!A)A=SKL}
+  let B,velhoB=false,alR;const E=RD[P];
+  if(R){const F=R.X.bi.funil;const mx=Math.max(1,(F[0]||{}).chegaram||0);const G=R.X.geral.total;const C=custoInfo();
+   const custo=!C?SKL_K+SKL_K:!C.inv?K('Investimento em tráfego','R$ 0','nenhum valor informado nas campanhas · Funil de aquisição > Por campanha')+K('Custo por agendamento','—','informe o investido das campanhas')
+     :K('Investimento em tráfego',fm$(C.inv),fInt(C.n)+' campanha(s) · total desde o início de cada uma')+K('Custo por agendamento',cR(C.cpa),'investido ÷ '+fInt(C.ag)+' que agendaram pelas campanhas');
    B=`<div class="kp">
-     ${K('Conversas iniciadas',fInt(c.conv),R.prev.conv!=null?dv(c.conv,R.prev.conv)+' '+vs():'atendidas pela Amanda')}
-     ${K('Agendamentos pela IA e equipe',fInt(c.ag),R.prev.ag!=null?dv(c.ag,R.prev.ag)+' '+vs():fP(c.taxa)+' das conversas')}
-     ${(()=>{const C=custoInfo();if(!C)return K('Investimento em tráfego','…','lendo as campanhas')+K('Custo por agendamento','…','lendo as campanhas');
-       if(!C.inv)return K('Investimento em tráfego','R$ 0','nenhum valor informado nas campanhas · Funil de aquisição > Por campanha')+K('Custo por agendamento','—','informe o investido das campanhas');
-       return K('Investimento em tráfego',fm$(C.inv),fInt(C.n)+' campanha(s) · total desde o início de cada uma')+K('Custo por agendamento',cR(C.cpa),'investido ÷ '+fInt(C.ag)+' que agendaram pelas campanhas')})()}</div>
-   <div class="blk"><div class="bt">Da conversa ao agendamento</div><div class="fun">${F.map(f=>`<div class="fr"><span>${f.etapa}</span><div class="bar"><i style="width:${f.chegaram/mx*100}%"></i></div><b>${fInt(f.chegaram)}</b></div>`).join('')}</div></div>
+     ${K('Conversas iniciadas',fInt(c.conv),R.prev.conv!=null?dv(c.conv,R.prev.conv)+vs7:'atendidas pela Amanda')}
+     ${K('Agendamentos pela IA e equipe',fInt(c.ag),R.prev.ag!=null?dv(c.ag,R.prev.ag)+vs7:fP(c.taxa)+' das conversas')}
+     ${custo}</div>
+   <div class="blk"><div class="bt">Da conversa ao agendamento</div><div class="fun">${F.map(f=>`<div class="fr"><span>${esc(f.etapa)}</span><div class="bar"><i style="width:${f.chegaram/mx*100}%"></i></div><b>${fInt(f.chegaram)}</b></div>`).join('')}</div></div>
    <div class="blk"><div class="bt">Atendimento da Amanda</div><div class="lst">
      <div class="li"><span>Conversas atendidas pela IA</span><b>${fInt(c.amanda)}</b></div>
      <div class="li"><span>Passadas para a equipe</span><b>${fInt(c.equipe)} (${fP(c.amanda?c.equipe/c.amanda*100:0)})</b></div>
-     <div class="li"><span>Anúncios: pagaram na clínica</span><b>${fInt(G.pagaram)} · ${fBRL(G.receita)}</b></div></div></div>`}
-  const alerts=[];
-  if(m){alerts.push(['a','Leads para recuperar no CRM',`${fInt(m.recN)} leads · ${fBRL(m.recV)} em valor`,'crm','Abrir CRM']);
-    if(m.top&&m.top[0])alerts.push(['a','Maior valor parado',`${m.top.map(t=>t.n.toLowerCase().replace(/(^|\s)\S/g,x=>x.toUpperCase())+' ('+fBRL(t.v)+')').join(' · ')}`,'crm','Abrir CRM'])}
-  if(R){const B0=R.X.bi;const tc=(B0.transferencias.categorias||[])[0];
-    alerts.push(['r','Conversas passadas para a equipe',`${fInt(c.equipe)} no período${tc?' · motivo mais comum: '+tc.nome+' ('+fInt(tc.n)+')':''}`,'canais','Ver aquisição']);
-    const ne=(B0.demanda.naoEncontrados||[]).slice(0,3);if(ne.length)alerts.push(['r','Buscas que a Amanda não achou',ne.map(x=>x.nome+' ('+x.n+')').join(' · '),'canais','Ver aquisição']);
-    const fl=(B0.falhas||[]).length;if(fl)alerts.push(['r','Falhas registradas no atendimento',`${fInt(fl)} no período · a mais recente: ${esc((B0.falhas[0]||{}).mensagem||'')}`,'canais','Ver aquisição'])}
-  return head('Minha operação geral',`${sau}${S.nome?', '+esc(S.nome.split(' ')[0]):''}. Como estão as duas frentes ${plab()}.`)+
+     <div class="li"><span>Anúncios: pagaram na clínica</span><b>${fInt(G.pagaram)} · ${fBRL(G.receita)}</b></div></div></div>`;
+   const B0=R.X.bi;const tc=(B0.transferencias.categorias||[])[0];
+   alR=[['r','Conversas passadas para a equipe',`${fInt(c.equipe)} nos últimos 7 dias${tc?' · motivo mais comum: '+esc(tc.nome)+' ('+fInt(tc.n)+')':''}`,'canais','Ver aquisição']];
+   const ne=(B0.demanda.naoEncontrados||[]).slice(0,3);if(ne.length)alR.push(['r','Buscas que a Amanda não achou',ne.map(x=>esc(x.nome)+' ('+x.n+')').join(' · '),'canais','Ver aquisição']);
+   const fl=(B0.falhas||[]).length;if(fl)alR.push(['r','Falhas registradas no atendimento',`${fInt(fl)} nos últimos 7 dias · a mais recente: ${esc((B0.falhas[0]||{}).mensagem||'')}`,'canais','Ver aquisição']);
+   if(C){HC.set('B',B);HC.set('alR',alR)}}
+  else{B=HC.get('B');alR=HC.get('alR')||[];velhoB=!!B;
+   if(!B)B=E&&E.erro?`<div class="k"><div class="l">Não consegui ler os números da Amanda</div><div class="v">—</div><div class="s">${esc(E.erro)}</div></div>`:SKL}
+  const alerts=[...alA,...alR];
+  return headS('Minha operação geral',`${sau}${S.nome?', '+esc(S.nome.split(' ')[0]):''}. Como estão as duas frentes nos últimos 7 dias.`)+
   `<div class="fronts">
-    <section class="card front" style="--fc:var(--wa)"><div class="fh"><div><span class="tag"><i></i>Aquisição de clientes</span><h2>WhatsApp e tráfego</h2><p class="d">O paciente chega pelo anúncio ou pelo WhatsApp e a Amanda atende.</p></div><button class="btn" data-go="canais" data-sub="visao" type="button">Aquisição de clientes ${ico('arr',15)}</button></div>${B}</section>
-    <section class="card front" style="--fc:var(--orc)"><div class="fh"><div><span class="tag"><i></i>CRM interno</span><h2>Leads e recuperação</h2><p class="d">A equipe fecha o que já chegou: orçamentos e faltas.</p></div><button class="btn" data-go="crm" type="button">Abrir CRM ${ico('arr',15)}</button></div>${A}</section>
+    <section class="card front" style="--fc:var(--wa)"><div class="fh"><div><span class="tag"><i></i>Aquisição de clientes</span>${velhoB?ATL:''}<h2>WhatsApp e tráfego</h2><p class="d">O paciente chega pelo anúncio ou pelo WhatsApp e a Amanda atende.</p></div><button class="btn" data-go="canais" data-sub="visao" type="button">Aquisição de clientes ${ico('arr',15)}</button></div>${B}</section>
+    <section class="card front" style="--fc:var(--orc)"><div class="fh"><div><span class="tag"><i></i>CRM interno</span>${velhoA?ATL:''}<h2>Leads e recuperação</h2><p class="d">A equipe fecha o que já chegou: orçamentos e faltas.</p></div><button class="btn" data-go="crm" type="button">Abrir CRM ${ico('arr',15)}</button></div>${A}</section>
   </div>
   <section class="card att"><h3>Precisa de atenção</h3><p class="sub" style="margin:0 0 6px">O que as duas frentes pedem de você agora, do mais valioso ao menos.</p>
-   ${alerts.map(([k,t,n,go,b])=>`<div class="al"><span class="pill ${k}">${k==='a'?'CRM':'Aquisição'}</span><div><div class="t">${t}</div><div class="n">${n}</div></div><button class="btn" data-go="${go}" type="button">${b}</button></div>`).join('')}</section>
-  <p class="note">CRM interno: leads da equipe. Aquisição: conversas da Amanda (BI) e funil dos anúncios (Clinilink). Investimento e custo vêm das campanhas cadastradas em Funil de aquisição > Por campanha (valor investido e anúncios vinculados).</p>`}
+   ${alerts.length?alerts.map(([k,t,n,go,b])=>`<div class="al"><span class="pill ${k}">${k==='a'?'CRM':'Aquisição'}</span><div><div class="t">${t}</div><div class="n">${n}</div></div><button class="btn" data-go="${go}" type="button">${b}</button></div>`).join(''):'<div class="skl ln" aria-hidden="true"></div><div class="skl ln" aria-hidden="true"></div>'}</section>
+  <p class="note">Últimos 7 dias. CRM interno: leads da equipe. Aquisição: conversas da Amanda (BI) e funil dos anúncios (Clinilink). Investimento e custo vêm das campanhas cadastradas em Funil de aquisição > Por campanha (valor investido e anúncios vinculados).</p>`}
 
 /* ---------- CANAIS DE AQUISIÇÃO · Visão geral aquisição (dados reais) ---------- */
 const STATUS_FIM={abandonada:['Sem resposta do paciente','var(--mut)'],transferida:['Transferida para a equipe','var(--warn)'],agendada:['Agendada','var(--ok)'],finalizada:['Finalizada sem agendar','var(--orc)'],andamento:['Em andamento','var(--rec)']};
@@ -2036,12 +2048,14 @@ const headS=(t,x)=>head(t,x).replace(/<div class="tools">[\s\S]*$/,'</div>');
 /* ---------- Campanhas reais: custo por etapa do funil (aquisicao_campanhas + /custos.json) ---------- */
 const CUST={};
 const jsend=(m,u,b)=>fetch(u,{method:m,credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify(b||{})}).then(r=>r.json().catch(()=>({})).then(j=>{if(!r.ok)throw new Error(j.mensagem||('erro '+r.status));return j}));
-function carregarCustos(){if(CUST.carregando)return;CUST.carregando=true;CUST.erro=null;
-  jget('/painel/receptivo/funil/custos.json').then(d=>{Object.assign(CUST,{ok:true,d,em:new Date()})}).catch(e=>{CUST.erro=e.message}).then(()=>{CUST.carregando=false;paint()})}
+function carregarCustos(forcar){if(CUST.carregando)return;
+  if(!forcar){try{const x=JSON.parse(localStorage.getItem('clx-custos')||'null');if(x&&Date.now()-x.em<600000){Object.assign(CUST,{ok:true,d:x.d,em:new Date(x.em)});return}}catch(_){}}
+  CUST.carregando=true;CUST.erro=null;
+  jget('/painel/receptivo/funil/custos.json').then(d=>{Object.assign(CUST,{ok:true,d,em:new Date()});try{localStorage.setItem('clx-custos',JSON.stringify({em:Date.now(),d}))}catch(_){}}).catch(e=>{CUST.erro=e.message}).then(()=>{CUST.carregando=false;paint()})}
 const cR=v=>v==null?'—':fm$(v);
 const nT=t=>String(t||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
 /* investimento e custo vindos das campanhas cadastradas (Funil de aquisição > Por campanha) */
-function custoInfo(){if(!CUST.ok){if(!CUST.carregando&&!CUST.erro)carregarCustos();return null}
+function custoInfo(){if(!CUST.ok){if(!CUST.carregando&&!CUST.erro)carregarCustos();if(!CUST.ok)return null}
   const L=CUST.d.campanhas||[];const inv=L.reduce((t,x)=>t+(x.investimento||0),0);const ag=L.reduce((t,x)=>t+(x.totais.agendaram||0),0);const porAd={};
   L.forEach(x=>(x.campanha.anuncios||[]).forEach(t=>{porAd[nT(t)]=x}));return{inv,ag,cpa:inv&&ag?inv/ag:null,porAd,n:L.length}}
 function adCusto(x){const C=custoInfo();if(!C)return['…','…'];const c=C.porAd[nT(x.n)];
@@ -2089,7 +2103,7 @@ function cpGuardar(){const M=S.cpo;if(!M||!$('#cpNome'))return;const v=id=>($('#
 function cpSalvar(){const M=S.cpo;if(!M||M.salvando)return;const v=id=>($('#'+id)||{}).value||'';
   const b={nome:v('cpNome').trim(),canal:v('cpCanal'),status:v('cpStatus'),inicio:v('cpIni'),fim:v('cpFim'),investimento:v('cpInv').trim(),observacao:v('cpObs'),anuncios:[...document.querySelectorAll('.cpAd:checked')].map(x=>x.value)};
   M.salvando=true;const id=M.c&&M.c.id;
-  jsend(id?'PUT':'POST','/painel/receptivo/funil/campanhas'+(id?'/'+encodeURIComponent(id):''),b).then(()=>{S.cpo=null;CUST.ok=false;toast('Campanha salva');carregarCustos()}).catch(e=>{M.salvando=false;toast(e.message);paint()})}
+  jsend(id?'PUT':'POST','/painel/receptivo/funil/campanhas'+(id?'/'+encodeURIComponent(id):''),b).then(()=>{S.cpo=null;CUST.ok=false;toast('Campanha salva');carregarCustos(true)}).catch(e=>{M.salvando=false;toast(e.message);paint()})}
 
 /* ---------- Logs reais (/painel/receptivo/logs/data.json) ---------- */
 const LOGS={min:60};
@@ -2164,7 +2178,7 @@ document.addEventListener('click',e=>{if(e.target.classList.contains('fmask')){S
   if(d.cpclose!==undefined){S.cpo=null;return paint()}
   if(d.cpsave!==undefined){cpGuardar();return cpSalvar()}
   if(d.cpcopy!==undefined){navigator.clipboard&&navigator.clipboard.writeText(d.cpcopy).then(()=>toast('Link copiado'),()=>toast('Não consegui copiar'));return}
-  if(d.cpreload!==undefined){CUST.ok=false;return carregarCustos()}
+  if(d.cpreload!==undefined){CUST.ok=false;return carregarCustos(true)}
   if(d.lgmin){LOGS.min=+d.lgmin;S.lgo=null;return paint()}
   if(d.lgerr!==undefined){LOGS.soErros=!LOGS.soErros;S.lgo=null;return paint()}
   if(d.lgreload!==undefined){LOGS.ok=false;return paint()}
