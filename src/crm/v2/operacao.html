@@ -1732,7 +1732,6 @@ function meuLead(l){const a=normNome(l.resp),b=normNome(USERS.atendente);if(!a||
 renderTopbar();
 $('#view').innerHTML='<div class="card" style="margin-top:24px"><h2>Carregando os leads do CRM…</h2><p class="note">Lendo os dados reais do CRM e do Clinilink.</p></div>';
 carregar().then(()=>{fromHash();try{const a=parent.CLX_ALVO;if(a&&a.view&&V[a.view])S.view=a.view}catch(_){}if(!canSee(S.view))S.view='hoje';render();try{parent.postMessage({clinex:'ready'},'*')}catch(_){}
-  setTimeout(()=>{let alvo=null;try{alvo=parent.CLX_ALVO&&parent.CLX_ALVO.lead}catch(_){}if(!EMB.pipeSlot&&!alvo&&canSee('funil'))embHost('pipeSlot')},1500);
   /* mantém a tela em dia: recarrega a cada 2 min quando não há card aberto */
   setInterval(()=>{if(cur||SALVANDO||document.hidden)return;carregar().then(render).catch(()=>{})},120000)})
  .catch(e=>{$('#view').innerHTML=`<div class="card err" style="margin-top:24px"><h2>Não foi possível abrir o CRM</h2><p class="note">${esc(e.message)}</p><button class="btn pri" onclick="location.reload()">Tentar de novo</button></div>`});

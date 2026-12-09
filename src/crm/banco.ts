@@ -111,9 +111,10 @@ const SERVERLESS_COM_BANCO = () => Boolean(process.env.VERCEL) && USA_BANCO && !
 /** Antes de olhar as contas (login, sessão, lista): traz do banco as que outras instâncias criaram. */
 export async function atualizarContas(ttlMs?: number) {
   if (!process.env.VERCEL || !USA_BANCO) return;
-  await carregado;
+  // 09/12/2026: o login esperava o CRM inteiro (vários MB) carregar numa instância nova; com o banco lento, caía. As contas são
+  // poucas linhas: lê só elas, e espera no máximo 6 s (passou disso, segue com as que já estão na memória).
   if (bancoIndisponivel) return tentarVoltarAoBanco();
-  await atualizarUsuarios(estado, ttlMs);
+  await Promise.race([atualizarUsuarios(estado, ttlMs), new Promise<void>((r) => { setTimeout(r, 6_000).unref(); })]);
 }
 
 /** Antes de cada chamada da API: traz do banco os leads que outras instâncias da Vercel mexeram (sem isto, cada uma mostra a sua versão). */
