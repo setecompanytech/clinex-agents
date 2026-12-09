@@ -1,9 +1,9 @@
 import { funilPorTelefones, listAgendamentosPeriodo, listClinicas, type AgendamentoFunil } from '../integrations/clinilink.js';
 import { ehReacao, getHistory, usuarioDaIntegracao, type InovstarMessage } from '../integrations/inovstar.js';
-import { sbAtualizar, sbLer, supabaseConfigurado } from '../lib/supabase.js';
+import { sbAtualizar, sbGravar, sbLer, supabaseConfigurado } from '../lib/supabase.js';
 import { travaCurta } from '../lib/estado.js';
 import { evt } from '../lib/log.js';
-import { gravarEvento, T_EVENTOS, type EventoAq } from './campanhas.js';
+import { gravarEvento, T_CAMPANHAS, T_EVENTOS, type EventoAq } from './campanhas.js';
 import { chaveTel } from './funil.js';
 import type { AdReferral } from './anuncios.js';
 import { conversasDesde } from '../bi/fonte.js';
@@ -292,6 +292,24 @@ const guardados = new Map<string, { em: number; dados: FunilGeral }>();
  * A tela atualiza sozinha a cada 30 s. Com dado de até 25 s responde na hora; com dado mais velho (até 15 min) também responde na
  * hora e recalcula em segundo plano (a próxima atualização já vem nova). Só a primeira consulta do período espera o cálculo.
  */
+/**
+ * Cópia do último cálculo no banco (linha "cache:funil:<dias>" de aquisicao_campanhas). O funil depende do Clinilink e leva de 5 a 10 s;
+ * cada instância da Vercel tem a própria memória, então sem isso quem caía numa instância nova esperava tudo de novo. Com a cópia, a
+ * tela abre na hora com o último cálculo (até 6 h) e o número de agora é refeito por trás. Uma linha por tamanho de período.
+ */
+const COPIA_VALE_MS = 6 * 3_600_000;
+const diasEntre = (a: string, b: string) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86_400_000);
+const idCopia = (desde: string, ate: string) => `cache:funil:${diasEntre(desde, ate)}`;
+async function lerCopia(desde: string, ate: string): Promise<{ em: number; dados: FunilGeral } | null> {
+  if (!supabaseConfigurado()) return null;
+  try {
+    const l = (await sbLer<{ dados: { em: number; dados: FunilGeral } }>(T_CAMPANHAS, { filtro: { id: `eq.${idCopia(desde, ate)}` } }))[0]?.dados;
+    return l && l.dados?.desde === desde && l.dados.ate === ate && Date.now() - l.em < COPIA_VALE_MS ? l : null;
+  } catch { return null; }
+}
+const gravarCopia = (desde: string, ate: string, dados: FunilGeral) =>
+  supabaseConfigurado() ? sbGravar(T_CAMPANHAS, [{ id: idCopia(desde, ate), dados: { codigo: '', criadoEm: dados.geradoEm, em: Date.now(), dados } }], 'id').catch(() => undefined) : Promise.resolve();
+
 export async function montarFunilGeral(desde: string, ate: string): Promise<FunilGeral> {
   const chave = `${desde}|${ate}`;
   if (cache && cache.chave === chave) guardados.set(chave, { em: cache.em, dados: cache.dados });
@@ -299,11 +317,13 @@ export async function montarFunilGeral(desde: string, ate: string): Promise<Funi
   const g = guardados.get(chave);
   const calcular = () => {
     let p = montando.get(chave);
-    if (!p) { p = calcularFunilGeral(desde, ate).finally(() => montando.delete(chave)); montando.set(chave, p); }
+    if (!p) { p = calcularFunilGeral(desde, ate).then((d) => { waitUntil(gravarCopia(desde, ate, d)); return d; }).finally(() => montando.delete(chave)); montando.set(chave, p); }
     return p;
   };
   if (g && Date.now() - g.em < 25_000) return g.dados;
   if (g && Date.now() - g.em < 15 * 60_000) { waitUntil(calcular().catch(() => { /* fica o anterior */ })); return g.dados; }
+  const copia = await lerCopia(desde, ate);
+  if (copia) { guardados.set(chave, copia); waitUntil(calcular().catch(() => { /* fica a cópia */ })); return copia.dados; }
   return calcular();
 }
 

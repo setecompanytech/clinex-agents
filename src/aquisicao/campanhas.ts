@@ -73,7 +73,7 @@ export async function listarCampanhas(fresco = false): Promise<Campanha[]> {
     cache = { em: Date.now(), lista: [], falhou: true };
     return [];
   }
-  const lista = linhas.filter((l) => !l.id.startsWith('trafego:')).map((l) => ({ ...l.dados, id: l.id })).sort((a, b) => b.criadoEm.localeCompare(a.criadoEm));
+  const lista = linhas.filter((l) => !l.id.startsWith('trafego:') && !l.id.startsWith('cache:')).map((l) => ({ ...l.dados, id: l.id })).sort((a, b) => b.criadoEm.localeCompare(a.criadoEm));
   cache = { em: Date.now(), lista };
   return lista;
 }
