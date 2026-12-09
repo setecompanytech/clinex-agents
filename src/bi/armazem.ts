@@ -129,6 +129,10 @@ function limitar(n: number) {
 }
 /** Fatias do histórico ainda a caminho (ver carregarDoBanco). */
 let fatiasPendentes: { ate: number; p: Promise<void> }[] = [];
+/** Fatias ainda não pedidas (mais de 8 dias atrás) ou que falharam: são lidas quando um período que as cobre é pedido. */
+let fatiasAdiadas: { ate: number; iniciar: () => void }[] = [];
+/** 09/12/2026: cada instância nova lia 62 dias na subida; com várias instâncias novas o banco ficou lento (leituras de 20 a 70 s) e o BI vazio. */
+const LER_NA_SUBIDA_MS = 8 * 24 * 3_600_000;
 async function carregarDoBanco() {
   const corte = new Date(Date.now() - RETENCAO_MS).toISOString();
   // migração única: tabela vazia e arquivo antigo existente
@@ -169,7 +173,7 @@ async function carregarDoBanco() {
   // 3 leituras por vez, do mais recente para o mais antigo, e as últimas 24 h passam na frente.
   const naFila = limitar(3);
   let faltam = fatias.length; let falhou = false;
-  fatiasPendentes = fatias.map(([de, ate]) => ({
+  const criar = ([de, ate]: [string, string]): { ate: number; p: Promise<void> } => ({
     ate: Date.parse(ate),
     p: Promise.all([naFila(() => ler(NEGOCIO, de, ate)), base]).then(([ls]) => {
       // fatias não se sobrepõem: encaixa na posição certa (antes do primeiro evento a partir do fim da fatia)
@@ -178,9 +182,14 @@ async function carregarDoBanco() {
       while (a < b) { const m = (a + b) >> 1; if (Date.parse(memoria[m].t) < limite) a = m + 1; else b = m; }
       memoria = [...memoria.slice(0, a), ...ls.map((l) => l.dados), ...memoria.slice(a)];
       podar();
-    }).catch((err) => { falhou = true; console.error(`[bi] não consegui ler o histórico de ${de.slice(0, 10)} (${(err as Error).message}).`); })
-      .finally(() => { if (--faltam === 0) { historicoBI = falhou ? 'parcial' : 'completo'; ultimaCarga.total = `${Date.now() - t0}ms`; } }),
-  }));
+    }).catch((err) => {
+      falhou = true; console.error(`[bi] não consegui ler o histórico de ${de.slice(0, 10)} (${(err as Error).message}): tento de novo no próximo pedido.`);
+      fatiasAdiadas.push({ ate: Date.parse(ate), iniciar: () => { fatiasPendentes.push(criar([de, ate])); } });
+    }).finally(() => { if (--faltam === 0) { historicoBI = falhou ? 'parcial' : 'completo'; ultimaCarga.total = `${Date.now() - t0}ms`; } }),
+  });
+  const perto = agora - LER_NA_SUBIDA_MS;
+  fatiasPendentes = fatias.filter(([, ate]) => Date.parse(ate) > perto).map(criar);
+  fatiasAdiadas = fatias.filter(([, ate]) => Date.parse(ate) <= perto).map((x) => ({ ate: Date.parse(x[1]), iniciar: () => { fatiasPendentes.push(criar(x)); } }));
   historicoBI = 'parcial';
   let neg: L[], falhas: L[], ruido: L[];
   try { [neg, falhas, ruido] = await Promise.all([pNeg, pFalhas, pRuido]); }
@@ -263,6 +272,8 @@ if (USA_BANCO) setInterval(() => { if (!USA_BANCO) return; sbApagar(TABELA, { t:
 
 export async function eventosDaMemoria(desdeMs: number): Promise<Evento[]> {
   await garantirCarga();
+  const precisa = fatiasAdiadas.filter((f) => f.ate > desdeMs);
+  if (precisa.length) { fatiasAdiadas = fatiasAdiadas.filter((f) => f.ate <= desdeMs); for (const f of precisa) f.iniciar(); }
   await Promise.all(fatiasPendentes.filter((f) => f.ate > desdeMs).map((f) => f.p));
   if (USA_BANCO && !carregouBanco && Date.now() - tentouCarregarEm > 30_000) await tentarCarregarBanco().catch((err) => { erroBanco = (err as Error).message; });
   if (USA_BANCO && carregouBanco) await atualizar(); else if (!USA_BANCO) await recarregarSeMudou();
