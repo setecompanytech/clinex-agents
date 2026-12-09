@@ -1866,7 +1866,7 @@ const vs=()=>S.per==='hoje'?'vs. ontem':'vs. período anterior';
 /* Tela inicial (pedido do usuário em 09/12/2026): só os últimos 7 dias e abrir na hora. Mostra os últimos números já vistos neste
    navegador (guardados ao renderizar, até 24 h) com a marca "atualizando" e troca pelos de agora quando chegam; na primeira vez, um
    esqueleto animado no lugar do "Carregando". */
-const HC={get(k){try{const x=JSON.parse(localStorage.getItem('clx-home-'+k)||'null');return x&&Date.now()-x.em<864e5?x.v:null}catch(_){return null}},set(k,v){try{localStorage.setItem('clx-home-'+k,JSON.stringify({em:Date.now(),v}))}catch(_){}}};
+const HC={get(k){try{const x=JSON.parse(localStorage.getItem('clx-home2-'+k)||'null');return x&&Date.now()-x.em<864e5?x.v:null}catch(_){return null}},set(k,v){try{localStorage.setItem('clx-home2-'+k,JSON.stringify({em:Date.now(),v}))}catch(_){}}};
 const SKL_K='<div class="k skl" aria-hidden="true"><i></i><i></i><i></i></div>';
 const SKL=`<div class="kp" role="status" aria-label="Carregando">${SKL_K.repeat(4)}</div><div class="blk" aria-hidden="true"><div class="skl ln"></div><div class="skl ln"></div><div class="skl ln"></div></div>`;
 const ATL='<span class="atl" title="Números da última visita; os de agora estão chegando"><i></i>atualizando</span>';
@@ -1890,9 +1890,8 @@ function viewHome(){
     HC.set('A',A);HC.set('alA',alA)}
   else{A=HC.get('A');alA=HC.get('alA')||[];velhoA=!!A;if(!A)A=SKL}
   let B,velhoB=false,alR;const E=RD[P];
-  if(R){const F=R.X.bi.funil;const mx=Math.max(1,(F[0]||{}).chegaram||0);const G=R.X.geral.total;const C=custoInfo();
-   const custo=!C?SKL_K+SKL_K:!C.inv?K('Investimento em tráfego','R$ 0','nenhum valor informado nas campanhas · Funil de aquisição > Por campanha')+K('Custo por agendamento','—','informe o investido das campanhas')
-     :K('Investimento em tráfego',fm$(C.inv),fInt(C.n)+' campanha(s) · total desde o início de cada uma')+K('Custo por agendamento',cR(C.cpa),'investido ÷ '+fInt(C.ag)+' que agendaram pelas campanhas');
+  if(R){const F=R.X.bi.funil;const mx=Math.max(1,(F[0]||{}).chegaram||0);const G=R.X.geral.total;
+   const custo=K('Vieram de anúncios',fInt(G.pessoas),'conversas de anúncio (Facebook e Instagram)')+K('Agendaram pelos anúncios',fInt(G.agendaram),(G.agendamentos&&G.agendamentos!==G.agendaram?fInt(G.agendamentos)+' agendamentos · ':'')+fP(G.pessoas?G.agendaram/G.pessoas*100:0)+' das conversas de anúncio');
    B=`<div class="kp">
      ${K('Conversas iniciadas',fInt(c.conv),R.prev.conv!=null?dv(c.conv,R.prev.conv)+vs7:'atendidas pela Amanda')}
      ${K('Agendamentos pela IA e equipe',fInt(c.ag),R.prev.ag!=null?dv(c.ag,R.prev.ag)+vs7:fP(c.taxa)+' das conversas')}
@@ -1906,7 +1905,7 @@ function viewHome(){
    alR=[['r','Conversas passadas para a equipe',`${fInt(c.equipe)} nos últimos 7 dias${tc?' · motivo mais comum: '+esc(tc.nome)+' ('+fInt(tc.n)+')':''}`,'canais','Ver aquisição']];
    const ne=(B0.demanda.naoEncontrados||[]).slice(0,3);if(ne.length)alR.push(['r','Buscas que a Amanda não achou',ne.map(x=>esc(x.nome)+' ('+x.n+')').join(' · '),'canais','Ver aquisição']);
    const fl=(B0.falhas||[]).length;if(fl)alR.push(['r','Falhas registradas no atendimento',`${fInt(fl)} nos últimos 7 dias · a mais recente: ${esc((B0.falhas[0]||{}).mensagem||'')}`,'canais','Ver aquisição']);
-   if(C){HC.set('B',B);HC.set('alR',alR)}}
+   HC.set('B',B);HC.set('alR',alR)}
   else{B=HC.get('B');alR=HC.get('alR')||[];velhoB=!!B;
    if(!B)B=E&&E.erro?`<div class="k"><div class="l">Não consegui ler os números da Amanda</div><div class="v">—</div><div class="s">${esc(E.erro)}</div></div>`:SKL}
   const alerts=[...alA,...alR];
@@ -1917,7 +1916,7 @@ function viewHome(){
   </div>
   <section class="card att"><h3>Precisa de atenção</h3><p class="sub" style="margin:0 0 6px">O que as duas frentes pedem de você agora, do mais valioso ao menos.</p>
    ${alerts.length?alerts.map(([k,t,n,go,b])=>`<div class="al"><span class="pill ${k}">${k==='a'?'CRM':'Aquisição'}</span><div><div class="t">${t}</div><div class="n">${n}</div></div><button class="btn" data-go="${go}" type="button">${b}</button></div>`).join(''):'<div class="skl ln" aria-hidden="true"></div><div class="skl ln" aria-hidden="true"></div>'}</section>
-  <p class="note">Últimos 7 dias. CRM interno: leads da equipe. Aquisição: conversas da Amanda (BI) e funil dos anúncios (Clinilink). Investimento e custo vêm das campanhas cadastradas em Funil de aquisição > Por campanha (valor investido e anúncios vinculados).</p>`}
+  <p class="note">Últimos 7 dias. CRM interno: leads da equipe. Aquisição: conversas da Amanda (BI) e funil dos anúncios (Clinilink): agendou = mensagem de confirmação na conversa ou agendamento no Clinilink pelo telefone.</p>`}
 
 /* ---------- CANAIS DE AQUISIÇÃO · Visão geral aquisição (dados reais) ---------- */
 const STATUS_FIM={abandonada:['Sem resposta do paciente','var(--mut)'],transferida:['Transferida para a equipe','var(--warn)'],agendada:['Agendada','var(--ok)'],finalizada:['Finalizada sem agendar','var(--orc)'],andamento:['Em andamento','var(--rec)']};
