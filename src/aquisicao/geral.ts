@@ -211,6 +211,7 @@ export async function importarConversasDeAnuncio(ids: string[]): Promise<{ grava
  *   pagou           -> dia do pagamento da O.S. (sem a consulta completa do Clinilink: o dia do agendamento quitado)
  *   atendido        -> dia da consulta
  * Ex.: escreveu em 29/11 e foi agendada em 30/11 -> mensagem no dia 29, agendamento no dia 30.
+ * Cada agendamento do Clinilink conta UMA vez: o mesmo telefone em mais de uma conversa reparte os agendamentos (repartirAgendamentos).
  */
 export type LeadGeral = {
   quando: string; contato: string | null; telefone: string; origem: string | null; titulo: string; anuncio: string; etiqueta: string | null; atendimento: string | null;
@@ -242,8 +243,73 @@ const JANELA_ANTES = 60;
 const semAc = (t: string) => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 /** dd/mm do agendamento no fuso de Belém */
 const diaMes = (iso: string) => diaBelem(iso).slice(5).split('-').reverse().join('/');
-type AgNorm = { telefone: string; quando: string; criadoEm?: string; status: string; valor: number; servico: string; profissional?: string; especialidade?: string | null; unidade?: string | null; pago: number; pagoEm?: string | null; operadora?: string | null; temOsPaga: boolean };
+export type AgNorm = { telefone: string; quando: string; criadoEm?: string; status: string; valor: number; servico: string; profissional?: string; especialidade?: string | null; unidade?: string | null; pago: number; pagoEm?: string | null; operadora?: string | null; temOsPaga: boolean };
 let cache: { chave: string; em: number; dados: FunilGeral } | null = null;
+
+// ------------------------------------------------------------------------------------------------ o mesmo telefone em mais de uma conversa
+/** palavras do título do anúncio (ou do serviço) que não dizem QUAL é o serviço */
+const GENERICAS = new Set(['consulta', 'consultas', 'exame', 'exames', 'apenas', 'valor', 'valores', 'desconto', 'promocao', 'gratis', 'agende', 'agendar', 'agora', 'clinica', 'clinex', 'reais', 'completo', 'completa', 'total', 'hoje', 'unidade', 'especial', 'oferta', 'medico', 'medica', 'atendimento', 'particular']);
+/** radical (6 letras) de cada palavra que diz o serviço: "Dermatologista" e "DERMATOLOGIA" -> "dermat"; "USG" -> "ultras" */
+const radicais = (t: string) => new Set(semAc(t).split(/[^a-z]+/).map((w) => (w === 'usg' ? 'ultrassom' : w)).filter((w) => w.length >= 5 && !GENERICAS.has(w)).map((w) => w.slice(0, 6)));
+const emComum = (a: Set<string>, b: Set<string>) => { let n = 0; for (const x of a) if (b.has(x)) n++; return n; };
+const instante = (iso: string | undefined) => Date.parse(String(iso ?? '')) || 0;
+/** o anúncio fala do serviço deste agendamento: a especialidade no título, ou anúncio de check-up/exames e agendamento de exame */
+function anuncioDoServico(titulo: string, a: AgNorm): boolean {
+  if (emComum(radicais(titulo), radicais(`${a.servico} ${a.especialidade ?? ''}`)) > 0) return true;
+  return /check|exame/.test(semAc(titulo)) && !/consulta/.test(semAc(a.servico));
+}
+/** O agendamento que uma mensagem de confirmação marcou: o do mesmo dia, não cancelado, com o serviço mais parecido (a ordem dos exames muda entre a mensagem e o Clinilink). */
+function agendamentoDaConfirmacao(c: Pick<Confirmacao, 'data' | 'servico'>, ags: AgNorm[]): AgNorm | undefined {
+  if (!c.data) return undefined;
+  const r = radicais(c.servico);
+  let melhor: AgNorm | undefined, nota = -1;
+  for (const a of ags) {
+    if (diaMes(a.quando) !== c.data.slice(0, 5)) continue;
+    const n = (a.status !== 'cancelado' ? 1000 : 0) + emComum(r, radicais(a.servico));
+    if (n > nota || (n === nota && melhor && a.quando < melhor.quando)) { melhor = a; nota = n; }
+  }
+  return melhor;
+}
+/** Os agendamentos que já aparecem nas confirmações da conversa (cada confirmação casa com um só). */
+export function casarConfirmacoes(confs: Pick<Confirmacao, 'data' | 'servico'>[], ags: AgNorm[]): Set<AgNorm> {
+  const casados = new Set<AgNorm>();
+  for (const c of confs) { const a = agendamentoDaConfirmacao(c, ags.filter((x) => !casados.has(x))); if (a) casados.add(a); }
+  return casados;
+}
+export type ConversaDoTelefone = { t: string; titulo: string; confs: Confirmacao[] };
+/**
+ * O mesmo telefone em mais de uma conversa de anúncio (caso real: Rozilda, 07/12/2026, anúncio de dermatologista às 12:02 e de
+ * check-up às 14:55): cada agendamento do Clinilink conta UMA vez, numa conversa só (pedido do usuário 09/12/2026; antes cada
+ * conversa somava todos os agendamentos do telefone e o dia 07/12 deu 8 agendamentos em vez de 6). Para cada agendamento:
+ *   1. a conversa em que ele foi confirmado (a mensagem de confirmação do mesmo dia);
+ *   2. sem confirmação, a conversa do anúncio daquele serviço (o título com a especialidade; check-up/exames -> exames);
+ *   3. entre as que sobrarem, a última conversa antes de o agendamento ser criado no Clinilink (sem a data de criação, a última
+ *      antes da consulta).
+ * Só concorrem as conversas que chegaram até o dia da consulta (a regra de sempre). Devolve os agendamentos de cada conversa.
+ */
+export function repartirAgendamentos(convs: ConversaDoTelefone[], ags: AgNorm[]): AgNorm[][] {
+  const candidata = (i: number, a: AgNorm) => a.quando >= diaBelem(convs[i].t);
+  if (convs.length <= 1) return convs.map((_, i) => ags.filter((a) => candidata(i, a)));
+  const dono = new Map<AgNorm, number>();
+  const confs = convs.flatMap((c, i) => c.confs.map((x) => ({ i, x }))).sort((p, q) => instante(p.x.em) - instante(q.x.em));
+  for (const { i, x } of confs) {
+    const a = agendamentoDaConfirmacao(x, ags.filter((g) => !dono.has(g) && candidata(i, g)));
+    if (a) dono.set(a, i);
+  }
+  const ordem = convs.map((_, i) => i).sort((p, q) => instante(convs[p].t) - instante(convs[q].t));
+  for (const a of ags) {
+    if (dono.has(a)) continue;
+    const cands = ordem.filter((i) => candidata(i, a));
+    if (!cands.length) continue;
+    const doServico = cands.filter((i) => anuncioDoServico(convs[i].titulo, a));
+    const pool = doServico.length ? doServico : cands;
+    const antes = a.criadoEm ? pool.filter((i) => instante(convs[i].t) <= instante(a.criadoEm)) : pool;
+    dono.set(a, antes.length ? antes[antes.length - 1] : pool[0]);
+  }
+  const partes: AgNorm[][] = convs.map(() => []);
+  for (const a of ags) { const i = dono.get(a); if (i !== undefined) partes[i].push(a); }
+  return partes;
+}
 
 /** A consulta completa do Clinilink estourou o tempo há pouco: não insiste por 30 min (a tela abria em ~1 min esperando ela falhar). */
 let rotaFunilFalhouEm = 0;
@@ -330,13 +396,24 @@ async function calcularFunilGeral(desde: string, ate: string): Promise<FunilGera
   const { ags, fonte, aviso } = await agendamentosDoClinilink([...new Set(leads.map((l) => l.telefone!).filter(Boolean))], primeiroDia, ate).finally(() => { temposFunil.clinilink = Date.now() - t0; });
   const porTel = new Map<string, AgNorm[]>();
   for (const a of ags) porTel.set(a.telefone, [...(porTel.get(a.telefone) ?? []), a]);
+  type DadosLead = { titulo?: string; origem?: string; etiqueta?: string; confirmacao?: Confirmacao; confirmacoes?: Confirmacao[]; ultima?: Ultima };
+  const confsDe = (d: DadosLead) => (d.confirmacoes?.length ? d.confirmacoes : d.confirmacao ? [d.confirmacao] : []);
+  // o mesmo telefone em mais de uma conversa de anúncio: cada agendamento do Clinilink fica com UMA conversa (repartirAgendamentos)
+  const conversasDoTel = new Map<string, EventoAq[]>();
+  for (const l of leads) { const k = chaveTel(l.telefone); if (k) conversasDoTel.set(k, [...(conversasDoTel.get(k) ?? []), l]); }
+  const agsDaConversa = new Map<EventoAq, AgNorm[]>();
+  for (const [k, ls] of conversasDoTel) {
+    const partes = repartirAgendamentos(ls.map((l) => { const d = l.dados as DadosLead; return { t: l.t, titulo: d.titulo ?? '', confs: confsDe(d) }; }), porTel.get(k) ?? []);
+    ls.forEach((l, i) => agsDaConversa.set(l, partes[i]));
+  }
 
   const todos: LeadGeral[] = leads.map((l) => {
-    const d = l.dados as { titulo?: string; origem?: string; etiqueta?: string; confirmacao?: Confirmacao; confirmacoes?: Confirmacao[]; ultima?: Ultima };
-    const confs = d.confirmacoes?.length ? d.confirmacoes : d.confirmacao ? [d.confirmacao] : [];
-    // agendamentos da pessoa marcados para o dia do contato ou depois
-    const meus = (porTel.get(chaveTel(l.telefone)) ?? []).filter((a) => a.quando >= diaBelem(l.t)).sort((a, b) => a.quando.localeCompare(b.quando));
-    const valido = meus.find((a) => a.status !== 'cancelado');
+    const d = l.dados as DadosLead;
+    const confs = confsDe(d);
+    // agendamentos da pessoa marcados para o dia do contato ou depois (com outra conversa do mesmo telefone, só os que ficaram com esta)
+    const meus = [...(agsDaConversa.get(l) ?? [])].sort((a, b) => a.quando.localeCompare(b.quando));
+    const validos = meus.filter((a) => a.status !== 'cancelado');
+    const valido = validos[0];
     const pagos = meus.filter((a) => a.temOsPaga);
     const atendido = meus.find((a) => a.status === 'atendido');
     // data do agendamento: a confirmação enviada; sem ela, a criação no Clinilink; sem nenhuma das duas, o dia do contato (aproximado)
@@ -350,13 +427,13 @@ async function calcularFunilGeral(desde: string, ate: string): Promise<FunilGera
       confirmacoes: confs,
       // os agendamentos que entram na conta e não aparecem nas confirmações (pedido do usuário 02/12: o cartão dizia 5 e a lista mostrava 4;
       // era o retorno da paciente, marcado pela equipe depois da consulta). Sem confirmação, o 1º já é o `agendamento` da linha.
-      outrosAgendamentos: agendou ? meus.filter((a) => a.status !== 'cancelado').filter((a, i) => confs.length
-        ? !confs.some((c) => c.data && c.data.slice(0, 5) === diaMes(a.quando) && semAc(c.servico).startsWith(semAc(a.servico).slice(0, 14)))
-        : i > 0).map((a) => ({ data: a.quando, servico: a.servico, profissional: a.profissional, status: a.status, valor: a.valor, retorno: /retorno/i.test(a.servico) })) : undefined,
-      // nº de agendamentos: as confirmações (uma por paciente); sem confirmação, os agendamentos do Clinilink pelo telefone
-      agendamentos: agendou ? Math.max(confs.length, meus.filter((a) => a.status !== 'cancelado').length, 1) : 0,
-      // valor: soma das confirmações que têm valor; sem isso, a soma dos agendamentos do Clinilink
-      valorAgendado: agendou ? (confs.some((c) => c.valor) ? confs.reduce((s2, c) => s2 + (c.valor ?? 0), 0) : meus.filter((a) => a.status !== 'cancelado').reduce((s2, a) => s2 + a.valor, 0) || d.confirmacao?.valor || 0) : 0,
+      // (cada confirmação casa com um agendamento do mesmo dia: a mesma coleta não aparece duas vezes, caso Rozilda 07/12/2026)
+      outrosAgendamentos: agendou ? ((casados: Set<AgNorm>) => validos.filter((a, i) => (confs.length ? !casados.has(a) : i > 0)))(casarConfirmacoes(confs, validos))
+        .map((a) => ({ data: a.quando, servico: a.servico, profissional: a.profissional, status: a.status, valor: a.valor, retorno: /retorno/i.test(a.servico) })) : undefined,
+      // nº de agendamentos: as confirmações (uma por paciente); sem confirmação, os agendamentos do Clinilink desta conversa
+      agendamentos: agendou ? Math.max(confs.length, validos.length, 1) : 0,
+      // valor: soma das confirmações que têm valor; sem isso, a soma dos agendamentos do Clinilink desta conversa
+      valorAgendado: agendou ? (confs.some((c) => c.valor) ? confs.reduce((s2, c) => s2 + (c.valor ?? 0), 0) : validos.reduce((s2, a) => s2 + a.valor, 0) || d.confirmacao?.valor || 0) : 0,
       pagou: pagos.length > 0, pagoEm, atendido: Boolean(atendido), atendidoEm: atendido?.quando, valorPago: pagos.reduce((s, a) => s + a.pago, 0), operadora: pagos[0]?.operadora ?? null,
       motivo: agendou ? undefined : motivoNaoAgendou(l.atendimento ? convs.get(l.atendimento) : undefined, d.ultima),
       ultima: d.ultima,
