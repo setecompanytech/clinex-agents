@@ -12,6 +12,7 @@ import bi from './bi/router.js';
 import funil from './aquisicao/router.js';
 import linksDeCampanha from './aquisicao/publico.js';
 import trafego, { cronTrafego } from './trafego/router.js';
+import gestaoTrafego from './gestao-trafego/router.js';
 
 const app = express();
 // guarda o corpo cru: a assinatura HMAC da Inovstar é calculada sobre ele
@@ -37,6 +38,7 @@ app.use('/cron', lembretes); // lembrete de inatividade da Amanda IA (a cada 5 m
 app.use('/cron', cronTrafego); // IA de tráfego: analisa os anúncios e decide (ver vercel.json)
 app.use('/cron', cron);
 // módulos independentes: o mais específico vem primeiro; a tela inicial (/painel) por último
+app.use('/painel/gestao-trafego', gestaoTrafego); // Gestão de Tráfego (menu da V2): tela, conectores do Meta Ads e do Google Ads
 app.use('/painel/receptivo/logs', logsRouter); // antes do /painel/receptivo para ter prioridade
 app.use('/painel/receptivo/bi', bi);
 app.use('/painel/receptivo/funil', funil); // funil de aquisição das campanhas

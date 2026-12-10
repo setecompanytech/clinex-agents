@@ -69,15 +69,15 @@ export function validarInvest(b: Record<string, unknown>, hoje: string): PedidoI
   return { de, ate, valores };
 }
 
-/** aplica o pedido sobre o que está gravado (lido na hora, sem cache) e grava a linha */
-export async function salvarInvestimentos(p: PedidoInvest, por: string): Promise<Investimentos> {
+/** aplica o pedido sobre o que está gravado (lido na hora, sem cache) e grava a linha. fonte: quem informou (tela ou conector) */
+export async function salvarInvestimentos(p: PedidoInvest, por: string, fonte: FonteInvest = 'manual'): Promise<Investimentos> {
   const atual = await lerInvestimentos(true);
   const em = new Date().toISOString();
   let itens = atual.itens.slice();
   for (const v of p.valores) {
     const chave = chaveAnuncio(v.titulo);
     itens = itens.flatMap((l) => (l.chave === chave ? recortar(l, p.de, p.ate) : [l]));
-    if (v.valor !== null) itens.push({ chave, titulo: v.titulo, de: p.de, ate: p.ate, valor: v.valor, fonte: 'manual', em, por });
+    if (v.valor !== null) itens.push({ chave, titulo: v.titulo, de: p.de, ate: p.ate, valor: v.valor, fonte, em, por });
   }
   if (itens.length > MAX_ITENS) itens = itens.sort((a, b) => b.ate.localeCompare(a.ate)).slice(0, MAX_ITENS);
   const dados: Investimentos = { itens, atualizadoEm: em, por };

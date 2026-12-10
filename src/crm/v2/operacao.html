@@ -1768,6 +1768,7 @@ const IC={
  home:'<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
  crm:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5c2.2.7 3.5 2.6 3.5 5.5"/>',
  can:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+ gt:'<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
  usr:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>',
  bot:'<rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 8V4M9 14h.01M15 14h.01M2 14h2M20 14h2"/>',
  out:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
@@ -1780,7 +1781,7 @@ const ico=(k,s=18)=>`<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 
 /* ---------- estado ---------- */
 const S={view:'home',per:'7',crm:{},ready:false,adSort:'ag',sub:'visao',cf:'all',ft:'geral',fp:'hoje',fmo:null,cmo:null,sim:[],iaTxt:'',iaSaved:true};
 const PER=[['hoje','Hoje'],['7','7 dias'],['30','30 dias']];
-const NAVI=[['home','Minha operação geral','home'],['canais','Aquisição de clientes','can'],['crm','CRM interno','crm'],['usuarios','Usuários','usr']];
+const NAVI=[['home','Minha operação geral','home'],['canais','Aquisição de clientes','can'],['trafego','Gestão de Tráfego','gt'],['crm','CRM interno','crm'],['usuarios','Usuários','usr']];
 const isDark=()=>document.documentElement.dataset.theme?document.documentElement.dataset.theme==='dark':matchMedia('(prefers-color-scheme: dark)').matches;
 
 /* ---------- dados do Receptivo: REAIS (BI da Amanda, monitor de conversas e funil dos anúncios) ---------- */
@@ -2166,10 +2167,15 @@ function mixC(el,lab,v1,v2){cjSetup();const c=cv('--rec'),w=cv('--wa'),mut=cv('-
 function viewTrafego(){return`<div style="display:flex;gap:12px;align-items:center"><button class="ibtn burger" data-burger aria-label="Abrir menu">${ico('menu')}</button><div class="crumb">Aquisição de clientes <span>/</span> <b>Automações de tráfego</b></div></div><div id="trafSlot"></div>`}
 function trafMontar(){const el=document.getElementById('trafSlot');if(!el)return;if(window.CLX_TRAFEGO)return window.CLX_TRAFEGO.montar(el,{toast});if(trafMontar.s)return;trafMontar.s=1;
   const sc=document.createElement('script');sc.src='/painel/receptivo/trafego/app.js';sc.onload=trafMontar;sc.onerror=()=>{trafMontar.s=0;const e2=document.getElementById('trafSlot');if(e2)e2.innerHTML='<section class="card"><h3>Não consegui abrir as automações</h3><p class="sub">Confira se o seu usuário tem acesso à aquisição de clientes e tente de novo.</p></section>'};document.head.appendChild(sc)}
+/* ---------- Gestão de Tráfego (menu próprio): a tela é um script próprio (src/gestao-trafego/cliente/*.js), carregado só quando alguém abre ---------- */
+function viewGT(){return`<div style="display:flex;gap:12px;align-items:center"><button class="ibtn burger" data-burger aria-label="Abrir menu">${ico('menu')}</button></div><div id="gtSlot"></div>`}
+function gtMontar(){const el=document.getElementById('gtSlot');if(!el)return;if(window.CLX_GT)return window.CLX_GT.montar(el,{toast});if(gtMontar.s)return;gtMontar.s=1;
+  el.innerHTML='<section class="card"><h3>Abrindo a Gestão de Tráfego…</h3></section>';
+  const sc=document.createElement('script');sc.src='/painel/gestao-trafego/app.js';sc.onload=gtMontar;sc.onerror=()=>{gtMontar.s=0;const e2=document.getElementById('gtSlot');if(e2)e2.innerHTML='<section class="card"><h3>Não consegui abrir a Gestão de Tráfego</h3><p class="sub">Confira a internet e se o seu usuário tem acesso ao CRM, e tente de novo.</p></section>'};document.head.appendChild(sc)}
 function viewCanais(){return S.sub==='trafego'?viewVisao():S.sub==='conversas'?viewConversas():S.sub==='visao'?viewVisao():S.sub==='funil'?viewFunil():S.sub==='fluxo'?viewVisao():S.sub==='logs'?viewLogs():viewSoon((SUBS.find(x=>x[0]===S.sub)||[0,''])[1])}
 
 function paint(){if(S.view==='crm')return;INST.forEach(c=>{try{c.destroy()}catch(_){}});INST=[];CH=[];const p=$('#page');
-  cpGuardar();p.innerHTML=S.view==='home'?viewHome():S.view==='canais'?viewCanais():viewUsuariosReal();posFun();trafMontar();
+  cpGuardar();p.innerHTML=S.view==='home'?viewHome():S.view==='canais'?viewCanais():S.view==='trafego'?viewGT():viewUsuariosReal();posFun();trafMontar();gtMontar();
   if(window.Chart)CH.forEach(f=>{try{INST.push(f())}catch(e){console.error(e)}})}
 
 /* ---------- eventos ---------- */
@@ -2205,10 +2211,11 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&(S.cmo!=null||S.fmo
 const h=location.hash.slice(1);
 /* links antigos da V1 (/painel/crm#pipelines, #iamanager, #leads/lead-ID...) caem no CRM da V2 na tela equivalente */
 const ALVO_V1={pipelines:'funil',funis:'funil',kanban:'funil',leads:'funil',iamanager:'ia',ia:'ia',fluxo:'fluxo',hoje:'hoje'};
-const hc=/^canais\/(\w+)$/.exec(h);if(hc&&SUBS.some(x=>x[0]===hc[1])){S.sub=hc[1];renderNav();go('canais')}
-else if(h&&!['home','crm','canais','usuarios'].includes(h)){const p=decodeURIComponent(h).split('/');const lm=/lead-([\w-]+)/.exec(decodeURIComponent(h));
+const hc=/^canais\/(\w+)$/.exec(h);const ht=/^trafego(?:\/(\w+))?$/.exec(h);if(hc&&SUBS.some(x=>x[0]===hc[1])){S.sub=hc[1];renderNav();go('canais')}
+else if(ht){window.CLX_GT_ABA=ht[1]||null;renderNav();go('trafego')}
+else if(h&&!['home','crm','canais','usuarios','trafego'].includes(h)){const p=decodeURIComponent(h).split('/');const lm=/lead-([\w-]+)/.exec(decodeURIComponent(h));
   window.CLX_ALVO={view:lm?'funil':(ALVO_V1[p[0]]||'hoje'),lead:lm?lm[1]:null};renderNav();go('crm')}
-else{renderNav();if(['home','crm','canais','usuarios'].includes(h))go(h);else paint()}
+else{renderNav();if(['home','crm','canais','usuarios','trafego'].includes(h))go(h);else paint()}
 })();
 </script>
 </body>
