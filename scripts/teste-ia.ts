@@ -117,6 +117,10 @@ const CASOS: Record<string, string[]> = {
   unidadeDireto: ['quero marcar consulta com cardiologista', 'é nova', 'primeira opção'],
   setores: ['bom dia, que horas vocês funcionam?', 'telégrafo', 'qual o horário da coleta de sangue?', 'e eletrocardiograma, dá pra fazer à tarde?'],
   dados: ['quero marcar consulta com clinico geral amanhã', 'qualquer unidade', 'pode ser', 'Nome: Aline Ferreira Costa\nData de nascimento: 05/07/1988\nsexo feminino', 'vou pagar na recepção'],
+  // caso real 09/12: "Hemoglobina (HbAic)" virou Carboxihemoglobina e "Glicemia pós perdicide" virou "pode ser que seja" outro exame
+  examesHbA1c: ['Quero agendar uns exames de sangue no Guamá', 'Glicemia em jejum\nHemoglobina (HbAic)\nGlicemia pós perdicide'],
+  // pedido que não existe no catálogo: tem que dizer que não encontrou, sem sugerir outro no lugar
+  examesSemPar: ['Quero agendar exames no Guamá', 'Hemograma\nexame de sangue completo\nplaquetas\nHBsAg'],
 };
 
 async function rodar(nome: string, falas: string[]) {

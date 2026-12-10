@@ -282,9 +282,12 @@ async function catalogo(): Promise<ItemCatalogo[]> {
 }
 
 /** Ordena candidatos pela semelhança com o que o paciente escreveu (mais palavras batendo, depois mais parecidas). */
+/** Sigla do cadastro = palavra do paciente (caso real 09/12: "raio x do ombro" empatava "Rx do Ombro" com "Raio-X Tórax" e o tórax, mais agendado, vinha primeiro). */
+const SINONIMOS_DO_NOME: Record<string, string[]> = { rx: ['raio', 'radiografia'], raio: ['rx', 'radiografia'], usg: ['ultrassom', 'ultrassonografia', 'ultrasom'], ultrassonografia: ['usg', 'ultrassom'] };
 function ranquear(cands: Cand[], palavras: string[], t: string) {
   return cands.map((cand) => {
-    const nomes = juntaSiglas(norm(cand.proc.nome)).split(/[^a-z0-9]+/).filter((x) => x.length >= 2);
+    const base = juntaSiglas(norm(cand.proc.nome)).split(/[^a-z0-9]+/).filter((x) => x.length >= 2);
+    const nomes = [...base, ...base.flatMap((x) => SINONIMOS_DO_NOME[x] ?? [])];
     let hits = 0; let score = 0; let forte = 0;
     for (const q of palavras) { const melhor = Math.max(0, ...nomes.map((n) => simPalavra(q, n))); if (melhor > 0) { hits++; score += melhor; forte = Math.max(forte, melhor); } }
     return { cand, hits, score, forte };
@@ -384,6 +387,9 @@ async function decidir(pont: ReturnType<typeof ranquear>, viaSintoma: boolean, p
  */
 async function buscarSimilares(t: string, palavras: string[], viaSintoma: boolean, forte: boolean): Promise<Descoberta> {
   const itens = await catalogo();
+  // "rx joelho": a sigla curta não entra nas palavras e o USG de joelho empatava com o raio-x pedido
+  if (/\b(rx|raio ?-?x|radiograf\w*)\b/.test(t) && !palavras.includes('raio')) palavras = ['raio', ...palavras];
+  if (/\b(usg|ultra ?s+o\w*|ultrassonograf\w*)\b/.test(t) && !palavras.some((w) => /^(ultra|usg)/.test(w))) palavras = ['ultrassom', ...palavras];
   const pont = ranquear(itens.map((x) => x.cand).filter((cd) => !pedeEspecifico(cd.proc, t)), palavras, t).filter((x) => x.hits > 0 && (!forte || x.forte >= 2.5));
   return pont.length ? decidir(pont, viaSintoma, t) : undefined;
 }
@@ -945,16 +951,68 @@ const tokensDeExame = (s: string) => juntaSiglas(norm(s)).replace(/\([^)]*\)/g, 
 /** O nome como o paciente escreveu, sem marcador de lista, sem "exame de"/"dosagem de" e sem pontuação solta. */
 const limparNomeExame = (s: string) => s.replace(/\s+/g, ' ').replace(/^(?:\s*(?:e|mais|tamb[eé]m|tbm|o|a|os|as)\b[\s,]*)+/i, '').replace(/^[\s\-•*·]+/, '').replace(/^\d{1,2}\s*[.)-]\s+/, '').replace(/^(exame|exames|dosagem|pesquisa)\s+(de|do|da)\s+/i, '').replace(/[.;:,\s]+$/, '').trim().slice(0, 100);
 
+/**
+ * Sinônimos e erros de digitação comuns nos pedidos de exame, antes de casar com o catálogo. Caso real 09/12/2026: "Hemoglobina (HbAic)"
+ * virou Carboxihemoglobina e "Glicemia pós perdicide" virou Glicemia em Jejum (o catálogo tem Hemoglobina Glicada e Glicose Pós-Prandial).
+ */
+export function paraBuscaExame(nome: string): string {
+  return juntaSiglas(norm(nome))
+    .replace(/\bhb\s*a\s*[1il]\s*c\b|\bhemoglobina\s+glicosilada\b|\bglico\s*hemoglobina\b/g, ' hemoglobina glicada ')
+    .replace(/\ba1c\b/g, ' glicada ')
+    .replace(/\bpos[\s-]*p[a-z]*d[a-z]*\b/g, ' pos prandial ') // pós-prandial, pós prandeal, pós perdicide...
+    .replace(/\b24\s*h(s|rs|oras)?\b/g, ' 24 horas ')
+    .replace(/^(exame )?pcr( ultra\w*)?$/, 'proteina c reativa ultrassensivel') // "PCR" sozinho no pedido de laboratório é a proteína C reativa
+    .replace(/^(glicemia|glicose)( de| em)?( jejum)?$/, 'glicemia em jejum') // "glicose" sozinha é a de jejum (pós-prandial e curva só se pedir)
+    .replace(/[()]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+/** Palavra do pedido que vale como outra no nome do catálogo (siglas e nomes populares). */
+const EQUIV_EXAME: Record<string, string[]> = {
+  glicemia: ['glicose'], glicose: ['glicemia'], eas: ['urina'], pcr: ['proteina', 'reativa'], vhs: ['hemossedimentacao'],
+  tgo: ['oxalacetica', 'aspartato'], ast: ['tgo', 'oxalacetica', 'aspartato'], tgp: ['piruvica', 'alanina'], alt: ['tgp', 'piruvica', 'alanina'],
+  hdl: ['fracoes'], ldl: ['fracoes'], vldl: ['fracoes'], lipidico: ['colesterol', 'lipidograma'], lipidograma: ['colesterol'],
+  tsh: ['tireoestimulante'], t4: ['tiroxina'], t3: ['triiodotironina'], tipagem: ['grupo', 'fator'], hcg: ['gonadotrofina'], psa: ['prostatico'],
+  ttpa: ['tromboplastina'], tap: ['protrombina'], ggt: ['gama'],
+};
+/**
+ * Semelhança de palavra para EXAME: igual, começo da palavra ou erro de digitação. Nunca a palavra no MEIO de outra
+ * ("hemoglobina" dentro de "carboxihemoglobina" é outro exame).
+ */
+function simExame(q: string, n: string): number {
+  if ((EQUIV_EXAME[q] ?? []).includes(n)) return 3;
+  const s = simPalavra(q, n);
+  if (s > 0 && q !== n && !n.startsWith(q) && n.includes(q) && n.length > q.length + 2) return 0;
+  return s;
+}
 /** Quantas palavras do pedido aparecem no nome do exame (iguais, começo da palavra ou erro de digitação) e quanto do nome do exame elas cobrem. */
 function pontuarExame(q: string[], c: ExameCat) {
   const nomes = tokensDeExame(c.nome);
   let hits = 0; let score = 0;
-  for (const w of q) { const m = Math.max(0, ...nomes.map((n) => simPalavra(w, n))); if (m >= 2) { hits++; score += m; } }
+  for (const w of q) { const m = Math.max(0, ...nomes.map((n) => simExame(w, n))); if (m >= 2) { hits++; score += m; } }
   return { hits, score, cobertura: hits / Math.max(1, nomes.length) };
+}
+/** Qualificador do pedido que o exame do catálogo TEM que ter (pós-prandial não é jejum; T4 livre não é T4 total; IgG não é IgM). */
+const QUALIF_PEDIDO = ['prandial', 'jejum', 'glicada', 'livre', 'total', 'igg', 'igm', 'reverso', 'qualitativo', 'quantitativo', '24', 'contraste', 'doppler'];
+/** Palavra do catálogo que faz dele OUTRO exame quando o paciente não falou nela ("plaquetas" não é "agregação plaquetária"). */
+const QUALIF_CATALOGO = ['agregacao', 'carboxi', 'curva', 'reverso', 'retencao', 'avidez', 'neonatal', 'doppler', 'contraste', 'biodisponivel', 'prandial'];
+/**
+ * TRAVA "NADA ALEATÓRIO" (pedido do usuário 09/12/2026): o exame do catálogo só vale para o que o paciente escreveu se for o MESMO exame.
+ * Pelo menos uma palavra do pedido bate (igual, começo, erro de digitação ou sigla conhecida), e os qualificadores conferem. Senão o
+ * pedido fica em "não encontrado" (a equipe confirma), nunca vira um exame parecido.
+ */
+export function exameCompativel(pedido: string, nomeCatalogo: string): boolean {
+  const q = [...new Set(tokensDeExame(paraBuscaExame(pedido)))];
+  if (!q.length) return false;
+  const cat = juntaSiglas(norm(nomeCatalogo)).split(/[^a-z0-9]+/).filter(Boolean);
+  if (!q.some((w) => cat.some((n) => simExame(w, n) >= 2))) return false;
+  const temCat = (k: string) => cat.some((n) => n === k || n.startsWith(k));
+  const temPed = (k: string) => q.some((w) => w === k || w.startsWith(k));
+  if (QUALIF_PEDIDO.some((k) => temPed(k) && !temCat(k))) return false;
+  if (QUALIF_CATALOGO.some((k) => temCat(k) && !temPed(k))) return false;
+  return true;
 }
 /** O exame que o nome do pedido é, quando não há dúvida: todas as palavras batem e ou o nome é igual, ou são 2+ palavras, ou só há uma ou duas opções parecidas. */
 function melhorForte(nome: string, cat: ExameCat[]): ExameCat | undefined {
-  const q = tokensDeExame(nome);
+  const q = tokensDeExame(paraBuscaExame(nome));
   if (q.length === 0) return undefined;
   const pont = cat.map((c) => ({ c, ...pontuarExame(q, c) })).filter((x) => x.hits === q.length)
     .sort((a, b) => (b.cobertura + (/laborat/i.test(b.c.categoria ?? '') ? 0.3 : 0)) - (a.cobertura + (/laborat/i.test(a.c.categoria ?? '') ? 0.3 : 0)) || b.score - a.score || a.c.nome.length - b.c.nome.length);
@@ -990,6 +1048,9 @@ async function casarExamesFonte(nomes: string[], escolher?: EscolherExames): Pro
     else if (ehServicoExterno(n)) externos.push(nomeExterno(n)); // tomografia, ressonância...: não está no catálogo do chatbot e NUNCA vai para a IA (ela não pode trocar por outro exame)
     else pend.push(i);
   });
+  // LDL não existe sozinho no catálogo: vem no "colesterol total e frações" (o mesmo exame do laboratório, não é sugestão de outro)
+  const fracoes = cat.find((c) => /^colesterol total e fracoes$/.test(norm(c.nome)));
+  if (fracoes && !cat.some((c) => /\bldl\b/.test(norm(c.nome)))) for (const i of [...pend]) if (/^(colesterol\s+)?ldl$/.test(norm(limpos[i]))) { achados[i] = [fracoes]; pend.splice(pend.indexOf(i), 1); }
   if (pend.length && escolher) {
     const ia = await escolher({ nomes: pend.map((i) => limpos[i]), catalogo: cat.map(({ id, nome }) => ({ id, nome })) }).catch(() => null);
     if (ia) pend.forEach((i, k) => { achados[i] = (ia[k] ?? []).map((id) => cat.find((c) => c.id === id)).filter((x): x is ExameCat => Boolean(x)); });
@@ -1003,10 +1064,23 @@ async function casarExamesFonte(nomes: string[], escolher?: EscolherExames): Pro
     const fs = partes.map((p) => melhorForte(p, cat));
     if (fs.every(Boolean)) achados[i] = fs as ExameCat[];
   }
+  // TRAVA "NADA ALEATÓRIO": cada exame achado (pela busca ou pela IA) tem que ser o mesmo que o paciente pediu; senão vira "não encontrado".
+  // Num pedido com vários exames ("TGO/TGP"), cada item precisa casar com algum pedaço do pedido.
+  limpos.forEach((n, i) => {
+    const pedacos = [n, ...n.split(/\s+e\s+|\s*[+&/,]\s*/i).map((p) => p.trim()).filter((p) => p && p !== n)];
+    const antes = achados[i].length;
+    achados[i] = achados[i].filter((c) => pedacos.some((p) => exameCompativel(p, c.nome)));
+    if (achados[i].length < antes) evt('casar_exames_recusado', { pedido: n.slice(0, 60), restaram: achados[i].length, recusados: antes - achados[i].length });
+  });
   const itens: ItemExame[] = []; const naoAchados: string[] = [];
   limpos.forEach((n, i) => {
     if (achados[i].length === 0) { if (externos.includes(nomeExterno(n))) return; naoAchados.push(n.length > 40 ? `${n.slice(0, 37)}...` : titulo(n)); return; }
-    for (const c of achados[i]) if (!itens.some((x) => x.id === c.id)) itens.push({ id: c.id, nome: nomeCurtoDeExame(c.nome), nomeBruto: c.nome, categoria: c.categoria, precos: c.precos, pedido: n });
+    for (const c of achados[i]) {
+      const ja = itens.find((x) => x.id === c.id);
+      // dois pedidos no mesmo exame: o segundo aparece junto (antes sumia da lista, nem achado nem "não encontrado")
+      if (ja) { if (!norm(ja.pedido).includes(norm(n))) ja.pedido = `${ja.pedido} / ${n}`; continue; }
+      itens.push({ id: c.id, nome: nomeCurtoDeExame(c.nome), nomeBruto: c.nome, categoria: c.categoria, precos: c.precos, pedido: n });
+    }
   });
   return { itens, naoAchados, externos: [...new Set(externos)] };
 }

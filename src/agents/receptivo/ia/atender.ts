@@ -258,7 +258,21 @@ export async function atenderComIA(p: {
     if (!vistos) return ['disse que a clínica faz/realiza um serviço SEM consultar o Clinilink: chame buscar_servico com o pedido. Só diga que faz se ele devolver o serviço; se não encontrar, diga que vai confirmar com a equipe e chame transferir_para_humano'];
     return [];
   };
+  /**
+   * TRAVA "NÃO ENCONTROU = NÃO ENCONTROU" (caso real 09/12/2026: "Hemoglobina (HbA1c): não encontrado exatamente com esse nome, mas temos
+   * Carboxihemoglobina por R$ 40,00 (pode ser que seja o exame correto)"). Pedido do usuário: se não encontrou, não sugere nada no lugar.
+   * Horário, dia, unidade e cadastro ficam de fora (oferecer outro dia ou a outra unidade é permitido).
+   */
+  const servicoSubstituto = (t: string): string[] => {
+    const frases = semAcento(t).split(/[.!?\n]+/);
+    const SUGERE = /\bnao (encontr|ach|localiz)\w*[^.!?\n]{0,90}\b(mas|porem|entretanto|no entanto)\b[^.!?\n]{0,60}\b(temos|tem|existe|ha|encontrei|achei|oferecemos|fazemos)\b|\bpode ser que (seja|esse|este|o exame)\b|\btalvez (seja|esse|este)\b|\bprovavelmente (seja|e o|e a)\b|\bdeve ser o (mesmo|exame)\b|\bseria o (mesmo|exame)\b|\b(exame|servico|procedimento)s? (parecid|similar|semelhant|relacionad|equivalent)\w*|\brelacionad[oa] (a|ao|com)\b/;
+    const FORA = /horario|vaga|\bdia\b|\bdata\b|semana|amanha|guama|telegraf|unidade|cadastro|agenda\b|profissional|\bdr\.?\b|\bdra\.?\b/;
+    return frases.some((f) => SUGERE.test(f) && !FORA.test(f))
+      ? ['ofereceu outro serviço/exame no lugar do que o paciente pediu ("não encontrei, mas temos...", "pode ser que seja", "exame relacionado"): é PROIBIDO. Exame ou serviço que não foi encontrado: diga só que não encontrou e que a equipe confirma; não cite outro no lugar nem some no total']
+      : [];
+  };
   const regrasDeServico = (t: string) => [
+    ...servicoSubstituto(t),
     ...servicoAfirmado(t),
     ...unidadeInventada(t),
     // REGRA DA CLÍNICA (27/11/2026): nunca dizer até que horas ainda tem vaga (atendimento por ordem de chegada)

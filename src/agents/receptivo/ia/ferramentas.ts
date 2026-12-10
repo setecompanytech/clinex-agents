@@ -778,10 +778,10 @@ export async function executar(nome: string, args: any, c: Contexto): Promise<un
         const unidades = [...new Set(itens.flatMap((i) => Object.keys(i.precos)))];
         const dica = f.dicaDeCombo ? await f.dicaDeCombo(itens, itens.reduce((s, i) => s + (Object.values(i.precos)[0] ?? 0), 0)).catch(() => undefined) : undefined;
         return {
-          exames: itens.map((i) => ({ exame: i.nome, valores: Object.fromEntries(Object.entries(i.precos).map(([u, v]) => [u, reais(v)])) })),
+          exames: itens.map((i) => ({ pedido_do_paciente: i.pedido, exame: i.nome, valores: Object.fromEntries(Object.entries(i.precos).map(([u, v]) => [u, reais(v)])) })),
           total_por_unidade: Object.fromEntries(unidades.map((u) => [u, reais(itens.reduce((s, i) => s + (i.precos[u] ?? 0), 0))])),
           nao_encontrados: r.naoAchados, externos_com_a_equipe: r.externos, ...(dica ? { dica_de_combo: dica } : {}),
-          orientacao: 'Mostre um exame por linha com o valor e o total, com os NOMES. Exame não encontrado ou externo (ex.: tomografia): diga que esse valor a equipe passa. Depois pergunte se quer agendar a coleta (agendar_coleta). Parcelamento/link e orçamento formal: transferir_para_humano com a lista e os valores no motivo.',
+          orientacao: 'Mostre um exame por linha com o valor e o total, com os NOMES. Exame em nao_encontrados ou externo (ex.: tomografia): diga só que não encontrou esse exame na tabela e que a equipe confirma o valor. PROIBIDO sugerir outro exame no lugar: nunca "mas temos X", "pode ser que seja", "talvez seja", "exame relacionado"; nunca troque nem some no total um exame que o paciente não pediu (regra da clínica, 09/12/2026). Depois pergunte se quer agendar a coleta (agendar_coleta) dos exames encontrados. Parcelamento/link e orçamento formal: transferir_para_humano com a lista e os valores no motivo.',
         };
       }
       case 'ler_pedido_medico': {
