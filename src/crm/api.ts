@@ -31,6 +31,8 @@ import { ErroAgente, PERFIL_ROTULO, ROTULO_PERMISSAO, conversar, executarAcao, p
 import { falar, transcrever, vozDisponivel } from './agente-voz.js';
 import { alinharCardsAoFluxo, conferir } from './conferencia.js';
 import { dadosV2 } from './v2/dados.js';
+import { auditarAgendaClinilink } from './auditoria-clinilink.js';
+import { ClinilinkError } from './clinilink.js';
 
 /**
  * API do CRM (JSON), montada em /painel/crm/api. Toda regra do guia mora no motor; aqui só entra, valida e salva.
@@ -78,6 +80,15 @@ const resumoDoLead = (l: Lead, agora: Date) => {
 /** Só administrador: mede o Supabase a partir do servidor (na Vercel mostra tempo, tamanho e o motivo real de cada falha). */
 router.get('/banco/diagnostico', exigirAdmin, (_req, res, next) => {
   diagnosticarSupabase(TABELAS_CRM).then((d) => res.json({ ...d, bancoIndisponivel: bancoFora(), ultimoErro: erroDoBanco() })).catch(next);
+});
+
+/** Só administrador, SÓ LEITURA: agenda do Clinilink do período cruzada com leads e cards do CRM (auditoria de conversões, 11/12/2026). */
+router.get('/auditoria/clinilink', exigirAdmin, (req, res, next) => {
+  const de = String(req.query.de ?? ''), ate = String(req.query.ate ?? de);
+  const dia = /^\d{4}-\d{2}-\d{2}$/;
+  if (!dia.test(de) || !dia.test(ate) || ate < de || Date.parse(ate) - Date.parse(de) > 31 * 86_400_000) return res.status(400).json({ erro: 'periodo', mensagem: 'Use de e ate no formato AAAA-MM-DD, com até 31 dias.' });
+  auditarAgendaClinilink(de, ate).then((r) => res.json(r))
+    .catch((e) => (e instanceof ClinilinkError ? res.status(502).json({ erro: 'clinilink', mensagem: e.message }) : next(e)));
 });
 
 router.get('/estado', (_req, res) => {
