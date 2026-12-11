@@ -178,6 +178,13 @@ function fvChave(c, F) {
     s.criadoEm ? h('span', { class: 'fv-data', title: rot + ' em ' + qDiaHora(s.criadoEm) }, [ico('calendar', 13), h('small', { text: rot }), h('b', { text: qDia(s.criadoEm) })]) : null
   ]);
 }
+/* card nas colunas de convertido: a data em que foi para a coluna (pedido de 11/12/2026, auditoria das conversões). Fica em cima da data do orçamento. */
+function fvConversao(c, F) {
+  var e = fvEtapa(F, c.stageId);
+  if (!e || !/convert/i.test(e.label || '') || !c.enteredAt) return null;
+  var dia = new Date(c.enteredAt).toLocaleDateString('pt-BR', { timeZone: 'America/Belem' });
+  return h('div', { class: 'fv-chave' }, [h('span', { class: 'fv-data fv-conv', title: 'Foi para ' + e.label + ' em ' + fvQuando(c.enteredAt) }, [ico('check', 13), h('small', { text: 'Conversão' }), h('b', { text: dia })])]);
+}
 function fvCartao(c) {
   var s = c.snap, F = FV.dados.funil;
   var permitido = F.statusPermitidos.indexOf(s.status) >= 0;
@@ -185,6 +192,7 @@ function fvCartao(c) {
     h('div', { class: 'fv-card-t' }, [h('b', { text: s.paciente }), h('span', { class: 'fv-est', title: c.estrelas + ' de 5 estrelas' }, [h('b', { text: '★★★★★'.slice(0, c.estrelas) }), h('i', { text: '★★★★★'.slice(c.estrelas) })])]),
     s.subtitulo ? h('p', { class: 'fv-sub', text: s.subtitulo }) : null,
     h('div', { class: 'fv-card-v' }, [h('b', { text: brl(c.valor) }), c.valorNegociado !== null ? h('span', { class: 'fv-neg', title: 'Valor negociado (substitui o do Clinilink)', text: 'negociado' }) : null]),
+    fvConversao(c, F),
     fvChave(c, F),
     h('div', { class: 'fv-tags' }, [
       c.mensagem ? h('span', { class: 'fv-tag msg' + (c.mensagem.regra ? ' r-msg-' + c.mensagem.regra.id : ''), title: fvMsgTitulo(c.mensagem), text: (c.mensagem.peloOutroOrcamento ? '✓ Enviada pelo outro orçamento' : '✓ Mensagem enviada') + (c.mensagem.regra ? ' - ' + c.mensagem.regra.rotulo : '') }) : null,
