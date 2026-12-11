@@ -1,4 +1,4 @@
-import { funilPorTelefones, listAgendamentosPeriodo, listClinicas, type AgendamentoFunil } from '../integrations/clinilink.js';
+import { funilPorTelefonesEmLotes, listAgendamentosPeriodo, listClinicas, type AgendamentoFunil } from '../integrations/clinilink.js';
 import { ehReacao, getHistory, usuarioDaIntegracao, type InovstarMessage } from '../integrations/inovstar.js';
 import { sbAtualizar, sbLerEmOrdem, supabaseConfigurado } from '../lib/supabase.js';
 import { travaCurta } from '../lib/estado.js';
@@ -227,6 +227,8 @@ export type LeadGeral = {
   /** valor do que foi agendado (Clinilink; sem ele, o valor da mensagem de confirmação) */
   valorAgendado: number;
   pagou: boolean; pagoEm?: string; atendido: boolean; atendidoEm?: string; valorPago: number; operadora?: string | null;
+  /** agendamento quitado na agenda do Clinilink sem O.S. paga confirmada (a consulta completa não respondeu para este telefone) */
+  quitadoNaoConfirmado?: boolean;
   /** em quais métricas do período escolhido esta pessoa entra */
   noPeriodo: { mensagem: boolean; agendou: boolean; naoAgendou: boolean; pagou: boolean; atendido: boolean };
 };
@@ -243,7 +245,9 @@ const JANELA_ANTES = 60;
 const semAc = (t: string) => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 /** dd/mm do agendamento no fuso de Belém */
 const diaMes = (iso: string) => diaBelem(iso).slice(5).split('-').reverse().join('/');
-export type AgNorm = { telefone: string; quando: string; criadoEm?: string; status: string; valor: number; servico: string; profissional?: string; especialidade?: string | null; unidade?: string | null; pago: number; pagoEm?: string | null; operadora?: string | null; temOsPaga: boolean };
+export type AgNorm = { telefone: string; quando: string; criadoEm?: string; status: string; valor: number; servico: string; profissional?: string; especialidade?: string | null; unidade?: string | null; pago: number; pagoEm?: string | null; operadora?: string | null; temOsPaga: boolean;
+  /** só pela lista da agenda: status quitado/check-in/atendido, mas sem O.S. paga confirmada (não soma receita) */
+  quitadoSemConfirmacao?: boolean };
 let cache: { chave: string; em: number; dados: FunilGeral } | null = null;
 
 // ------------------------------------------------------------------------------------------------ o mesmo telefone em mais de uma conversa
@@ -311,42 +315,73 @@ export function repartirAgendamentos(convs: ConversaDoTelefone[], ags: AgNorm[])
   return partes;
 }
 
-/** A consulta completa do Clinilink estourou o tempo há pouco: não insiste por 30 min (a tela abria em ~1 min esperando ela falhar). */
+/** A consulta completa do Clinilink falhou para TODOS os telefones há pouco (Clinilink fora): não insiste por 10 min. */
 let rotaFunilFalhouEm = 0;
-/** Agendamentos do Clinilink para os telefones: rota do funil (com O.S., pagamento e data de criação); se não responder, a lista das unidades. */
+const CACHE_FUNIL_MS = 5 * 60_000;
+/** `${desde}|telefone` → agendamentos dele na consulta completa (com O.S. e pagamento) e quando foi buscado */
+const cacheFunil = new Map<string, { em: number; ags: AgNorm[] }>();
+const doFunil =(a: AgendamentoFunil): AgNorm => {
+  const pagas = (a.os ?? []).filter((o) => o.status === 'paga' || o.valorPago > 0);
+  const pagoEm = pagas.map((o) => o.pagaEm).filter(Boolean).sort()[0] ?? null;
+  return { telefone: chaveTel(a.telefone), quando: a.dataHora, criadoEm: a.criadoEm, status: a.status, valor: Number(a.valor) || 0, servico: (a.procedimentos ?? []).join(' + '), profissional: a.profissional?.nome, especialidade: a.profissional?.especialidade, unidade: a.unidade, pago: pagas.reduce((s, o) => s + (Number(o.valorPago) || 0), 0), pagoEm, operadora: pagas[0]?.operadora ?? null, temOsPaga: pagas.length > 0 };
+};
+/**
+ * Agendamentos do Clinilink pela lista das unidades (sem O.S. e sem pagamento), só para os telefones que a consulta completa não trouxe.
+ * Pedido de 11/12/2026: aqui NÃO se inventa pagamento. Antes, "quitado" virava "Pago" com a data da CONSULTA (paciente que pagou hoje
+ * para janeiro aparecia "Pago 12/01" e fora da receita do dia). Agora fica "quitado na agenda, pagamento não confirmado" e não soma receita.
+ */
+async function pelaLista(telefones: string[], desde: string, ate: string): Promise<AgNorm[]> {
+  const alvo = new Set(telefones.map(chaveTel));
+  const ags: AgNorm[] = [];
+  const fimLista = somaDias(ate, 60);
+  for (const u of await listClinicas()) {
+    // a lista vai por data da consulta, em janelas de até 60 dias
+    for (let ini = desde; ini <= fimLista; ini = somaDias(ini, 60)) {
+      const fim = somaDias(ini, 59) < fimLista ? somaDias(ini, 59) : fimLista;
+      for (const a of await listAgendamentosPeriodo(u.id, ini, fim)) {
+        const t = chaveTel(a.paciente?.telefone);
+        if (!alvo.has(t)) continue;
+        const quitado = ['quitado', 'checkin', 'atendido'].includes(a.status);
+        ags.push({ telefone: t, quando: a.dataHora, status: a.status, valor: Number(a.valorTotal) || 0, servico: (a.procedimentos ?? []).map((p) => p.nome).join(' + '), profissional: a.profissional?.nome, especialidade: null, unidade: a.unidade?.nome ?? u.nome, pago: 0, pagoEm: null, operadora: null, temOsPaga: false, quitadoSemConfirmacao: quitado || undefined });
+      }
+    }
+  }
+  return ags;
+}
+/** Agendamentos do Clinilink para os telefones: rota do funil (com O.S., pagamento e data de criação), em lotes pequenos; o que não responder, pela lista das unidades. */
 async function agendamentosDoClinilink(telefones: string[], desde: string, ate: string): Promise<{ ags: AgNorm[]; fonte: FunilGeral['fonteClinilink']; aviso?: string }> {
   if (!telefones.length) return { ags: [], fonte: 'funil' };
-  try {
-    if (Date.now() - rotaFunilFalhouEm < 30 * 60_000) throw new Error('a consulta completa estourou o tempo há pouco');
-    const r: AgendamentoFunil[] = await funilPorTelefones(telefones, desde).catch((e) => { rotaFunilFalhouEm = Date.now(); throw e; });
-    return {
-      fonte: 'funil',
-      ags: r.map((a) => {
-        const pagas = (a.os ?? []).filter((o) => o.status === 'paga' || o.valorPago > 0);
-        const pagoEm = pagas.map((o) => o.pagaEm).filter(Boolean).sort()[0] ?? null;
-        return { telefone: chaveTel(a.telefone), quando: a.dataHora, criadoEm: a.criadoEm, status: a.status, valor: Number(a.valor) || 0, servico: (a.procedimentos ?? []).join(' + '), profissional: a.profissional?.nome, especialidade: a.profissional?.especialidade, unidade: a.unidade, pago: pagas.reduce((s, o) => s + (Number(o.valorPago) || 0), 0), pagoEm, operadora: pagas[0]?.operadora ?? null, temOsPaga: pagas.length > 0 };
-      }),
-    };
-  } catch (e) {
-    const aviso = `A consulta completa do Clinilink não respondeu (${(e as Error).message.slice(0, 80)}): pagou/atendido vêm do status do agendamento (sem O.S. e sem operadora) e, sem a mensagem de confirmação, a data do agendamento é aproximada.`;
+  // o que cada telefone tem no Clinilink fica guardado 5 min: a tela recalcula a cada 30 s e as ~300 pessoas do mês levam ~1 min de
+  // consultas em fila no banco do Clinilink (que a recepção usa o dia todo); assim só vai lá telefone novo ou com dado vencido
+  const agora = Date.now();
+  for (const [k, c] of cacheFunil) if (agora - c.em > 30 * 60_000) cacheFunil.delete(k);
+  const chaveC = (t: string) => `${desde}|${chaveTel(t)}`;
+  let doFunilOk: AgNorm[] = [], faltam: string[] = [], motivo = 'a consulta completa falhou há pouco';
+  const buscar: string[] = [];
+  for (const t of telefones) { const c = cacheFunil.get(chaveC(t)); if (c && agora - c.em < CACHE_FUNIL_MS) doFunilOk.push(...c.ags); else buscar.push(t); }
+  if (buscar.length && Date.now() - rotaFunilFalhouEm < 10 * 60_000) faltam = buscar;
+  else if (buscar.length) {
     try {
-      const alvo = new Set(telefones.map(chaveTel));
-      const ags: AgNorm[] = [];
-      const fimLista = somaDias(ate, 60);
-      for (const u of await listClinicas()) {
-        // a lista vai por data da consulta, em janelas de até 60 dias
-        for (let ini = desde; ini <= fimLista; ini = somaDias(ini, 60)) {
-          const fim = somaDias(ini, 59) < fimLista ? somaDias(ini, 59) : fimLista;
-          for (const a of await listAgendamentosPeriodo(u.id, ini, fim)) {
-            const t = chaveTel(a.paciente?.telefone);
-            if (!alvo.has(t)) continue;
-            const pago = ['quitado', 'checkin', 'atendido'].includes(a.status);
-            ags.push({ telefone: t, quando: a.dataHora, status: a.status, valor: Number(a.valorTotal) || 0, servico: (a.procedimentos ?? []).map((p) => p.nome).join(' + '), profissional: a.profissional?.nome, especialidade: null, unidade: a.unidade?.nome ?? u.nome, pago: pago ? Number(a.valorTotal) || 0 : 0, pagoEm: pago ? a.dataHora : null, operadora: null, temOsPaga: pago });
-          }
-        }
-      }
-      return { ags, fonte: 'lista', aviso };
-    } catch (e2) { return { ags: [], fonte: 'indisponivel', aviso: `O Clinilink não respondeu (${(e2 as Error).message.slice(0, 80)}): só a confirmação no WhatsApp conta como agendado.` }; }
+      const r = await funilPorTelefonesEmLotes(buscar, desde, 55_000); // prazo: a função da Vercel tem 120 s; o que sobrar vai na próxima atualização
+      const novos = r.agendamentos.map(doFunil);
+      doFunilOk = [...doFunilOk, ...novos];
+      faltam = r.falharam;
+      motivo = r.erro ?? motivo;
+      const falhou = new Set(r.falharam.map(chaveTel));
+      const porTel = new Map<string, AgNorm[]>();
+      for (const a of novos) porTel.set(a.telefone, [...(porTel.get(a.telefone) ?? []), a]);
+      for (const t of buscar) if (!falhou.has(chaveTel(t))) cacheFunil.set(chaveC(t), { em: Date.now(), ags: porTel.get(chaveTel(t)) ?? [] });
+      if (faltam.length === buscar.length) rotaFunilFalhouEm = Date.now();
+    } catch (e) { motivo = (e as Error).message; faltam = buscar; rotaFunilFalhouEm = Date.now(); }
+  }
+  if (!faltam.length) return { ags: doFunilOk, fonte: 'funil' };
+  const parcial = faltam.length < telefones.length;
+  const aviso = `A consulta completa do Clinilink não respondeu para ${parcial ? `${faltam.length} de ${telefones.length} telefones` : 'nenhum telefone'} (${motivo.slice(0, 80)}): para ${parcial ? 'esses' : 'todos'}, pagamento e operadora ficam sem confirmação (agendamento quitado aparece como "pagamento não confirmado" e não entra na receita) e, sem a mensagem de confirmação, a data do agendamento é aproximada.`;
+  try {
+    return { ags: [...doFunilOk, ...(await pelaLista(faltam, desde, ate))], fonte: parcial ? 'funil' : 'lista', aviso };
+  } catch (e2) {
+    if (parcial) return { ags: doFunilOk, fonte: 'funil', aviso };
+    return { ags: [], fonte: 'indisponivel', aviso: `O Clinilink não respondeu (${(e2 as Error).message.slice(0, 80)}): só a confirmação no WhatsApp conta como agendado.` };
   }
 }
 
@@ -434,7 +469,7 @@ async function calcularFunilGeral(desde: string, ate: string): Promise<FunilGera
       agendamentos: agendou ? Math.max(confs.length, validos.length, 1) : 0,
       // valor: soma das confirmações que têm valor; sem isso, a soma dos agendamentos do Clinilink desta conversa
       valorAgendado: agendou ? (confs.some((c) => c.valor) ? confs.reduce((s2, c) => s2 + (c.valor ?? 0), 0) : validos.reduce((s2, a) => s2 + a.valor, 0) || d.confirmacao?.valor || 0) : 0,
-      pagou: pagos.length > 0, pagoEm, atendido: Boolean(atendido), atendidoEm: atendido?.quando, valorPago: pagos.reduce((s, a) => s + a.pago, 0), operadora: pagos[0]?.operadora ?? null,
+      pagou: pagos.length > 0, pagoEm, quitadoNaoConfirmado: !pagos.length && meus.some((a) => a.quitadoSemConfirmacao) ? true : undefined, atendido: Boolean(atendido), atendidoEm: atendido?.quando, valorPago: pagos.reduce((s, a) => s + a.pago, 0), operadora: pagos[0]?.operadora ?? null,
       motivo: agendou ? undefined : motivoNaoAgendou(l.atendimento ? convs.get(l.atendimento) : undefined, d.ultima),
       ultima: d.ultima,
       noPeriodo: { mensagem: noPer(l.t), agendou: agendou && noPer(agendadoEm), naoAgendou: noPer(l.t) && !agendou, pagou: noPer(pagoEm), atendido: noPer(atendido?.quando) },

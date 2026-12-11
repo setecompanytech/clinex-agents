@@ -785,7 +785,7 @@ function tabelaPessoas(leads) {
         h('td', null, h('div', { class: 'fn-p' }, [h('span', { text: l.titulo }), h('small', { class: 'fn-p-mut' }, canal(l.origem))])),
         h('td', null, blocoAgendou(l)),
         h('td', { class: 'num dir' }, l.valorAgendado ? h('b', { text: reais(l.valorAgendado) }) : h('span', { class: 'fn-p-mut', text: '—' })),
-        h('td', null, l.pagou ? h('div', { class: 'fn-p' }, [etiquetaSit(true, 'Pago' + (l.pagoEm ? ' ' + qDia(l.pagoEm) : '')), l.valorPago ? h('b', { text: reais(l.valorPago) }) : null, l.operadora ? h('small', { class: 'fn-p-mut', text: 'caixa: ' + nomeCurto(l.operadora) }) : null]) : h('span', { class: 'fn-p-mut', text: '—' })),
+        h('td', null, l.pagou ? h('div', { class: 'fn-p' }, [etiquetaSit(true, 'Pago' + (l.pagoEm ? ' ' + qDia(l.pagoEm) : '')), l.valorPago ? h('b', { text: reais(l.valorPago) }) : null, l.operadora ? h('small', { class: 'fn-p-mut', text: 'caixa: ' + nomeCurto(l.operadora) }) : null]) : l.quitadoNaoConfirmado ? h('div', { class: 'fn-p', title: 'O agendamento está quitado na agenda do Clinilink, mas a consulta completa (O.S. e pagamento) não respondeu para este telefone agora: não entra na receita até confirmar.' }, [etiquetaSit(false, 'Quitado na agenda'), h('small', { class: 'fn-p-mut', text: 'pagamento não confirmado' })]) : h('span', { class: 'fn-p-mut', text: '—' })),
         h('td', null, l.atendido ? h('div', { class: 'fn-p' }, [etiquetaSit(true, 'Atendido' + (l.atendidoEm ? ' ' + qDia(l.atendidoEm) : '')), l.agendamento && l.agendamento.profissional ? h('small', { class: 'fn-p-mut', text: nomeCurto(l.agendamento.profissional) }) : null]) : h('span', { class: 'fn-p-mut', text: '—' }))
       ]);
     }))

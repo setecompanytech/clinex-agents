@@ -257,18 +257,43 @@ export type AgendamentoFunil = {
   paciente: { id: string | null; nome: string }; unidade: string | null; profissional: { id: string | null; nome: string; especialidade: string | null } | null;
   procedimentos: string[]; valor: number; os: OsFunil[];
 };
-export async function funilPorTelefones(telefones: string[], desde: string): Promise<AgendamentoFunil[]> {
+/**
+ * Lotes PEQUENOS e UM POR VEZ (11/12/2026): com 500 telefones por chamada a consulta estourava o `statement timeout` do banco do
+ * Clinilink e o funil inteiro caía na lista da agenda (sem O.S. e sem data de pagamento: pago hoje aparecia como "Pago" na data da
+ * consulta, em janeiro, e fora da receita do dia). Medido no mesmo dia: 1 a 20 telefones por chamada respondem em ~3,2 s; 3 chamadas
+ * ao mesmo tempo estouram as três (o banco dele não aguenta consultas simultâneas). Por isso: 20 por chamada, em fila, uma nova
+ * tentativa por lote e um prazo total; o que falhar ou não couber no prazo volta em `falharam` (só esses telefones ficam sem a
+ * informação de pagamento). Um evento só por consulta inteira (não por lote).
+ */
+const LOTE_FUNIL = 20;
+export async function funilPorTelefonesEmLotes(telefones: string[], desde: string, prazoMs = 75_000): Promise<{ agendamentos: AgendamentoFunil[]; falharam: string[]; erro?: string }> {
   // é POST (a lista de telefones é longa) e o Clinilink só deixa a credencial de LEITURA fazer GET: usa a de escrita, a rota só lê
   const chave = env.clinilinkWriteKey || env.clinilinkKey;
   if (!chave) throw new ClinilinkError('CLINILINK_API_KEY não configurada');
-  const todos: AgendamentoFunil[] = [];
-  for (let i = 0; i < telefones.length; i += 500) {
-    const t0 = Date.now();
-    const res = await fetch(`${env.clinilinkBase}/v1/agendamento/funil`, { method: 'POST', headers: { 'x-api-key': chave, 'content-type': 'application/json' }, body: JSON.stringify({ telefones: telefones.slice(i, i + 500), desde }), signal: AbortSignal.timeout(40000) });
+  const lotes: string[][] = [];
+  for (let i = 0; i < telefones.length; i += LOTE_FUNIL) lotes.push(telefones.slice(i, i + LOTE_FUNIL));
+  const agendamentos: AgendamentoFunil[] = [], falharam: string[] = [];
+  let erro: string | undefined;
+  const t0 = Date.now();
+  const consultar = async (lote: string[]) => {
+    const res = await fetch(`${env.clinilinkBase}/v1/agendamento/funil`, { method: 'POST', headers: { 'x-api-key': chave, 'content-type': 'application/json' }, body: JSON.stringify({ telefones: lote, desde }), signal: AbortSignal.timeout(30000) });
     const body: any = await res.json().catch(() => null);
-    evt('clinilink', { metodo: 'POST', caminho: '/v1/agendamento/funil', status: res.status, ms: Date.now() - t0, ok: Boolean(res.ok && body?.ok), total: body?.total });
     if (!res.ok || !body?.ok) throw new ClinilinkError(`funil: ${body?.erro ?? `HTTP ${res.status}`}${body?.mensagem ? ` — ${body.mensagem}` : ''}`);
-    todos.push(...(body.agendamentos ?? []));
+    return (body.agendamentos ?? []) as AgendamentoFunil[];
+  };
+  for (const lote of lotes) {
+    if (Date.now() - t0 > prazoMs) { falharam.push(...lote); erro ??= 'o prazo da consulta acabou antes deste lote'; continue; }
+    try { agendamentos.push(...(await consultar(lote))); }
+    catch {
+      try { agendamentos.push(...(await consultar(lote))); } // uma nova tentativa: o estouro de tempo vem de carga no banco dele
+      catch (e) { falharam.push(...lote); erro ??= (e as Error).message; }
+    }
   }
-  return todos;
+  evt('clinilink', { metodo: 'POST', caminho: '/v1/agendamento/funil', ms: Date.now() - t0, ok: !falharam.length, lotes: lotes.length, falharam: falharam.length, total: agendamentos.length, ...(erro ? { erro: erro.slice(0, 160) } : {}) });
+  return { agendamentos, falharam, erro };
+}
+export async function funilPorTelefones(telefones: string[], desde: string): Promise<AgendamentoFunil[]> {
+  const r = await funilPorTelefonesEmLotes(telefones, desde);
+  if (r.falharam.length) throw new ClinilinkError(r.erro ?? 'funil: o Clinilink não respondeu');
+  return r.agendamentos;
 }
