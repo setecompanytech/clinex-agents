@@ -428,7 +428,7 @@ async function calcularFunilGeral(desde: string, ate: string): Promise<FunilGera
   // esperava o BI carregar o período inteiro (30 dias = 30 dias de eventos) e travou o banco (caso real 09/12/2026); sem a conversa,
   // o motivo sai da última mensagem guardada no próprio lead.
   const convs = new Map<string, ConvBI>(conversasJaCarregadas(Date.parse(`${desde}T00:00:00-03:00`)).map((c) => [c.id, c]));
-  const { ags, fonte, aviso } = await agendamentosDoClinilink([...new Set(leads.map((l) => l.telefone!).filter(Boolean))], primeiroDia, ate).finally(() => { temposFunil.clinilink = Date.now() - t0; });
+  const { ags, fonte, aviso } = await agendamentosDoClinilink([...new Set([...leads].sort((x, y) => y.t.localeCompare(x.t)).map((l) => l.telefone!).filter(Boolean))], primeiroDia, ate) /* mais recentes primeiro: se o prazo acabar, quem fica sem confirmação é lead antigo */.finally(() => { temposFunil.clinilink = Date.now() - t0; });
   const porTel = new Map<string, AgNorm[]>();
   for (const a of ags) porTel.set(a.telefone, [...(porTel.get(a.telefone) ?? []), a]);
   type DadosLead = { titulo?: string; origem?: string; etiqueta?: string; confirmacao?: Confirmacao; confirmacoes?: Confirmacao[]; ultima?: Ultima };

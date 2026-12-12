@@ -260,12 +260,12 @@ export type AgendamentoFunil = {
 /**
  * Lotes PEQUENOS e UM POR VEZ (11/12/2026): com 500 telefones por chamada a consulta estourava o `statement timeout` do banco do
  * Clinilink e o funil inteiro caía na lista da agenda (sem O.S. e sem data de pagamento: pago hoje aparecia como "Pago" na data da
- * consulta, em janeiro, e fora da receita do dia). Medido no mesmo dia: 1 a 20 telefones por chamada respondem em ~3,2 s; 3 chamadas
- * ao mesmo tempo estouram as três (o banco dele não aguenta consultas simultâneas). Por isso: 20 por chamada, em fila, uma nova
- * tentativa por lote e um prazo total; o que falhar ou não couber no prazo volta em `falharam` (só esses telefones ficam sem a
- * informação de pagamento). Um evento só por consulta inteira (não por lote).
+ * consulta, em janeiro, e fora da receita do dia). Medido no mesmo dia: 1 a 60 telefones por chamada respondem em ~3,5 s, uma de cada
+ * vez; 3 chamadas ao mesmo tempo estouram as três (o banco dele não aguenta consultas simultâneas). Por isso: 50 por chamada, em fila,
+ * o lote que falhar é repetido em duas metades, e um prazo total; o que falhar ou não couber no prazo volta em `falharam` (só esses
+ * telefones ficam sem a informação de pagamento). Um evento só por consulta inteira (não por lote).
  */
-const LOTE_FUNIL = 20;
+const LOTE_FUNIL = 50;
 export async function funilPorTelefonesEmLotes(telefones: string[], desde: string, prazoMs = 75_000): Promise<{ agendamentos: AgendamentoFunil[]; falharam: string[]; erro?: string }> {
   // é POST (a lista de telefones é longa) e o Clinilink só deixa a credencial de LEITURA fazer GET: usa a de escrita, a rota só lê
   const chave = env.clinilinkWriteKey || env.clinilinkKey;
@@ -285,8 +285,12 @@ export async function funilPorTelefonesEmLotes(telefones: string[], desde: strin
     if (Date.now() - t0 > prazoMs) { falharam.push(...lote); erro ??= 'o prazo da consulta acabou antes deste lote'; continue; }
     try { agendamentos.push(...(await consultar(lote))); }
     catch {
-      try { agendamentos.push(...(await consultar(lote))); } // uma nova tentativa: o estouro de tempo vem de carga no banco dele
-      catch (e) { falharam.push(...lote); erro ??= (e as Error).message; }
+      // nova tentativa em duas metades: o estouro de tempo vem de carga no banco dele
+      const meio = Math.ceil(lote.length / 2);
+      for (const metade of [lote.slice(0, meio), lote.slice(meio)]) {
+        if (!metade.length) continue;
+        try { agendamentos.push(...(await consultar(metade))); } catch (e) { falharam.push(...metade); erro ??= (e as Error).message; }
+      }
     }
   }
   evt('clinilink', { metodo: 'POST', caminho: '/v1/agendamento/funil', ms: Date.now() - t0, ok: !falharam.length, lotes: lotes.length, falharam: falharam.length, total: agendamentos.length, ...(erro ? { erro: erro.slice(0, 160) } : {}) });
