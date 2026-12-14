@@ -1,5 +1,5 @@
 import { Router, type Request } from 'express';
-import { exigirAdmin, exigirEscrita, exigirModulo, painelAuth } from '../lib/painel-auth.js';
+import { exigirAdmin, exigirEscrita, painelAuth } from '../lib/painel-auth.js';
 import { sbFaltantes, supabaseConfigurado } from '../lib/supabase.js';
 import { DS_CSP } from '../ui/ds.js';
 import { codigoValido, gerarCodigo, listarCampanhas, MENSAGEM_PADRAO, novaId, NUMERO_WHATSAPP, salvarCampanha, SITE_PADRAO, T_CAMPANHAS, T_EVENTOS, textoWhats, type Campanha, type Canal, type StatusCampanha } from './campanhas.js';
@@ -16,7 +16,9 @@ import { lerInvestimentos, salvarInvestimentos, validarInvest } from './investim
  *   /investimentos.json, PUT /investimentos   valor usado de cada anúncio (tabela Performance dos anúncios)
  */
 const router = Router();
-router.use(painelAuth, exigirModulo('agente'), exigirEscrita);
+// liberado para todo usuário logado (14/12/2026: quem só tinha o módulo CRM via "Sem acesso" no menu Aquisição de clientes);
+// somente leitura continua sem alterar nada e as rotas de administrador seguem com exigirAdmin
+router.use(painelAuth, exigirEscrita);
 
 /** ?desde=AAAA-MM-DD&ate=AAAA-MM-DD (padrão: últimos 7 dias; no máximo 1 ano; nunca no futuro) */
 function periodoDaQuery(q: Record<string, unknown>, hoje: string): { desde: string; ate: string } {
