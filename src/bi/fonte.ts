@@ -20,12 +20,12 @@ const chave = (e: Evento) => JSON.stringify(e);
 /** Tempos da última montagem (cabeçalho Server-Timing das rotas do BI, para achar lentidão em produção). */
 export const temposBI: Record<string, number> = {};
 
-async function eventosReais(agora: number, janelaMs: number, desdeMs?: number) {
+async function eventosReais(agora: number, janelaMs: number, desdeMs?: number, esperaMs?: number) {
   const avisos: string[] = [];
   const origens: string[] = [];
   const desde = desdeMs ?? agora - janelaMs * 2; // o dobro: o período atual + o anterior, para as comparações
   const t0 = Date.now();
-  const da = await eventosDaMemoria(desde);
+  const da = await eventosDaMemoria(desde, { esperaMs });
   temposBI.eventos = Date.now() - t0;
   const arm = estadoArmazem();
   origens.push(arm.destino === 'supabase' ? 'Supabase (histórico completo)' : arm.destino === 'arquivo' ? `arquivo local (${arm.arquivo})` : 'memória do servidor');
@@ -49,14 +49,14 @@ async function eventosReais(agora: number, janelaMs: number, desdeMs?: number) {
   return { todos, origens, avisos };
 }
 
-export async function montarBI(periodo: Periodo, fonte: Fonte, agora = Date.now()) {
+export async function montarBI(periodo: Periodo, fonte: Fonte, agora = Date.now(), esperaMs?: number) {
   const janela = PERIODOS[periodo];
   const opcoes = { desde: agora - janela, ate: agora, rotulo: ROTULOS[periodo] };
   if (fonte === 'demo') {
     if (!demo || agora - demo.ate > 30 * 60_000) demo = { ate: agora, eventos: gerarDemo(agora) };
     return analisar(demo.eventos, { ...opcoes, fonte: { tipo: 'demo', origens: ['dados simulados'], avisos: [] } });
   }
-  const r = await eventosReais(agora, janela);
+  const r = await eventosReais(agora, janela, undefined, esperaMs);
   return analisar(r.todos, { ...opcoes, fonte: { tipo: 'real', origens: r.origens, avisos: r.avisos } });
 }
 
@@ -120,10 +120,10 @@ async function anunciosDasConversas(lista: { id: string; inicio: number; fim: nu
   return out;
 }
 
-export async function montarMonitor(periodo: Periodo, id?: string, agora = Date.now()) {
+export async function montarMonitor(periodo: Periodo, id?: string, agora = Date.now(), esperaMs?: number) {
   const janela = PERIODOS[periodo];
   // o monitor não compara com o período anterior: basta o período + 12 h (conversas que começaram antes e terminaram dentro)
-  const r = await eventosReais(agora, janela, agora - janela - 12 * HORA);
+  const r = await eventosReais(agora, janela, agora - janela - 12 * HORA, esperaMs);
   const t = Date.now();
   const convs = construirConversas(r.todos, agora).filter((c) => c.fim >= agora - janela).sort((a, b) => b.fim - a.fim);
   temposBI.conversas = Date.now() - t;

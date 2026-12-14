@@ -8,6 +8,7 @@ import { charts } from './ui/charts.js';
 import { app } from './ui/app.js';
 import { pagina } from './ui/page.js';
 import { DS_CSP } from '../ui/ds.js';
+import { respostaDoBI, type Resposta } from './cache.js';
 
 /**
  * BI do agente receptivo (GET /painel/receptivo/bi). Só LÊ os eventos que o agente já registra (src/lib/log.ts):
@@ -45,7 +46,10 @@ router.get('/conversas.json', async (req, res) => {
   const id = typeof req.query.id === 'string' && req.query.id.length <= 80 ? req.query.id : undefined;
   try {
     for (const k in temposBI) delete temposBI[k];
-    const t0 = Date.now(); const corpo = await montarMonitor(periodo, id); temposBI.total = Date.now() - t0;
+    const t0 = Date.now();
+    // a lista sai pronta do cache compartilhado (ver cache.ts); a conversa aberta (id) é montada na hora
+    if (!id) return void enviarPronta(res, await respostaDoBI(`conversas:${periodo}`, (espera) => montarMonitor(periodo, undefined, Date.now(), espera)), t0);
+    const corpo = await montarMonitor(periodo, id); temposBI.total = Date.now() - t0;
     res.setHeader('Server-Timing', Object.entries(temposBI).map(([k, v]) => `${k};dur=${v}`).join(', ')); res.setHeader('X-BI-Carga', JSON.stringify(ultimaCarga));
     res.json(corpo);
   } catch (e) {
@@ -54,6 +58,12 @@ router.get('/conversas.json', async (req, res) => {
     res.status(500).json({ erro: 'Falha ao montar a lista de conversas.' });
   }
 });
+/** Resposta do cache compartilhado: X-BI-Idade (segundos) diz se é a guardada/velha (a tela pede de novo depois) ou nova. */
+function enviarPronta(res: import('express').Response, r: Resposta, t0: number) {
+  res.setHeader('Server-Timing', `${r.origem};dur=${Date.now() - t0}`); res.setHeader('X-BI-Carga', JSON.stringify(ultimaCarga));
+  res.setHeader('X-BI-Origem', r.origem); res.setHeader('X-BI-Idade', String(Math.max(0, Math.round((Date.now() - r.em) / 1000))));
+  res.type('application/json; charset=utf-8').send(r.corpo);
+}
 /** Histórico ainda a caminho: 503 com aviso; a tela mantém os números que já mostrava e pede de novo (nunca mostra zero). */
 function carregando(res: import('express').Response, e: Error) {
   res.setHeader('Retry-After', '10'); res.setHeader('X-BI-Carga', JSON.stringify(ultimaCarga));
@@ -65,7 +75,9 @@ router.get('/dados.json', async (req, res) => {
   const fonte: Fonte = req.query.fonte === 'demo' ? 'demo' : 'real';
   try {
     for (const k in temposBI) delete temposBI[k];
-    const t0 = Date.now(); const corpo = await montarBI(periodo, fonte); temposBI.total = Date.now() - t0;
+    const t0 = Date.now();
+    if (fonte === 'real') return void enviarPronta(res, await respostaDoBI(`dados:${periodo}`, (espera) => montarBI(periodo, 'real', Date.now(), espera)), t0);
+    const corpo = await montarBI(periodo, fonte); temposBI.total = Date.now() - t0;
     res.setHeader('Server-Timing', Object.entries(temposBI).map(([k, v]) => `${k};dur=${v}`).join(', ')); res.setHeader('X-BI-Carga', JSON.stringify(ultimaCarga));
     res.json(corpo);
   } catch (e) {

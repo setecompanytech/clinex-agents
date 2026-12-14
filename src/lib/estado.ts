@@ -163,6 +163,10 @@ export async function travaCurta(chave: string, ms: number): Promise<boolean> {
   if (!estadoAtivo()) return false;
   return (await comando<string>(['SET', chave, '1', 'NX', 'PX', ms])) === 'OK';
 }
+/** Solta a trava antes do prazo (quem pegou terminou). */
+export async function soltarTravaCurta(chave: string): Promise<void> {
+  if (estadoAtivo()) await comando<number>(['DEL', chave]);
+}
 
 // ------------------------------------------------------------------------------------------------ cache compartilhado (texto)
 /** Lê várias chaves numa ida só (MGET, em partes de 200). Sem Redis ou com falha, null na posição: quem chama segue sem cache. */
