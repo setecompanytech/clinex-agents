@@ -1,7 +1,7 @@
 import { funilPorTelefonesEmLotes, listAgendamentosPeriodo, listClinicas, type AgendamentoFunil } from '../integrations/clinilink.js';
 import { ehReacao, getHistory, usuarioDaIntegracao, type InovstarMessage } from '../integrations/inovstar.js';
 import { sbAtualizar, sbLerEmOrdem, supabaseConfigurado } from '../lib/supabase.js';
-import { travaCurta } from '../lib/estado.js';
+import { cacheGravarVarios, cacheLerVarios, travaCurta } from '../lib/estado.js';
 import { evt } from '../lib/log.js';
 import { gravarEvento, T_EVENTOS, type EventoAq } from './campanhas.js';
 import { chaveTel } from './funil.js';
@@ -317,9 +317,51 @@ export function repartirAgendamentos(convs: ConversaDoTelefone[], ags: AgNorm[])
 
 /** A consulta completa do Clinilink falhou para TODOS os telefones há pouco (Clinilink fora): não insiste por 10 min. */
 let rotaFunilFalhouEm = 0;
-const CACHE_FUNIL_MS = 5 * 60_000;
-/** `${desde}|telefone` → agendamentos dele na consulta completa (com O.S. e pagamento) e quando foi buscado */
-const cacheFunil = new Map<string, { em: number; ags: AgNorm[] }>();
+
+/**
+ * O QUE O CLINILINK TEM DE CADA TELEFONE, guardado no Redis (todas as instâncias da Vercel enxergam).
+ * Lentidão de 14/12/2026: o funil levava 62 s para abrir, quase tudo esperando o Clinilink (lotes em fila; cada lote custa ~3 s no
+ * banco dele, que confere o telefone de todos os pacientes a cada consulta). O cache era por instância e por período: instância nova
+ * da Vercel, ou trocar de Hoje para 7 dias, refazia as ~300 consultas. Agora:
+ * - cada telefone fica guardado 36 h com os agendamentos CRIADOS nos últimos 130 dias (cobre Mês passado com os 60 dias de janela);
+ *   cada período filtra os seus pela data de criação, como a consulta faria;
+ * - a tela usa o que está guardado e só espera telefone que nunca foi consultado (lead novo);
+ * - o que tem mais de 10 min é atualizado em segundo plano, por UMA instância de cada vez (trava no Redis): o banco do Clinilink
+ *   não aguenta consultas simultâneas (medido em 11/12: três ao mesmo tempo estouram as três).
+ */
+const RD_TEL = 'funil:clinilink:v1:';
+const FRESCO_MS = 10 * 60_000;
+const GUARDA_S = 36 * 3600;
+const RECUO_DIAS = 130;
+type TelGuardado = { em: number; desde: string; ags: AgNorm[] };
+/** espelho do Redis nesta instância (poupa a ida ao Redis na atualização automática de 30 s da tela) */
+const memTel = new Map<string, TelGuardado>();
+async function lerTels(chaves: string[]): Promise<Map<string, TelGuardado>> {
+  const agora = Date.now(), out = new Map<string, TelGuardado>(), ir: string[] = [];
+  for (const [k, g] of memTel) if (agora - g.em > GUARDA_S * 1000) memTel.delete(k);
+  for (const k of chaves) { const m = memTel.get(k); if (m && agora - m.em < FRESCO_MS) out.set(k, m); else ir.push(k); }
+  const brutos = await cacheLerVarios(ir.map((k) => RD_TEL + k));
+  ir.forEach((k, i) => {
+    let g: TelGuardado | undefined;
+    try { g = brutos[i] ? (JSON.parse(brutos[i]!) as TelGuardado) : undefined; } catch { /* corrompido: consulta de novo */ }
+    const m = memTel.get(k), melhor = g && (!m || g.em > m.em) ? g : m;
+    if (melhor) { memTel.set(k, melhor); out.set(k, melhor); }
+  });
+  return out;
+}
+async function guardarTels(chaves: string[], desde: string, ags: AgNorm[]) {
+  const em = Date.now(), porTel = new Map<string, AgNorm[]>();
+  for (const a of ags) porTel.set(a.telefone, [...(porTel.get(a.telefone) ?? []), a]);
+  const itens: [string, string][] = chaves.map((k) => { const g = { em, desde, ags: porTel.get(k) ?? [] }; memTel.set(k, g); return [RD_TEL + k, JSON.stringify(g)]; });
+  await cacheGravarVarios(itens, GUARDA_S);
+}
+/** Atualiza em segundo plano os telefones com dado velho. Uma instância por vez; se outra já está atualizando, não faz nada. */
+function atualizarTelsEmSegundoPlano(chaves: string[], desde: string) {
+  waitUntil((async () => {
+    if (!(await travaCurta('funil:clinilink:atualizando', 70_000))) return;
+    await funilPorTelefonesEmLotes(chaves, desde, 50_000, (lote, ags) => guardarTels(lote.map(chaveTel), desde, ags.map(doFunil)));
+  })().catch(() => { /* fica o dado anterior; a próxima abertura tenta de novo */ }));
+}
 const doFunil =(a: AgendamentoFunil): AgNorm => {
   const pagas = (a.os ?? []).filter((o) => o.status === 'paga' || o.valorPago > 0);
   const pagoEm = pagas.map((o) => o.pagaEm).filter(Boolean).sort()[0] ?? null;
@@ -349,34 +391,33 @@ async function pelaLista(telefones: string[], desde: string, ate: string): Promi
   return ags;
 }
 /** Agendamentos do Clinilink para os telefones: rota do funil (com O.S., pagamento e data de criação), em lotes pequenos; o que não responder, pela lista das unidades. */
-async function agendamentosDoClinilink(telefones: string[], desde: string, ate: string): Promise<{ ags: AgNorm[]; fonte: FunilGeral['fonteClinilink']; aviso?: string }> {
-  if (!telefones.length) return { ags: [], fonte: 'funil' };
-  // o que cada telefone tem no Clinilink fica guardado 5 min: a tela recalcula a cada 30 s e as ~300 pessoas do mês levam ~1 min de
-  // consultas em fila no banco do Clinilink (que a recepção usa o dia todo); assim só vai lá telefone novo ou com dado vencido
+export async function agendamentosDoClinilink(telefones: string[], desde: string, ate: string): Promise<{ ags: AgNorm[]; fonte: FunilGeral['fonteClinilink']; aviso?: string }> {
+  // na ordem recebida (o lead mais recente primeiro): se o prazo acabar, quem fica sem confirmação é o lead antigo
+  const chaves = [...new Set(telefones.map(chaveTel).filter((k) => k.length >= 10))];
+  if (!chaves.length) return { ags: [], fonte: 'funil' };
   const agora = Date.now();
-  for (const [k, c] of cacheFunil) if (agora - c.em > 30 * 60_000) cacheFunil.delete(k);
-  const chaveC = (t: string) => `${desde}|${chaveTel(t)}`;
-  let doFunilOk: AgNorm[] = [], faltam: string[] = [], motivo = 'a consulta completa falhou há pouco';
-  const buscar: string[] = [];
-  for (const t of telefones) { const c = cacheFunil.get(chaveC(t)); if (c && agora - c.em < CACHE_FUNIL_MS) doFunilOk.push(...c.ags); else buscar.push(t); }
-  if (buscar.length && Date.now() - rotaFunilFalhouEm < 10 * 60_000) faltam = buscar;
-  else if (buscar.length) {
+  const recuo = somaDias(diaBelem(new Date(agora).toISOString()), -RECUO_DIAS);
+  const desdeConsulta = desde < recuo ? desde : recuo;
+  const guardados = await lerTels(chaves);
+  const serve = (k: string) => { const g = memTel.get(k) ?? guardados.get(k); return g && g.desde <= desde ? g : undefined; };
+  const nunca = chaves.filter((k) => !serve(k));
+  const velhos = chaves.filter((k) => { const g = serve(k); return g && agora - g.em >= FRESCO_MS; });
+  let faltam: string[] = [], motivo = 'a consulta completa falhou há pouco';
+  if (nunca.length && Date.now() - rotaFunilFalhouEm < 10 * 60_000) faltam = nunca;
+  else if (nunca.length) {
     try {
-      const r = await funilPorTelefonesEmLotes(buscar, desde, 55_000); // prazo: a função da Vercel tem 120 s; o que sobrar vai na próxima atualização
-      const novos = r.agendamentos.map(doFunil);
-      doFunilOk = [...doFunilOk, ...novos];
-      faltam = r.falharam;
+      const r = await funilPorTelefonesEmLotes(nunca, desdeConsulta, 55_000, (lote, ags) => guardarTels(lote.map(chaveTel), desdeConsulta, ags.map(doFunil))); // prazo: a função da Vercel tem 120 s
+      faltam = r.falharam.map(chaveTel);
       motivo = r.erro ?? motivo;
-      const falhou = new Set(r.falharam.map(chaveTel));
-      const porTel = new Map<string, AgNorm[]>();
-      for (const a of novos) porTel.set(a.telefone, [...(porTel.get(a.telefone) ?? []), a]);
-      for (const t of buscar) if (!falhou.has(chaveTel(t))) cacheFunil.set(chaveC(t), { em: Date.now(), ags: porTel.get(chaveTel(t)) ?? [] });
-      if (faltam.length === buscar.length) rotaFunilFalhouEm = Date.now();
-    } catch (e) { motivo = (e as Error).message; faltam = buscar; rotaFunilFalhouEm = Date.now(); }
+      if (faltam.length === nunca.length) rotaFunilFalhouEm = Date.now();
+    } catch (e) { motivo = (e as Error).message; faltam = nunca; rotaFunilFalhouEm = Date.now(); }
   }
+  if (velhos.length && Date.now() - rotaFunilFalhouEm >= 10 * 60_000) atualizarTelsEmSegundoPlano(velhos, desdeConsulta);
+  // a consulta pega desde `desdeConsulta`; este período só quer os agendamentos criados a partir de `desde` (o mesmo corte da consulta)
+  const doFunilOk = chaves.flatMap((k) => serve(k)?.ags ?? []).filter((a) => !a.criadoEm || diaBelem(a.criadoEm) >= desde);
   if (!faltam.length) return { ags: doFunilOk, fonte: 'funil' };
-  const parcial = faltam.length < telefones.length;
-  const aviso = `A consulta completa do Clinilink não respondeu para ${parcial ? `${faltam.length} de ${telefones.length} telefones` : 'nenhum telefone'} (${motivo.slice(0, 80)}): para ${parcial ? 'esses' : 'todos'}, pagamento e operadora ficam sem confirmação (agendamento quitado aparece como "pagamento não confirmado" e não entra na receita) e, sem a mensagem de confirmação, a data do agendamento é aproximada.`;
+  const parcial = faltam.length < chaves.length;
+  const aviso = `A consulta completa do Clinilink não respondeu para ${parcial ? `${faltam.length} de ${chaves.length} telefones` : 'nenhum telefone'} (${motivo.slice(0, 80)}): para ${parcial ? 'esses' : 'todos'}, pagamento e operadora ficam sem confirmação (agendamento quitado aparece como "pagamento não confirmado" e não entra na receita) e, sem a mensagem de confirmação, a data do agendamento é aproximada.`;
   try {
     return { ags: [...doFunilOk, ...(await pelaLista(faltam, desde, ate))], fonte: parcial ? 'funil' : 'lista', aviso };
   } catch (e2) {

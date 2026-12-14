@@ -163,3 +163,26 @@ export async function travaCurta(chave: string, ms: number): Promise<boolean> {
   if (!estadoAtivo()) return false;
   return (await comando<string>(['SET', chave, '1', 'NX', 'PX', ms])) === 'OK';
 }
+
+// ------------------------------------------------------------------------------------------------ cache compartilhado (texto)
+/** Lê várias chaves numa ida só (MGET, em partes de 200). Sem Redis ou com falha, null na posição: quem chama segue sem cache. */
+export async function cacheLerVarios(chaves: string[]): Promise<(string | null)[]> {
+  const out: (string | null)[] = [];
+  for (let i = 0; i < chaves.length; i += 200) {
+    const parte = chaves.slice(i, i + 200);
+    const r = estadoAtivo() ? await comando<(string | null)[]>(['MGET', ...parte]) : null;
+    out.push(...parte.map((_, j) => (Array.isArray(r) && typeof r[j] === 'string' ? r[j] : null)));
+  }
+  return out;
+}
+/** Grava várias chaves com prazo numa ida só (pipeline). Falha não interrompe quem chamou (é só cache). */
+export async function cacheGravarVarios(itens: [string, string][], ttlSegundos: number): Promise<void> {
+  if (!itens.length || !estadoAtivo()) return;
+  try {
+    const res = await fetch(`${env.redisUrl.replace(/\/$/, '')}/pipeline`, {
+      method: 'POST', headers: { Authorization: `Bearer ${env.redisToken}`, 'content-type': 'application/json' },
+      body: JSON.stringify(itens.map(([k, v]) => ['SET', k, v, 'EX', ttlSegundos])), signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) evt('erro', { mensagem: `cache (pipeline SET): HTTP ${res.status}` });
+  } catch (e) { evt('erro', { mensagem: `cache (pipeline SET): ${(e as Error).message.slice(0, 100)}` }); }
+}

@@ -266,7 +266,8 @@ export type AgendamentoFunil = {
  * telefones ficam sem a informação de pagamento). Um evento só por consulta inteira (não por lote).
  */
 const LOTE_FUNIL = 50;
-export async function funilPorTelefonesEmLotes(telefones: string[], desde: string, prazoMs = 75_000): Promise<{ agendamentos: AgendamentoFunil[]; falharam: string[]; erro?: string }> {
+/** `aoLote`: chamado a cada lote que respondeu (com os telefones do lote e o que veio deles), para guardar o progresso mesmo que o prazo acabe. */
+export async function funilPorTelefonesEmLotes(telefones: string[], desde: string, prazoMs = 75_000, aoLote?: (telefones: string[], ags: AgendamentoFunil[]) => Promise<void> | void): Promise<{ agendamentos: AgendamentoFunil[]; falharam: string[]; erro?: string }> {
   // é POST (a lista de telefones é longa) e o Clinilink só deixa a credencial de LEITURA fazer GET: usa a de escrita, a rota só lê
   const chave = env.clinilinkWriteKey || env.clinilinkKey;
   if (!chave) throw new ClinilinkError('CLINILINK_API_KEY não configurada');
@@ -281,15 +282,19 @@ export async function funilPorTelefonesEmLotes(telefones: string[], desde: strin
     if (!res.ok || !body?.ok) throw new ClinilinkError(`funil: ${body?.erro ?? `HTTP ${res.status}`}${body?.mensagem ? ` — ${body.mensagem}` : ''}`);
     return (body.agendamentos ?? []) as AgendamentoFunil[];
   };
+  const respondeu = async (tels: string[], ags: AgendamentoFunil[]) => {
+    agendamentos.push(...ags);
+    if (aoLote) { try { await aoLote(tels, ags); } catch { /* guardar é opcional: a consulta segue */ } }
+  };
   for (const lote of lotes) {
     if (Date.now() - t0 > prazoMs) { falharam.push(...lote); erro ??= 'o prazo da consulta acabou antes deste lote'; continue; }
-    try { agendamentos.push(...(await consultar(lote))); }
+    try { await respondeu(lote, await consultar(lote)); }
     catch {
       // nova tentativa em duas metades: o estouro de tempo vem de carga no banco dele
       const meio = Math.ceil(lote.length / 2);
       for (const metade of [lote.slice(0, meio), lote.slice(meio)]) {
         if (!metade.length) continue;
-        try { agendamentos.push(...(await consultar(metade))); } catch (e) { falharam.push(...metade); erro ??= (e as Error).message; }
+        try { await respondeu(metade, await consultar(metade)); } catch (e) { falharam.push(...metade); erro ??= (e as Error).message; }
       }
     }
   }
