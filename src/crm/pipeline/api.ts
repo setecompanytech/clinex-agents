@@ -3,7 +3,7 @@ import { Router } from 'express';
 import { estado, salvar } from '../banco.js';
 import { ClinilinkError, clinilinkConfigurado } from '../clinilink.js';
 import { conferirNoClinilink, converterPeloClinilink, moverConvertidos, POR_CONFERENCIA } from './conferencia-clinilink.js';
-import { aplicarAutomacoes, atrasado, diaBRT, diasNaEtapa, diffDia, estrelas, funisPadrao, moverCard, recortar, somaDia, validarAutomacoes, validarConfig, valorExibido, visiveis, type FiltroPor, type Recorte } from './regras.js';
+import { aplicarAutomacoes, atrasado, diaBRT, diasNaEtapa, diffDia, estrelas, funisPadrao, moverCard, recortar, somaDia, validarAutomacoes, validarConfig, valorExibido, visiveis } from './regras.js';
 import { sincronizar } from './ingestao.js';
 import { leadsDosOrcamentos } from '../leadsOrcamento.js';
 import { leadsDosNoShow } from '../leadsNoShow.js';
@@ -181,11 +181,10 @@ pipelines.get('/:id/cards', (req, res) => {
   const f = achar(req.params.id); const agora = new Date();
   { const s = alinharCardsELeads(estado, agora); if (s.leads + s.cards) salvar(); } // as colunas já saem iguais ao Fluxo
   const q = req.query as Record<string, string | undefined>;
-  const por = (['criacao', 'agendamento', 'conversao'].includes(q.por ?? '') ? q.por : 'criacao') as FiltroPor;
-  const modo = (q.modo === 'v1' ? 'v1' : 'v2') as Recorte;
-  // quem busca um paciente quer encontrá-lo: com texto na busca, o período não esconde ninguém
-  const periodo = q.q?.trim() ? {} : { de: /^\d{4}-\d{2}-\d{2}$/.test(q.de ?? '') ? q.de : undefined, ate: /^\d{4}-\d{2}-\d{2}$/.test(q.ate ?? '') ? q.ate : undefined, por };
-  let lista = recortar(f, visiveis(f, P().atribuicoes), periodo, modo);
+  // período com regra única (convertidos pela data da conversão, o resto pela criação do orçamento; ver diaDoPeriodo): ?por= e
+  // ?modo= de telas antigas são ignorados. Quem busca um paciente quer encontrá-lo: com texto na busca, o período não esconde ninguém
+  const periodo = q.q?.trim() ? {} : { de: /^\d{4}-\d{2}-\d{2}$/.test(q.de ?? '') ? q.de : undefined, ate: /^\d{4}-\d{2}-\d{2}$/.test(q.ate ?? '') ? q.ate : undefined };
+  let lista = recortar(f, visiveis(f, P().atribuicoes), periodo);
   if (q.unidade) lista = lista.filter((a) => (a.ultimoSnapshot.unidade ?? '') === q.unidade);
   if (q.responsavel) lista = lista.filter((a) => (P().extras[a.cardId]?.responsavel ?? '') === q.responsavel);
   if (q.q) {

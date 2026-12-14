@@ -27,7 +27,6 @@ export function classeDaEtapa(label: string): Classe {
   return 'aberto';
 }
 export const ehGanho = (c: Classe) => c === 'ganho_ativo' || c === 'ganho_organico';
-const ehSempreTudo = (label: string) => /em aberto|em negociacao/.test(norm(label));
 
 export const stageIdDoHistorico = (m: Mov): string => (m.stageId ?? m.para ?? '') as string;
 export const topo = (f: Funil) => f.stages[0];
@@ -113,12 +112,11 @@ export function aplicarAutomacoes(f: Funil, atribs: Atribuicao[], agora: Date): 
 
 // ------------------------------------------------------------------------------------------------ período e recortes (seção 6)
 
-export type FiltroPor = 'criacao' | 'agendamento' | 'conversao';
-export type Periodo = { de?: string; ate?: string; por?: FiltroPor };
+export type Periodo = { de?: string; ate?: string };
 
 const dentro = (dia: string | undefined, p: Periodo) => !!dia && (!p.de || dia >= p.de) && (!p.ate || dia <= p.ate);
 
-/** Quando o card entrou na primeira coluna de uma classe (para os filtros "Agendamento" e "Conversão"). */
+/** Quando o card entrou na primeira coluna de uma classe (métricas de conversão do relatório). */
 export function entradaEmClasse(a: Atribuicao, f: Funil, fn: (c: Classe) => boolean): string | undefined {
   for (const m of a.historico) {
     const e = etapaHist(f, stageIdDoHistorico(m));
@@ -127,29 +125,23 @@ export function entradaEmClasse(a: Atribuicao, f: Funil, fn: (c: Classe) => bool
   return undefined;
 }
 
-export function diaDoFiltro(a: Atribuicao, f: Funil, por: FiltroPor): string | undefined {
-  if (por === 'criacao') return a.ultimoSnapshot.criadoEm ? diaBRT(a.ultimoSnapshot.criadoEm) : undefined;
-  const iso = por === 'agendamento' ? entradaEmClasse(a, f, (c) => c === 'agendado') : entradaEmClasse(a, f, ehGanho);
-  return iso ? diaBRT(iso) : undefined;
+/**
+ * A data que o período do kanban olha em cada card. Regra ÚNICA (pedido de 14/12/2026: acabaram as opções Criação/Agendamento/
+ * Conversão e o recorte V1/V2):
+ * - colunas de CONVERTIDO (ativo e orgânico): o dia da conversão, isto é, o dia em que o card entrou na coluna (a mesma data que
+ *   o card mostra em "Conversão"). Orçamento de novembro convertido hoje aparece em Convertido ativo no filtro de hoje;
+ * - todas as outras colunas, Em aberto inclusive: o dia em que o orçamento foi criado. Mover o card entre elas não o tira do
+ *   período, porque essa data não muda (pedido da clínica de 05/12).
+ */
+export function diaDoPeriodo(a: Atribuicao, f: Funil): string | undefined {
+  const e = etapaDe(f, a.stageId);
+  if (e && ehGanho(classeDaEtapa(e.label))) return diaBRT(a.enteredAt);
+  return a.ultimoSnapshot.criadoEm ? diaBRT(a.ultimoSnapshot.criadoEm) : undefined;
 }
 
-export type Recorte = 'v1' | 'v2';
-/** V1: o período só recorta o topo; as demais colunas mostram tudo em andamento.
- *  V2 por CRIAÇÃO: recorta todas as colunas pela data de criação do orçamento (Em aberto inclusive).
- *  V2 por AGENDAMENTO/CONVERSÃO: "Em aberto" e "Em negociação" mostram tudo (ainda não têm essa data); o resto é recortado. */
-export function recortar(f: Funil, atribs: Atribuicao[], p: Periodo, modo: Recorte): Atribuicao[] {
+export function recortar(f: Funil, atribs: Atribuicao[], p: Periodo): Atribuicao[] {
   if (!p.de && !p.ate) return atribs;
-  const por = p.por ?? 'criacao';
-  const t = topo(f);
-  return atribs.filter((a) => {
-    const e = etapaDe(f, a.stageId);
-    if (modo === 'v1') return a.stageId !== t.id || dentro(diaDoFiltro(a, f, por), p);
-    // Por CRIAÇÃO o período recorta TODAS as colunas pela data em que o orçamento entrou (pedido da clínica em 05/12): o card não
-    // some ao ser movido, porque a data de criação não muda.
-    if (por === 'criacao') return dentro(diaDoFiltro(a, f, por), p);
-    if (e && ehSempreTudo(e.label)) return true;
-    return dentro(diaDoFiltro(a, f, por), p);
-  });
+  return atribs.filter((a) => dentro(diaDoPeriodo(a, f), p));
 }
 
 /** Cards exibíveis: sem os removidos. O snapshot exibido é o congelado (só `status` é atualizado depois). */

@@ -117,18 +117,25 @@ teste('validação das automações e da configuração de colunas', () => {
   const r = validarConfig(f, f.stages.filter((s) => s.id !== pc), est.atribuicoes, { [pc]: f.stages[2].id }); assert.deepEqual(r.mover, [[pc, f.stages[2].id]]);
   assert.equal(erroDe(() => validarConfig(f, [{ ...f.stages[0], label: ' ' }], est.atribuicoes, {})), 'config');
 });
-teste('recortes V1 e V2 e filtros por criação, agendamento e conversão', () => {
+teste('período do kanban: convertidos pela data da conversão, o resto pela criação do orçamento', () => {
   const est = novoEstado(); const f = funilDestino(est, 'orcamento', AGORA);
-  ingerir(est, f, [snap('topoDentro', '2026-11-01T12:00:00Z'), snap('topoFora', '2026-09-01T12:00:00Z'), snap('negFora', '2026-09-01T12:00:00Z'), snap('agFora', '2026-09-01T12:00:00Z')], AGORA);
+  ingerir(est, f, [snap('topoDentro', '2026-11-01T12:00:00Z'), snap('topoFora', '2026-09-01T12:00:00Z'), snap('negFora', '2026-09-01T12:00:00Z'), snap('agFora', '2026-09-01T12:00:00Z'),
+    snap('convAntigoHoje', '2026-09-01T12:00:00Z'), snap('convNovoAntes', '2026-10-20T12:00:00Z'), snap('orgAntigoHoje', '2026-09-01T12:00:00Z')], em('2026-09-01'));
   const g = (id: string) => est.atribuicoes.find((a) => a.cardId === id)!;
   moverCard(g('negFora'), f, etapa(est, f.nome, 'EM NEGOCIAÇÃO'), AGORA); moverCard(g('agFora'), f, etapa(est, f.nome, 'AGENDADO'), AGORA);
-  const p = { de: '2026-10-25', ate: '2026-11-02', por: 'criacao' as const };
-  assert.deepEqual(recortar(f, est.atribuicoes, p, 'v1').map((a) => a.cardId).sort(), ['agFora', 'negFora', 'topoDentro'], 'V1: só recorta o topo');
-  assert.deepEqual(recortar(f, est.atribuicoes, p, 'v2').map((a) => a.cardId).sort(), ['topoDentro'], 'V2 por criação: todas as colunas seguem a data de criação (Em aberto inclusive)');
+  // orçamentos de setembro convertidos em 02/11 (AGORA), um no ativo e outro no orgânico; orçamento de 20/10 convertido em 28/10
+  moverCard(g('convAntigoHoje'), f, etapa(est, f.nome, 'CONVERTIDO ATIVO'), AGORA);
+  moverCard(g('orgAntigoHoje'), f, etapa(est, f.nome, 'CONVERTIDO - ORGANICO'), AGORA);
+  moverCard(g('convNovoAntes'), f, etapa(est, f.nome, 'CONVERTIDO ATIVO'), em('2026-10-28'));
+  const ids = (p: { de?: string; ate?: string }) => recortar(f, est.atribuicoes, p).map((a) => a.cardId).sort();
+  assert.deepEqual(ids({ de: '2026-10-29', ate: '2026-11-02' }), ['convAntigoHoje', 'orgAntigoHoje', 'topoDentro'],
+    'Em aberto pela criação; convertido (ativo e orgânico) pela conversão, mesmo com orçamento antigo; convertido fora do período não aparece');
+  assert.deepEqual(ids({ de: '2026-11-02', ate: '2026-11-02' }), ['convAntigoHoje', 'orgAntigoHoje'], 'hoje: só quem converteu hoje e o que foi criado hoje');
+  assert.deepEqual(ids({ de: '2026-10-28', ate: '2026-10-28' }), ['convNovoAntes'], 'conversão de 28/10 entra em 28/10, não na criação');
+  assert.deepEqual(ids({ de: '2026-08-31', ate: '2026-09-02' }), ['agFora', 'negFora', 'topoFora'], 'as demais colunas seguem a criação; convertido não volta para a data do orçamento');
   moverCard(g('agFora'), f, etapa(est, f.nome, 'Descarte'), AGORA);
-  assert.deepEqual(recortar(f, est.atribuicoes, p, 'v2').map((a) => a.cardId).sort(), ['topoDentro'], 'V2 por criação: resultado (descarte) segue o período');
-  moverCard(g('agFora'), f, etapa(est, f.nome, 'AGENDADO'), AGORA);
-  assert.deepEqual(recortar(f, est.atribuicoes, { de: '2026-11-02', ate: '2026-11-02', por: 'agendamento' }, 'v2').map((a) => a.cardId).sort(), ['agFora', 'negFora', 'topoDentro', 'topoFora'], 'agendamento = entrada em Agendado; Em aberto e Em negociação sempre aparecem');
+  assert.deepEqual(ids({ de: '2026-08-31', ate: '2026-09-02' }), ['agFora', 'negFora', 'topoFora'], 'descarte segue a criação: mover não tira o card do período');
+  assert.equal(ids({}).length, 7, 'sem período: todos');
 });
 teste('valor negociado substitui o valor; estrelas por faixa de valor; cadência estourada', () => {
   const est = novoEstado(); const f = funilDestino(est, 'orcamento', AGORA); ingerir(est, f, [snap('a', undefined, 500)], em('2026-10-28'));
