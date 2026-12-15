@@ -230,7 +230,7 @@ export type LeadGeral = {
   /** agendamento quitado na agenda do Clinilink sem O.S. paga confirmada (a consulta completa não respondeu para este telefone) */
   quitadoNaoConfirmado?: boolean;
   /** agendamentos desta conversa em que o paciente faltou (status "faltou" no Clinilink); `crm`: o card no funil No-show do CRM, se houver */
-  faltas?: { id?: string; data: string; servico: string; crm?: NoShowCrm }[];
+  faltas?: { id?: string; data: string; servico: string; crm?: NoShowCrm | null }[];
   /** em quais métricas do período escolhido esta pessoa entra */
   noPeriodo: { mensagem: boolean; agendou: boolean; naoAgendou: boolean; pagou: boolean; atendido: boolean };
 };

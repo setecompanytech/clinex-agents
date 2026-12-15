@@ -1,4 +1,4 @@
-import { atualizarLeadsDoBanco, estado, pronto } from '../crm/banco.js';
+import { atualizarLeadsDoBanco, bancoFora, estado, pronto } from '../crm/banco.js';
 import { chaveTel } from './funil.js';
 import type { FunilGeral, NoShowCrm } from './geral.js';
 
@@ -14,8 +14,9 @@ const espera = (ms: number) => new Promise<void>((r) => { setTimeout(r, ms).unre
 export async function comNoShowDoCrm(d: FunilGeral): Promise<FunilGeral> {
   if (!d.leads?.some((l) => l.faltas?.length)) return d;
   await Promise.race([pronto().then(() => atualizarLeadsDoBanco(10 * 60_000)), espera(3_000)]).catch(() => { /* segue com a memória */ });
+  // CRM sem o banco (Supabase fora na subida da instância): sem a informação, em vez de dizer "não está no CRM" (crm ausente na resposta)
   const fn = estado.pipelines.funis.find((f) => f.dimensao === 'agendamento');
-  if (!fn) return d;
+  if (!fn || bancoFora()) return d;
   const etapas = new Map(fn.stages.map((s) => [s.id, s]));
   const porId = new Map<string, NoShowCrm>(), porTelDia = new Map<string, NoShowCrm>();
   for (const a of estado.pipelines.atribuicoes) {
@@ -31,7 +32,7 @@ export async function comNoShowDoCrm(d: FunilGeral): Promise<FunilGeral> {
   return {
     ...d,
     leads: d.leads.map((l) => (l.faltas?.length
-      ? { ...l, faltas: l.faltas.map((f) => ({ ...f, crm: (f.id ? porId.get(f.id) : undefined) ?? porTelDia.get(`${chaveTel(l.telefone)}|${diaBelem(f.data)}`) })) }
+      ? { ...l, faltas: l.faltas.map((f) => ({ ...f, crm: (f.id ? porId.get(f.id) : undefined) ?? porTelDia.get(`${chaveTel(l.telefone)}|${diaBelem(f.data)}`) ?? null })) }
       : l)),
   };
 }

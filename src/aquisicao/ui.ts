@@ -833,7 +833,7 @@ function blocoConsulta(l) {
       var tag = h('span', { class: 'fn-sit crm', title: 'O paciente está no funil No-show do CRM, na coluna ' + f.crm.coluna, text: 'CRM No-show · ' + f.crm.coluna });
       if (f.crm.cor) tag.style.setProperty('--cor', f.crm.cor);
       partes.push(tag, h('small', { class: 'fn-p-mut', text: 'na coluna desde ' + qDia(f.crm.desde) }));
-    } else partes.push(h('small', { class: 'fn-p-mut', text: 'ainda não está no CRM de No-show' }));
+    } else if (f.crm === null) partes.push(h('small', { class: 'fn-p-mut', text: 'ainda não está no CRM de No-show' }));
   });
   return partes.length ? h('div', { class: 'fn-p fn-cons' }, partes) : h('span', { class: 'fn-p-mut', text: '—' });
 }
