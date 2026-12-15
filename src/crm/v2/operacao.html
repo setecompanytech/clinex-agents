@@ -1781,7 +1781,9 @@ const ico=(k,s=18)=>`<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 
 /* ---------- estado ---------- */
 const S={view:'home',per:'7',crm:{},ready:false,adSort:'ag',sub:'visao',cf:'all',ft:'geral',fp:'hoje',fmo:null,cmo:null,sim:[],iaTxt:'',iaSaved:true};
 const PER=[['hoje','Hoje'],['7','7 dias'],['30','30 dias']];
-const NAVI=[['home','Minha operação geral','home'],['canais','Aquisição de clientes','can'],['trafego','Gestão de Tráfego','gt'],['crm','CRM interno','crm'],['usuarios','Usuários','usr']];
+/* Gestão de Tráfego fora do menu por enquanto (pedido de 15/12/2026); o link direto #trafego continua abrindo. Para voltar: GT_NO_MENU=true */
+const GT_NO_MENU=false;
+const NAVI=[['home','Minha operação geral','home'],['canais','Aquisição de clientes','can'],['trafego','Gestão de Tráfego','gt'],['crm','CRM interno','crm'],['usuarios','Usuários','usr']].filter(x=>x[0]!=='trafego'||GT_NO_MENU);
 const isDark=()=>document.documentElement.dataset.theme?document.documentElement.dataset.theme==='dark':matchMedia('(prefers-color-scheme: dark)').matches;
 
 /* ---------- dados do Receptivo: REAIS (BI da Amanda, monitor de conversas e funil dos anúncios) ---------- */
