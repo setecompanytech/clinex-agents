@@ -469,7 +469,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--panel2)}tr.sel td{bac
 .mpk>div,.mpk>button{text-align:left;font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px 14px;display:flex;flex-direction:column;gap:3px}
 .mpk>button{cursor:pointer}.mpk>button:hover{border-color:color-mix(in srgb,var(--ink) 25%,var(--line))}
 .mpk .k{font-size:12px;font-weight:700;color:var(--mut)}.mpk .x{font-size:24px;font-weight:800;letter-spacing:-.02em}.mpk .note{margin:0}
-.mpnav{display:flex;align-items:center;gap:8px;margin:0 0 14px;flex-wrap:wrap}.mpnav h2{margin:0 4px;min-width:180px;text-align:center;text-transform:capitalize}
+.mpnav{display:flex;align-items:center;gap:8px;margin:0 0 14px;flex-wrap:wrap}.mpnav h2{margin:0 4px;min-width:180px;text-align:center}
 .mpcal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr)) minmax(96px,.85fr);gap:6px}
 .mph{font-size:11.5px;font-weight:800;color:var(--mut);text-transform:uppercase;letter-spacing:.06em;padding:0 4px 2px}
 .mpd{min-height:86px;border-radius:12px;border:1px solid var(--line);padding:8px 10px;text-align:left;font:inherit;color:var(--ink);display:flex;flex-direction:column;justify-content:space-between;gap:2px;cursor:pointer;transition:border-color .15s,box-shadow .15s}
@@ -1052,7 +1052,7 @@ const MAPA_T={ativo:['Convertido ativo','Ativo','var(--s6)'],organico:['Converti
 const MAPA_MES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
 const MAPA_DS=['domingo','segunda-feira','terça-feira','quarta-feira','quinta-feira','sexta-feira','sábado'];
 const mapaMesSoma=(ym,n)=>new Date(Date.UTC(+ym.slice(0,4),+ym.slice(5,7)-1+n,1)).toISOString().slice(0,7);
-const mapaMesNome=ym=>MAPA_MES[+ym.slice(5,7)-1]+' de '+ym.slice(0,4);
+const mapaMesNome=ym=>{const m=MAPA_MES[+ym.slice(5,7)-1];return m.charAt(0).toUpperCase()+m.slice(1)+' de '+ym.slice(0,4)};
 const mapaConv=n=>fInt(n)+(n===1?' conversão':' conversões');
 function mapaKey(mes){return new URLSearchParams({mes:mes||MAPA.mes,funilId:MAPA.f,unidade:MAPA.un}).toString()}
 function mapaBuscar(key){return fetch(API_BASE+'api/pipelines/mapa-conversao/dados?'+key,{credentials:'same-origin',cache:'no-store'}).then(r=>r.json().then(j=>{if(!r.ok)throw new Error(j.mensagem||('erro '+r.status));return j}))}
@@ -1075,7 +1075,7 @@ function viewMapa(abas){
     ${U&&U.unidades.length?`<div>${lbl('Unidade')}<select class="sel" data-mapun aria-label="Unidade"><option value="">Todas</option>${U.unidades.map(u=>`<option ${MAPA.un===u?'selected':''}>${esc(u)}</option>`).join('')}</select></div>`:''}
     <div>${lbl('Cor e número por')}${segM('med',[['n','Quantidade'],['v','Valor (R$)']])}</div><div>${lbl('Ver como')}${segM('vis',[['cal','Calendário'],['tab','Tabela']])}</div>
     <div><button class="btn" data-mapf="atualizar:1">↻ Atualizar</button></div></div>`;
-  const cab=head('Pipeline','Mapa de conversão: quanto foi convertido em cada dia do mês. Clique num dia para ver quem converteu.','')+abas+filtros;
+  const cab=head('Pipeline','Mapa de conversão: quanto foi convertido em cada dia do mês. Clique num dia para abrir quem converteu.','')+abas+filtros;
   if(!D)return cab+(MAPA.erro?`<div class="card err"><h2>Não consegui carregar o mapa de conversão</h2><p class="note">${esc(MAPA.erro)}</p><button class="btn" data-mapf="atualizar:1">Tentar de novo</button></div>`
     :`<div class="card escload" role="status"><span class="escspin"></span><span>Carregando o mapa de conversão…</span></div><div class="escsk"><i></i><i></i><i></i><i></i></div><div class="escsk big"></div>`);
   const cs=D.conversoes.filter(c=>!MAPA.tipo||c.tipo===MAPA.tipo);
@@ -1095,8 +1095,7 @@ function viewMapa(abas){
     <div><span class="k">Ticket médio</span><span class="x">${totN?fBRL(totV/totN):'—'}</span><span class="note">${tiposOk.filter(t=>!MAPA.tipo||t===MAPA.tipo).map(t=>fInt(totT[t])+' '+MAPA_T[t][1].toLowerCase()).join(' · ')}</span></div>
     <div><span class="k">Dias com conversão</span><span class="x">${fInt(comConv)} <span class="note" style="font-size:14px;font-weight:600">de ${passados}</span></span><span class="note">média de ${(totN/Math.max(1,passados)).toLocaleString('pt-BR',{maximumFractionDigits:1})} por dia</span></div>
     ${melhor?`<button data-mapdia="${melhor[0]}"><span class="k">Melhor dia</span><span class="x">${escDia(melhor[0])}</span><span class="note">${mapaConv(melhor[1].n)} · ${fBRL(melhor[1].v)}</span></button>`:''}</div>`;
-  let sel=MAPA.dia&&MAPA.dia.slice(0,7)===D.mes?MAPA.dia:null;
-  if(!sel)sel=ehAtual&&porDia[hoje]?hoje:(Object.keys(porDia).sort().pop()||null);
+  const sel=MAPA.dia&&MAPA.dia.slice(0,7)===D.mes?MAPA.dia:null; /* o último dia aberto fica marcado */
   const podeAnt=D.mes>D.primeiroMes,podeProx=D.mes<hoje.slice(0,7);
   const nav=`<div class="mpnav"><button class="btn sm" data-mapm="-1" ${podeAnt?'':'disabled'} aria-label="Mês anterior">‹</button><h2>${mapaMesNome(D.mes)}</h2><button class="btn sm" data-mapm="1" ${podeProx?'':'disabled'} aria-label="Próximo mês">›</button>${ehAtual?'':'<button class="btn sm" data-mapm="0">Mês atual</button>'}<span class="note" style="margin-left:auto">${mapaConv(totN)} · ${fBRL(totV)}</span></div>`;
   const max=Math.max(0,...Object.values(porDia).map(med));
@@ -1116,28 +1115,32 @@ function viewMapa(abas){
   const tab=`<div class="scroll"><table class="ftab esct mptab"><thead><tr><th>Dia</th><th class="n">Conversões</th>${tcols.map(t=>`<th class="n">${MAPA_T[t][1]}</th>`).join('')}<th class="n">Valor</th><th class="n">Ticket médio</th></tr></thead><tbody>
     ${dias.map(d=>{const x=porDia[d];return`<tr class="escrow${d===sel?' on':''}" data-mapdia="${d}" tabindex="0"><td><b>${escDia(d)}</b></td><td class="n"><b>${fInt(x.n)}</b></td>${tcols.map(t=>`<td class="n">${fInt(x.t[t])}</td>`).join('')}<td class="n"><b>${fBRL(x.v)}</b></td><td class="n">${fBRL(x.v/x.n)}</td></tr>`}).join('')||`<tr><td colspan="${4+tcols.length}" class="note">Nenhuma conversão neste mês.</td></tr>`}</tbody>
     <tfoot><tr><td>Mês</td><td class="n">${fInt(totN)}</td>${tcols.map(t=>`<td class="n">${fInt(totT[t])}</td>`).join('')}<td class="n">${fBRL(totV)}</td><td class="n">${totN?fBRL(totV/totN):'—'}</td></tr></tfoot></table></div>`;
-  const det=(()=>{if(!sel)return`<div class="card" id="mapaDia" style="margin-top:16px"><h2>Nenhuma conversão em ${mapaMesNome(D.mes)}</h2><p class="note">Troque o mês, o pipeline ou a unidade.</p></div>`;
-    const L=cs.filter(c=>c.dia===sel).sort((a,b)=>b.valor-a.valor),x=porDia[sel],ds=new Date(sel+'T12:00:00Z');
-    const titulo=`${MAPA_DS[ds.getUTCDay()]}, ${+sel.slice(8,10)} de ${MAPA_MES[+sel.slice(5,7)-1]}`;
-    if(!L.length)return`<div class="card" id="mapaDia" style="margin-top:16px"><h2 style="text-transform:capitalize">${titulo}</h2><p class="note">Nenhuma conversão neste dia.</p></div>`;
-    const quem={};for(const c of L){const k=c.por||'Automático';(quem[k]||(quem[k]={n:0,v:0})).n++;quem[k].v+=c.valor}
-    const hh=iso=>new Date(iso).toLocaleTimeString('pt-BR',{timeZone:'America/Belem',hour:'2-digit',minute:'2-digit'});
-    const varios=!MAPA.f&&funis.length>1;
-    return`<div class="card" id="mapaDia" style="margin-top:16px"><div class="bh"><div><h2 style="text-transform:capitalize">${titulo}</h2><p class="note" style="margin-top:4px"><b>${mapaConv(L.length)}</b> · <b>${fBRL(x.v)}</b> · ticket médio ${fBRL(x.v/x.n)}. Clique num paciente para abrir o card.</p></div></div>
-      <div class="mpres">${Object.keys(MAPA_T).filter(t=>x.t[t]).map(t=>`<span class="escch"><i style="background:${MAPA_T[t][2]}"></i>${MAPA_T[t][0]}: <b>${fInt(x.t[t])}</b> · ${fBRL(x.tv[t])}</span>`).join('')}</div>
-      <div class="mpres"><span class="note">Quem converteu:</span>${Object.entries(quem).sort((a,b)=>b[1].v-a[1].v||b[1].n-a[1].n).map(([k,q])=>`<span class="pill p-mut">${esc(k)} · ${fInt(q.n)} · ${fBRL(q.v)}</span>`).join('')}</div>
-      <div class="scroll"><table class="ftab esct"><thead><tr><th>Paciente</th><th>Conversão</th><th class="n">Valor</th><th>Hora</th><th>Quem converteu</th><th>Responsável</th><th>${varios?'Pipeline · ':''}Entrada</th></tr></thead><tbody>
-      ${L.map(c=>`<tr class="escrow" data-esccard="${esc(c.cardId)}" tabindex="0"><td><b>${esc(c.paciente)}</b><div class="note">${c.codigo?'#'+esc(c.codigo)+' · ':''}${esc(c.unidade||'')}${c.itens?' · '+esc(c.itens):''}</div></td><td><span class="escch"><i style="background:${MAPA_T[c.tipo][2]}"></i>${MAPA_T[c.tipo][1]}</span></td><td class="n"><b>${fBRL(c.valor)}</b></td><td class="note">${hh(c.em)}</td><td>${esc(c.por||'Automático')}</td><td>${esc(c.responsavel||'—')}</td><td class="note">${varios?esc(c.funil)+' · ':''}${c.criado?escDia(c.criado):'—'}${c.diasAteConverter!=null?' · '+(c.diasAteConverter===0?'mesmo dia':c.diasAteConverter+' d até converter'):''}</td></tr>`).join('')}
-      </tbody></table></div></div>`})();
-  return cab+`<div class="${MAPA.busy?'escbusy':''}">${kpis}<div class="card">${nav}${MAPA.vis==='tab'?tab:cal}<p class="note" style="margin-top:10px">Dia da conversão = dia em que o card entrou na coluna de convertido (arraste da equipe ou conferência do Clinilink), a mesma data do selo "Conversão" do card e do filtro do kanban. Não é o dia do pagamento no caixa. Cards removidos do pipeline não entram.</p></div>${det}</div>`}
+  return cab+`<div class="${MAPA.busy?'escbusy':''}">${kpis}<div class="card">${nav}${MAPA.vis==='tab'?tab:cal}<p class="note" style="margin-top:10px">Dia da conversão = dia em que o card entrou na coluna de convertido (arraste da equipe ou conferência do Clinilink), a mesma data do selo "Conversão" do card e do filtro do kanban. Não é o dia do pagamento no caixa. Cards removidos do pipeline não entram.</p></div></div>`}
+/* detalhe do dia num modal (pedido de 15/12/2026: "ao clicar prefiro que abra o modal") */
+function mapaAbrirDia(dia){const D=MAPA.cache[mapaKey()];if(!D)return;const funis=MAPA.funis;
+  const L=D.conversoes.filter(c=>c.dia===dia&&(!MAPA.tipo||c.tipo===MAPA.tipo)).sort((a,b)=>b.valor-a.valor);
+  const ds=new Date(dia+'T12:00:00Z'),tt=MAPA_DS[ds.getUTCDay()]+', '+(+dia.slice(8,10))+' de '+MAPA_MES[+dia.slice(5,7)-1]+' de '+dia.slice(0,4);
+  const titulo=tt.charAt(0).toUpperCase()+tt.slice(1);
+  if(!L.length)return openInfo(titulo,'<p class="note">Nenhuma conversão neste dia'+(MAPA.tipo?' ('+MAPA_T[MAPA.tipo][1].toLowerCase()+')':'')+'.</p>');
+  const v=L.reduce((t,c)=>t+c.valor,0),T={},quem={};
+  for(const c of L){(T[c.tipo]||(T[c.tipo]={n:0,v:0})).n++;T[c.tipo].v+=c.valor;const k=c.por||'Automático';(quem[k]||(quem[k]={n:0,v:0})).n++;quem[k].v+=c.valor}
+  const hh=iso=>new Date(iso).toLocaleTimeString('pt-BR',{timeZone:'America/Belem',hour:'2-digit',minute:'2-digit'});
+  const varios=!MAPA.f&&funis.length>1;
+  openInfo(titulo,`<p class="note" style="margin:0 0 10px"><b>${mapaConv(L.length)}</b> · <b>${fBRL(v)}</b> · ticket médio ${fBRL(v/L.length)}. Clique num paciente para abrir o card.</p>
+    <div class="mpres">${Object.keys(MAPA_T).filter(t=>T[t]).map(t=>`<span class="escch"><i style="background:${MAPA_T[t][2]}"></i>${MAPA_T[t][0]}: <b>${fInt(T[t].n)}</b> · ${fBRL(T[t].v)}</span>`).join('')}</div>
+    <div class="mpres"><span class="note">Quem converteu:</span>${Object.entries(quem).sort((a,b)=>b[1].v-a[1].v||b[1].n-a[1].n).map(([k,q])=>`<span class="pill p-mut">${esc(k)} · ${fInt(q.n)} · ${fBRL(q.v)}</span>`).join('')}</div>
+    <div class="scroll"><table class="ftab esct"><thead><tr><th>Paciente</th><th>Conversão</th><th class="n">Valor</th><th>Hora</th><th>Quem converteu</th><th>Responsável</th><th>${varios?'Pipeline · ':''}Entrada</th></tr></thead><tbody>
+    ${L.map(c=>`<tr class="escrow" data-esccard="${esc(c.cardId)}" tabindex="0"><td><b>${esc(c.paciente)}</b><div class="note">${c.codigo?'#'+esc(c.codigo)+' · ':''}${esc(c.unidade||'')}${c.itens?' · '+esc(c.itens):''}</div></td><td><span class="escch"><i style="background:${MAPA_T[c.tipo][2]}"></i>${MAPA_T[c.tipo][1]}</span></td><td class="n"><b>${fBRL(c.valor)}</b></td><td class="note">${hh(c.em)}</td><td>${esc(c.por||'Automático')}</td><td>${esc(c.responsavel||'—')}</td><td class="note">${varios?esc(c.funil)+' · ':''}${c.criado?escDia(c.criado):'—'}${c.diasAteConverter!=null?' · '+(c.diasAteConverter===0?'mesmo dia':c.diasAteConverter+' d até converter'):''}</td></tr>`).join('')}
+    </tbody></table></div>`)}
+
 document.addEventListener('click',e=>{const t=e.target.closest('[data-mapf],[data-mapm],[data-mapdia]');if(!t||t.disabled)return;const d=t.dataset;
   if(d.mapf){const i=d.mapf.indexOf(':');const k=d.mapf.slice(0,i),v=d.mapf.slice(i+1);
     if(k==='atualizar'){MAPA.cache={};mapaCarregar(true);return render()}
     if(MAPA[k]===v)return;MAPA[k]=v;if(k==='f'){MAPA.un='';MAPA.tipo=''}return render()}
   if(d.mapm!==undefined){const n=+d.mapm;MAPA.mes=n===0?escHoje().slice(0,7):mapaMesSoma(MAPA.mes||escHoje().slice(0,7),n);MAPA.dia=null;return render()}
-  if(d.mapdia){MAPA.dia=d.mapdia;render();requestAnimationFrame(()=>{const x=document.getElementById('mapaDia');if(x)x.scrollIntoView({behavior:'smooth',block:'nearest'})})}});
+  if(d.mapdia){MAPA.dia=d.mapdia;render();mapaAbrirDia(d.mapdia)}});
 document.addEventListener('change',e=>{if(e.target.matches&&e.target.matches('[data-mapun]')){MAPA.un=e.target.value;render()}});
-document.addEventListener('keydown',e=>{const t=e.target;if(e.key==='Enter'&&t.tagName==='TR'&&t.dataset&&t.dataset.mapdia){MAPA.dia=t.dataset.mapdia;render()}});
+document.addEventListener('keydown',e=>{const t=e.target;if(e.key==='Enter'&&t.tagName==='TR'&&t.dataset&&t.dataset.mapdia){MAPA.dia=t.dataset.mapdia;render();mapaAbrirDia(MAPA.dia)}});
 
 /* ---------- FUNIL: kanban único ---------- */
 V.funil=()=>{
