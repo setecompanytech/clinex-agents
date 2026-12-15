@@ -15,6 +15,7 @@ import { analisarHoje } from './analise.js';
 import { analisarTempo } from './tempo.js';
 import { janelaDaQuery } from './periodo.js';
 import { dadosDisparoAuto, dadosManager, rodarAgora } from './disparo-auto-servico.js';
+import { automatizarTodos } from './automatizar-todos.js';
 import { bloquearNumeroTeste, criarLeadLab, enviarLeadLab, instanteDoRelogio, liberarNumeroTeste, limparLab, removerLeadLab, resumoLab, rodarLab } from './ia-laboratorio.js';
 import { configAuto, definirModoDisparoAuto, modoDisparoAuto, salvarConfigAuto, validarConfigAuto } from './ia-disparo.js';
 import { analisarExecutivo, analisarTime, detalhePessoa, meuReport } from './executivo.js';
@@ -54,19 +55,6 @@ router.use(async (req, _res, next) => {
 
 const achar = (id: string) => estado.leads.find((l) => l.id === id);
 
-/** Aplica o que o guia faz sozinho com o tempo em todos os leads. */
-function automatizarTodos(agora: Date) {
-  let mudou = 0;
-  const antes = new Map(estado.leads.map((l) => [l.id, l.status as string]));
-  const cfg = cfgDeRegras(estado.automacoes);
-  for (const l of estado.leads) mudou += automatizar(l, agora, cfg);
-  { const s = alinharCardsELeads(estado, agora); mudou += s.leads + s.cards; } // card e lead sempre dizendo a mesma coisa
-  mudou += atribuirResponsaveis(estado); // responsável = quem movimentou o lead primeiro
-  const log = [...logDoGuia(antes, estado.leads, estado.automacoes, agora), ...rodarRegras(estado.leads, estado.automacoes, agora)];
-  if (log.length) { estado.logAuto = [...log.reverse(), ...estado.logAuto].slice(0, 300); mudou += log.length; }
-  if (mudou) salvar();
-  return mudou;
-}
 // Na Vercel não há relógio por instância: a instância parada guarda uma cópia velha e, ao mexer nela, gravava por cima do que a equipe fez.
 // Lá a automação roda nas chamadas (que releem o banco antes) e no cron.
 if (!process.env.VERCEL) setInterval(() => { try { automatizarTodos(new Date()); } catch (e) { console.error('[crm] automação falhou:', (e as Error).message); } }, 10 * 60_000).unref();

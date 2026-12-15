@@ -1,4 +1,5 @@
 import { estadoAtivo, travaCurta } from '../lib/estado.js';
+import { automatizarTodos } from './automatizar-todos.js';
 import { atualizarLeadsDoBanco, bancoFora, estado, gravarAntesDeResponder, pronto, salvar, tentarVoltarAoBanco } from './banco.js';
 import { diaDoInstante, hojeDe, horaDe } from './motor.js';
 import { MENSAGENS, PASSOS } from './modelo.js';
@@ -29,6 +30,8 @@ export async function rodarAgora(): Promise<{ rodada?: Rodada; pulou?: string }>
   try {
     if (estadoAtivo() && !(await travaCurta('crm:disparo-auto:trava', 4 * 60_000))) return { pulou: 'Já há uma rodada em andamento.' };
     await atualizarLeadsDoBanco(); // parte do que o banco tem agora: outra instância pode ter enviado ou pausado
+    // as regras do guia que andam com o tempo (D3, D8, cadência parada, negociação parada) sem depender de alguém abrir o CRM (15/12)
+    if (automatizarTodos(new Date())) await gravarAntesDeResponder();
     // antes da primeira rodada do dia, traz do Clinilink o que a rotina das 03:00 não tiver trazido (falha não impede os envios)
     if (clinilinkConfigurado() && precisaSincronizar(estado.pipelines.rotina, new Date())) {
       try { await rodarSincronizacao(); await gravarAntesDeResponder(); }
