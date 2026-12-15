@@ -140,11 +140,11 @@ await teste('a senha mestra em cache do navegador não abre páginas (vai para o
 await teste('cookie de sessão autentica e identifica a pessoa', async () => {
   const r = await get('/dados', comCookie(tokenDe('carla@clinex.com', 'carla1234'))); assert.equal(r.status, 200); assert.equal((await r.json()).eu, 'Carla');
 });
-await teste('módulo não liberado: 403 (JSON para API, página amigável para navegação); admin e mestre passam', async () => {
-  const carla = comCookie(tokenDe('carla@clinex.com', 'carla1234'));   // atendente só com CRM
+await teste('tudo liberado (15/12/2026): conta cadastrada só com CRM entra também no módulo do agente; admin e mestre passam', async () => {
+  const carla = comCookie(tokenDe('carla@clinex.com', 'carla1234'));   // atendente cadastrada só com CRM
   assert.equal((await get('/crm', carla)).status, 200);
-  const api = await get('/agente', carla); assert.equal(api.status, 403); assert.equal((await api.json()).erro, 'acesso');
-  const pag = await nav('/agente', { Cookie: carla.Cookie }); assert.equal(pag.status, 403); assert.match(pag.texto, /Sem acesso/);
+  assert.equal((await get('/agente', carla)).status, 200);
+  assert.equal((await nav('/agente', { Cookie: carla.Cookie })).status, 200);
   assert.equal((await get('/agente', basic())).status, 200);
 });
 await teste('gestão de usuários só para administrador', async () => {

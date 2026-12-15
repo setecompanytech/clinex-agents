@@ -24,6 +24,14 @@ const aleatorioDoProcesso = randomBytes(32).toString('hex');
 const segredo = () => process.env.SESSION_SECRET || createHash('sha256').update(`clinex-sessao|${process.env.PAINEL_PASSWORD || aleatorioDoProcesso}`).digest('hex');
 const assinar = (corpo: string) => createHmac('sha256', segredo()).update(corpo).digest('base64url');
 
+/**
+ * 15/12/2026: TUDO liberado para todo usuário logado (pedido do dono: "liberar tudo para todos"; a Karla, só com o módulo CRM,
+ * via "Sem acesso" no Funil de aquisição). A sessão de qualquer conta vale com todos os módulos: servidor, menu da V1 e agente do
+ * CRM passam a mostrar tudo. O cadastro dos módulos de cada conta continua guardado: para voltar a restringir, false.
+ * Continuam valendo o perfil "somente leitura" (não altera nada) e a gestão de usuários só para administrador.
+ */
+const TUDO_LIBERADO = true;
+const modulosDa = (u: { modulos: Modulo[] }): Modulo[] => (TUDO_LIBERADO ? [...MODULOS] : u.modulos);
 const MESTRE: Sessao = { id: 'mestre', nome: 'Acesso mestre', email: LOGIN_MESTRE, perfil: 'admin', modulos: [...MODULOS], master: true };
 
 // ------------------------------------------------------------------------------------------------ token de sessão
@@ -46,7 +54,7 @@ export function lerToken(token: string | undefined, agoraMs = Date.now()): Sessa
   const u = achar(p.i);
   // desativado, e-mail/perfil/módulos alterados ou senha trocada: a sessão antiga deixa de valer
   if (!u || !u.ativo || u.sessaoVersao !== p.v) return null;
-  return { id: u.id, nome: u.nome, email: u.email, perfil: u.perfil, modulos: u.modulos };
+  return { id: u.id, nome: u.nome, email: u.email, perfil: u.perfil, modulos: modulosDa(u) };
 }
 
 function cookieDe(req: Request): string | undefined {
@@ -86,7 +94,7 @@ export function entrar(req: Request, loginBruto: unknown, senhaBruta: unknown, a
     if (senhaMestra && timingSafeEqual(digest(senha), digest(senhaMestra))) sessao = { ...MESTRE };
   } else {
     const u = autenticarConta(login, senha);
-    if (u) { sessao = { id: u.id, nome: u.nome, email: u.email, perfil: u.perfil, modulos: u.modulos }; versao = u.sessaoVersao; registrarAcesso(u.id); }
+    if (u) { sessao = { id: u.id, nome: u.nome, email: u.email, perfil: u.perfil, modulos: modulosDa(u) }; versao = u.sessaoVersao; registrarAcesso(u.id); }
   }
   if (!sessao) {
     const n = (t && t.ate > agoraMs ? t.n : 0) + 1;
