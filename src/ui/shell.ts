@@ -33,7 +33,30 @@ export const shellCss = `
 .u-menu button:hover{background:var(--card2);color:var(--ink)}
 .u-wrap{position:relative}
 @media (max-width:760px){.u-chip .u-nome{display:none}.u-chip{padding:0 4px}}
-@media (max-width:1180px){.app{grid-template-columns:72px minmax(0,1fr)}.side .logo span,.nav-i .nav-r,.nav-cap,.side-m a span,.side-f{display:none}.nav-i{justify-content:center;padding:11px}.side-m a{justify-content:center}}
+/* ---- menu lateral recolhível (pedido de 15/12/2026), igual ao do CRM V2: fechado é um trilho só de ícones; abre POR CIMA do
+   conteúdo ao passar o mouse ou com o foco do teclado, sem empurrar a tela, e recolhe quando o mouse sai. No celular (até 760px)
+   continua a barra de baixo. --o vale 0 (recolhido) ou 1 (aberto); --rd é a pequena espera antes de abrir no mouse. */
+@media (min-width:761px){
+.app{grid-template-columns:76px minmax(0,1fr)}
+.side{--o:0;--rd:0s;--ld:0s;--lt:.1s;--bd:50ms;--rail-sombra:rgba(0,0,0,.7);z-index:45;width:76px;padding:18px 14px 14px;overflow:hidden auto;scrollbar-width:none;transition:width .2s cubic-bezier(.2,.75,.25,1) var(--rd),box-shadow .2s var(--rd),background-color .2s var(--rd)}
+:root[data-theme="light"] .side{--rail-sombra:rgba(24,28,52,.26)}
+.side:hover,.side:has(:focus-visible){--o:1;--lt:.16s;--ld:calc(var(--rd) + 90ms);--bd:var(--rd);width:256px;scrollbar-width:thin;background-color:var(--solid);box-shadow:26px 0 56px -24px var(--rail-sombra)}
+.side:hover{--rd:70ms}.side:has(:focus-visible){--rd:0s}
+.side .logo{position:relative;height:40px;padding:0 8px;white-space:nowrap}
+.side .logo::before{content:"c";position:absolute;left:3.5px;top:0;display:grid;place-items:center;width:40px;height:40px;padding-right:2px;box-sizing:border-box;border-radius:13px;background:linear-gradient(140deg,var(--acc),var(--acc2));color:#fff;font:italic 800 25px/1 "Segoe UI Variable Display","Segoe UI",system-ui;box-shadow:0 8px 18px -8px var(--acc),inset 0 1px 0 rgba(255,255,255,.28);opacity:calc(1 - var(--o));transform:scale(calc(1 - var(--o) * .18));transition:opacity .12s var(--bd),transform .2s var(--rd)}
+.side .logo b,.side .logo span{opacity:var(--o);transition:opacity var(--lt) var(--ld)}
+.nav-i{padding:10px 12px 10px 13.5px;gap:14px;white-space:nowrap}
+.nav-i .nav-r,.side-m a span,.side-f{white-space:nowrap;opacity:var(--o);transition:opacity var(--lt) var(--ld)}
+.side .nav-i[aria-current="page"]{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 30%,transparent)}
+.side .nav-cap{position:relative;white-space:nowrap;color:color-mix(in srgb,var(--mut) calc(var(--o) * 100%),transparent);transition:color var(--lt) var(--ld)}
+.side .nav-cap::after{content:"";position:absolute;left:13.5px;top:50%;width:20px;height:2px;margin-top:-1px;border-radius:2px;background:var(--line2);opacity:calc(1 - var(--o));transition:opacity .12s}
+.side-m a{padding:8px 12px 8px 15px;gap:14px;white-space:nowrap}
+.side .side-sair{justify-content:flex-start;padding:9px 12px 9px 14px;gap:14px;white-space:nowrap}
+.side .side-sair span{display:inline;opacity:var(--o);transition:opacity var(--lt) var(--ld)}
+.side:hover .side-sair,.side:has(:focus-visible) .side-sair{box-shadow:0 0 0 8px var(--solid)}
+}
+@media (min-width:761px) and (prefers-reduced-motion:reduce){.side,.side *,.side::before,.side .logo::before{transition:none!important}}
+@media (max-width:760px){.side .logo span,.nav-i .nav-r,.nav-cap,.side-m a span,.side-f{display:none}.nav-i{justify-content:center;padding:11px}.side-m a{justify-content:center}}
 @media (max-width:760px){.app{grid-template-columns:1fr}.side{position:fixed;inset:auto 0 0 0;height:auto;z-index:40;flex-direction:row;padding:6px 8px;border-right:0;border-top:1px solid var(--line)}.side .logo,.side-m,.nav-cap{display:none}#nav{flex-direction:row;flex:1;justify-content:space-around}.nav-i{padding:8px;flex:1}.nav-i[aria-current="page"]::before{display:none}.corpo{padding-bottom:60px}.crumbs{display:none}.topo.dupla{justify-content:flex-end}}
 `;
 
