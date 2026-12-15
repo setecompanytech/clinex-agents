@@ -116,6 +116,7 @@ router.get('/v2/dados', (req, res) => {
   const [a0, a1, a2] = (req as unknown as { tempos?: number[] }).tempos ?? [t2, t2, t2];
   // de onde vem a demora da tela (medido em produção): pronto, releitura do banco, automações, montagem dos dados, JSON
   res.set('Server-Timing', `pronto;dur=${a1 - a0}, banco;dur=${a2 - a1}, auto;dur=${t2 - a2}, dados;dur=${t3 - t2}, json;dur=${Date.now() - t3}`);
+  res.set('X-Tamanho', String(Buffer.byteLength(corpo))); // tamanho sem compressão: a tela de abertura mostra o % real do download
   res.set('Cache-Control', 'no-store').type('application/json').send(corpo);
 });
 

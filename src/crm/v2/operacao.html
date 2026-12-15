@@ -158,6 +158,58 @@ body.crm #app{display:block}
 </style>
 </head>
 <body>
+<div id="boot" role="progressbar" aria-label="Carregando o painel da Clinex" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+ <div class="bt-c">
+  <div class="bt-logo">clinex</div>
+  <div class="bt-pct"><b id="btN">0</b><span>%</span></div>
+  <div class="bt-trilho"><i id="btBar"></i></div>
+  <div class="bt-txt" id="btTxt">Abrindo o painel…</div>
+ </div>
+</div>
+<style>
+/* tela de abertura (15/12): cobre tudo até o CRM ter os dados e a tela montada; o % do download é real (cabeçalho X-Tamanho do /v2/dados) */
+#boot{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;background:var(--bg);background-image:radial-gradient(900px 420px at 8% -8%,color-mix(in srgb,var(--acc) 9%,transparent),transparent 70%),radial-gradient(700px 400px at 100% 0%,color-mix(in srgb,var(--rec) 8%,transparent),transparent 70%);transition:opacity .4s ease,visibility .4s}
+#boot.fim{opacity:0;visibility:hidden;pointer-events:none}
+.bt-c{display:grid;justify-items:center;gap:14px;width:min(320px,80vw);transform:translateY(-4vh)}
+.bt-logo{font-weight:800;font-style:italic;font-size:42px;letter-spacing:-.04em;color:var(--acc);line-height:1;margin-bottom:6px;animation:btPulso 1.8s ease-in-out infinite}
+.bt-pct{display:flex;align-items:baseline;gap:2px;color:var(--ink);font-variant-numeric:tabular-nums}
+.bt-pct b{font-size:46px;font-weight:800;letter-spacing:-.03em;line-height:1}
+.bt-pct span{font-size:18px;font-weight:700;color:var(--mut)}
+.bt-trilho{width:100%;height:6px;border-radius:6px;background:var(--line);overflow:hidden}
+.bt-trilho i{display:block;height:100%;width:0;border-radius:6px;background:var(--acc)}
+.bt-txt{font-size:13px;color:var(--mut);min-height:20px;text-align:center}
+@keyframes btPulso{50%{opacity:.55}}
+@media (prefers-reduced-motion:reduce){.bt-logo{animation:none}#boot{transition:none}}
+</style>
+<script>
+/* progresso da abertura: o painel (0-18%), a espera do servidor (18-58%, avança devagar até a resposta chegar), o download dos
+   dados (58-88%, real) e a montagem da tela (88-100%). Fecha quando o CRM avisa "ready"; nas telas que não dependem do CRM
+   (Aquisição, Usuários) fecha logo depois de abrir. Nunca passa de 30 s. */
+(function(){
+  var el=document.getElementById('boot'),nEl=document.getElementById('btN'),bar=document.getElementById('btBar'),txt=document.getElementById('btTxt');
+  var B={alvo:4,vis:0,fim:false,espera:[4,18,performance.now(),900]};
+  var h=location.hash.slice(1),espera=!/^(canais|usuarios|trafego)(\/|$)/.test(h);
+  function texto(t){if(t&&txt.textContent!==t)txt.textContent=t}
+  function alvo(p){if(p>B.alvo)B.alvo=Math.min(p,100)}
+  function fim(){if(B.fim)return;B.fim=true;B.espera=null;alvo(100);texto('Pronto')}
+  function quadro(){
+    var e=B.espera;if(e)alvo(e[0]+(e[1]-e[0])*(1-Math.exp(-(performance.now()-e[2])/e[3])));
+    var d=B.alvo-B.vis;B.vis=d<0.3?B.alvo:B.vis+Math.max(d*0.14,0.3);
+    var n=Math.floor(B.vis);if(nEl.textContent!==String(n)){nEl.textContent=n;el.setAttribute('aria-valuenow',n)}bar.style.width=B.vis+'%';
+    if(B.fim&&B.vis>=100){setTimeout(function(){el.classList.add('fim');setTimeout(function(){if(el.parentNode)el.parentNode.removeChild(el)},450)},150);return}
+    requestAnimationFrame(quadro)}
+  requestAnimationFrame(quadro);
+  window.addEventListener('message',function(ev){var d=ev.data||{};if(B.fim)return;
+    if(d.clinex==='ready'){fim();return}
+    if(d.clinex!=='carga')return;
+    if(d.etapa==='inicio'){alvo(18);B.espera=[18,58,performance.now(),2200];texto('Lendo leads e cards do CRM…')}
+    else if(d.etapa==='baixando'){B.espera=null;alvo(58+30*Math.max(0,Math.min(1,Number(d.p)||0)));texto('Recebendo os dados…')}
+    else if(d.etapa==='montando'){alvo(88);B.espera=[88,97,performance.now(),700];texto('Montando a tela…')}
+    else if(d.etapa==='erro')fim()});
+  if(!espera)document.addEventListener('DOMContentLoaded',function(){setTimeout(fim,250)});
+  setTimeout(fim,30000);
+})();
+</script>
 <div id="app">
   <aside id="side">
     <div class="logo">clinex</div>
@@ -1701,7 +1753,7 @@ window.addEventListener('message',e=>{const d=e.data||{};if(d.clinexEmbed!=='mod
   E.modal=!!d.aberto;if(E.modal)E.w.style.cssText='position:fixed;inset:0;z-index:300;display:block';else posPipe()});
 function render(){CH.length=0;let html;
   try{html=(V[S.view]||V.hoje)()}catch(e){console.error(e);html=`<div class="card err"><h2>Não foi possível abrir esta tela</h2><p class="note">${esc(e.message)}</p><button class="btn pri" data-retry>Tentar de novo</button></div>`}
-  $('#view').innerHTML=html;try{mountCharts()}catch(e){console.error(e)}renderNav();requestAnimationFrame(posPipe)}
+  $('#view').innerHTML=html;try{mountCharts()}catch(e){console.error(e)}renderNav();requestAnimationFrame(posPipe);rotaParent()}
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.style.opacity=1;clearTimeout(tt);tt=setTimeout(()=>t.style.opacity=0,2600)}
 async function copy(txt,ok){try{await navigator.clipboard.writeText(txt);toast(ok)}catch(e){toast('Não foi possível copiar aqui')}}
 
@@ -1808,7 +1860,14 @@ let qt;document.addEventListener('input',e=>{if(e.target.id==='lgq'){clearTimeou
   qt=setTimeout(()=>{S[k]=v;S.leadPage=0;render();const x=document.querySelector(k==='leadQ'?'[data-leadq]':'[data-funq]');if(x){x.focus();x.setSelectionRange(v.length,v.length)}},250)});
 $('#ov').addEventListener('click',e=>{if(e.target.id==='ov')closeModal()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal();if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openSearch()}});
-function fromHash(){const h=location.hash.slice(1);if(!h)return false;const[v,t]=h.split('-');if(!V[v])return false;S.view=v;if(t&&TABS[v]&&TABS[v].some(x=>x[0]===t))S.tab[v]=t;return true}
+/* rota da tela (15/12): "tela-aba" (ex.: funil-mapa, config-equipe). O painel de fora guarda no endereço (#crm/funil-mapa) e, ao
+   recarregar, devolve aqui pelo CLX_ALVO.h: a pessoa volta para a mesma tela e aba em vez do Painel geral. */
+const PIPTABS=['kanban','mapa','esc','mov','exec'];
+function deRota(h){h=String(h||'');if(!h)return false;const[v,t]=h.split('-');if(!V[v])return false;S.view=v;if(v==='funil'){if(t&&PIPTABS.includes(t))S.pipTab=t}else if(t&&TABS[v]&&TABS[v].some(x=>x[0]===t))S.tab[v]=t;return true}
+function fromHash(){return deRota(location.hash.slice(1))}
+const rotaAtual=()=>S.view+(TABS[S.view]&&S.tab[S.view]?'-'+S.tab[S.view]:S.view==='funil'&&S.pipTab&&S.pipTab!=='kanban'?'-'+S.pipTab:'');
+function rotaParent(){try{if(parent!==window&&parent.CLX_ROTA)parent.CLX_ROTA(rotaAtual())}catch(_){}}
+const cargaAviso=(etapa,p)=>{try{if(parent!==window)parent.postMessage({clinex:'carga',etapa,p},'*')}catch(_){}};
 window.addEventListener('hashchange',()=>{if(fromHash()){if(!canSee(S.view))S.view='hoje';render()}});
 
 
@@ -1841,7 +1900,12 @@ async function carregar(){const pm=recarregarMgr();
   const r=await fetch(API_BASE+'api/v2/dados',{credentials:'same-origin',cache:'no-store'});
   if(r.status===401||r.status===403)throw new Error('Sua sessão expirou ou você não tem acesso ao CRM. Entre de novo no painel.');
   if(!r.ok)throw new Error('Não consegui carregar os leads do CRM (erro '+r.status+').');
-  const D=await r.json();
+  let D;const tam=Number(r.headers.get('x-tamanho'))||0;
+  if(!carregar.feito&&tam&&r.body&&r.body.getReader&&window.TextDecoder){cargaAviso('baixando',0);const rd=r.body.getReader(),partes=[];let n=0,ult=0;
+    for(;;){const{done,value}=await rd.read();if(done)break;partes.push(value);n+=value.length;const t=performance.now();if(t-ult>80){ult=t;cargaAviso('baixando',Math.min(1,n/tam))}}
+    const buf=new Uint8Array(n);let o=0;for(const x of partes){buf.set(x,o);o+=x.length}cargaAviso('baixando',1);D=JSON.parse(new TextDecoder().decode(buf))}
+  else D=await r.json();
+  if(!carregar.feito)cargaAviso('montando');
   const p=D.hoje.split('-').map(Number);HOJE0=[p[0],p[1]-1,p[2]];
   const troca=(a,v)=>{a.length=0;a.push(...v)};
   troca(TEAM,D.equipe);if(D.unidades.length)troca(UNITS,D.unidades);troca(EXAMS,D.exames.map(([n,q])=>[n,q,0,0]));troca(ORIG,D.origens);
@@ -1858,10 +1922,11 @@ const normNome=t=>String(t||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperC
 function meuLead(l){const a=normNome(l.resp),b=normNome(USERS.atendente);if(!a||!b)return false;return a===b||a.startsWith(b+' ')||b.startsWith(a+' ')}let ENTRADAS=[];
 renderTopbar();
 $('#view').innerHTML='<div class="card" style="margin-top:24px"><h2>Carregando os leads do CRM…</h2><p class="note">Lendo os dados reais do CRM e do Clinilink.</p></div>';
-carregar().then(()=>{fromHash();try{const a=parent.CLX_ALVO;if(a&&a.view&&V[a.view])S.view=a.view}catch(_){}if(!canSee(S.view))S.view='hoje';render();try{parent.postMessage({clinex:'ready'},'*')}catch(_){}
+cargaAviso('inicio');
+carregar().then(()=>{fromHash();try{const a=parent.CLX_ALVO;if(a&&a.view&&V[a.view])S.view=a.view;if(a&&a.h)deRota(a.h)}catch(_){}if(!canSee(S.view))S.view='hoje';render();try{parent.postMessage({clinex:'ready'},'*')}catch(_){}
   /* mantém a tela em dia: recarrega a cada 2 min quando não há card aberto */
   setInterval(()=>{if(cur||SALVANDO||document.hidden)return;carregar().then(render).catch(()=>{})},120000)})
- .catch(e=>{$('#view').innerHTML=`<div class="card err" style="margin-top:24px"><h2>Não foi possível abrir o CRM</h2><p class="note">${esc(e.message)}</p><button class="btn pri" onclick="location.reload()">Tentar de novo</button></div>`});
+ .catch(e=>{cargaAviso('erro');$('#view').innerHTML=`<div class="card err" style="margin-top:24px"><h2>Não foi possível abrir o CRM</h2><p class="note">${esc(e.message)}</p><button class="btn pri" onclick="location.reload()">Tentar de novo</button></div>`});
 }
 @@/script>
 </body>
@@ -1944,6 +2009,8 @@ function recep(per){const X=RD[per];if(!X||!X.ok){carregarRecep(per);return null
 
 /* ---------- ponte com o CRM ---------- */
 const crm=$('#crm');
+/* o CRM avisa a tela e a aba em que está (#crm/funil-mapa): recarregar volta para lá */
+window.CLX_ROTA=r=>{S.crmRota=r;if(S.view==='crm')try{history.replaceState(null,'','#crm/'+r)}catch(_){}};
 fetch('/painel/eu',{credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(u=>{if(!u)return;S.nome=u.nome;S.admin=!!(u.master||u.perfil==='admin');if(S.view==='usuarios'&&!S.admin)paint();const w=$('.who');if(w)w.innerHTML='<b>'+esc(u.nome)+'</b>'+esc({admin:'Administrador',gestao:'Gestão',atendente:'Atendente',leitura:'Somente leitura'}[u.perfil]||'')+' · Clinex'}).catch(()=>{});
 const src=$('#crm-src').textContent.replace(/@@\/script/g,'</script');
 crm.srcdoc=src;
@@ -1956,7 +2023,7 @@ window.addEventListener('message',e=>{const d=e.data||{};
   else if(d.clinex==='theme'){document.documentElement.dataset.theme=d.dark?'dark':'light';renderNav()}});
 
 /* ---------- navegação ---------- */
-function go(v){if(v==='crm'){escondeEmb();S.view='crm';try{history.replaceState(null,'','#crm')}catch(_){}document.body.classList.add('crm');crm.removeAttribute('tabindex');return}
+function go(v){if(v==='crm'){escondeEmb();S.view='crm';try{history.replaceState(null,'','#crm'+(S.crmRota?'/'+S.crmRota:''))}catch(_){}document.body.classList.add('crm');crm.removeAttribute('tabindex');return}
   S.view=v;document.body.classList.remove('crm');crm.setAttribute('tabindex','-1');try{history.replaceState(null,'','#'+v+(v==='canais'&&S.sub!=='visao'?'/'+S.sub:''))}catch(_){}
   $('#side').classList.remove('open');$('#scrim').classList.remove('on');if(S.ready)ask();renderNav();paint();window.scrollTo(0,0)}
 function renderNav(){widTema();$('#nav').innerHTML=NAVI.map(([k,t,i])=>`<button class="nv ${S.view===k?'on':''}" data-go="${k}" type="button" ${S.view===k?'aria-current="page"':''}>${ico(i)}<span>${t}</span></button>`+(k==='canais'&&S.view==='canais'?`<div class="subnav">${SUBS.map(([sk,st])=>`<button class="nv sb ${S.sub===sk?'on':''}" data-sub="${sk}" type="button">${st}</button>`).join('')}</div>`:'')).join('')+
@@ -2345,7 +2412,9 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&(S.cmo!=null||S.fmo
 const h=location.hash.slice(1);
 /* links antigos da V1 (/painel/crm#pipelines, #iamanager, #leads/lead-ID...) caem no CRM da V2 na tela equivalente */
 const ALVO_V1={pipelines:'funil',funis:'funil',kanban:'funil',leads:'funil',iamanager:'ia',ia:'ia',fluxo:'fluxo',hoje:'hoje'};
-const hc=/^canais\/(\w+)$/.exec(h);const ht=/^trafego(?:\/(\w+))?$/.exec(h);if(hc&&SUBS.some(x=>x[0]===hc[1])){S.sub=hc[1];renderNav();go('canais')}
+const hc=/^canais\/(\w+)$/.exec(h);const ht=/^trafego(?:\/(\w+))?$/.exec(h);const hcr=/^crm\/([\w-]+)$/.exec(h);
+if(hcr){S.crmRota=hcr[1];window.CLX_ALVO={h:hcr[1],lead:null};renderNav();go('crm')}
+else if(hc&&SUBS.some(x=>x[0]===hc[1])){S.sub=hc[1];renderNav();go('canais')}
 else if(ht){window.CLX_GT_ABA=ht[1]||null;renderNav();go('trafego')}
 else if(h&&!['home','crm','canais','usuarios','trafego'].includes(h)){const p=decodeURIComponent(h).split('/');const lm=/lead-([\w-]+)/.exec(decodeURIComponent(h));
   window.CLX_ALVO={view:lm?'funil':(ALVO_V1[p[0]]||'hoje'),lead:lm?lm[1]:null};renderNav();go('crm')}
