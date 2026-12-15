@@ -6,6 +6,7 @@ import { codigoValido, gerarCodigo, listarCampanhas, MENSAGEM_PADRAO, novaId, NU
 import { montarFunil } from './funil.js';
 import { custosDasCampanhas, limparCacheCustos } from './custos.js';
 import { importarConversasDeAnuncio, montarFunilGeral, sincronizarConfirmacoes, temposFunil } from './geral.js';
+import { comNoShowDoCrm } from './noshow-crm.js';
 import { funilClienteJs, funilEmbedJs, paginaFunil, paginaFunilEmbutida } from './ui.js';
 import { lerInvestimentos, salvarInvestimentos, validarInvest } from './investimentos.js';
 
@@ -77,7 +78,7 @@ router.get('/geral.json', async (req, res) => {
   const hoje = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Belem' }).format(new Date());
   const { desde, ate } = periodoDaQuery(req.query, hoje);
   if (!supabaseConfigurado()) return res.json({ aviso: 'semBanco' });
-  try { const t0 = Date.now(); const d = await montarFunilGeral(desde, ate); res.setHeader('Server-Timing', [`resposta;dur=${Date.now() - t0}`, ...Object.entries(temposFunil).map(([k, v]) => `${k};dur=${v}`)].join(', ')); res.json(d); }
+  try { const t0 = Date.now(); const d = await comNoShowDoCrm(await montarFunilGeral(desde, ate)); res.setHeader('Server-Timing', [`resposta;dur=${Date.now() - t0}`, ...Object.entries(temposFunil).map(([k, v]) => `${k};dur=${v}`)].join(', ')); res.json(d); }
   catch (e) { console.error('[aquisicao] funil geral falhou:', (e as Error).message); res.status(500).json({ erro: 'funil', mensagem: `Não consegui montar o funil geral: ${(e as Error).message}` }); }
 });
 

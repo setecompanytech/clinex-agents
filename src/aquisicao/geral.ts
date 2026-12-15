@@ -229,10 +229,14 @@ export type LeadGeral = {
   pagou: boolean; pagoEm?: string; atendido: boolean; atendidoEm?: string; valorPago: number; operadora?: string | null;
   /** agendamento quitado na agenda do Clinilink sem O.S. paga confirmada (a consulta completa não respondeu para este telefone) */
   quitadoNaoConfirmado?: boolean;
+  /** agendamentos desta conversa em que o paciente faltou (status "faltou" no Clinilink); `crm`: o card no funil No-show do CRM, se houver */
+  faltas?: { id?: string; data: string; servico: string; crm?: NoShowCrm }[];
   /** em quais métricas do período escolhido esta pessoa entra */
   noPeriodo: { mensagem: boolean; agendou: boolean; naoAgendou: boolean; pagou: boolean; atendido: boolean };
 };
 export type LinhaAnuncio = { titulo: string; anuncio: string; etiqueta: string | null; origens: Record<string, number>; pessoas: number; agendaram: number; naoAgendaram: number; pagaram: number; atendidos: number; receita: number; projecao: number; agendamentos: number; conversao: number | null };
+/** Card do paciente no funil No-show do CRM: a coluna em que está agora e desde quando. */
+export type NoShowCrm = { coluna: string; cor?: string; desde: string };
 export type FunilGeral = { desde: string; ate: string; geradoEm: string; fonteClinilink: 'funil' | 'lista' | 'indisponivel'; avisoClinilink?: string; avisoAtualizacao?: string; total: { pessoas: number; agendaram: number; naoAgendaram: number; pagaram: number; atendidos: number; receita: number; projecao: number; agendamentos: number }; anuncios: LinhaAnuncio[]; leads: LeadGeral[] };
 
 /** telefone completo, formatado: (91) 98372-3828 (a equipe precisa do número para retornar) */
@@ -245,7 +249,7 @@ const JANELA_ANTES = 60;
 const semAc = (t: string) => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 /** dd/mm do agendamento no fuso de Belém */
 const diaMes = (iso: string) => diaBelem(iso).slice(5).split('-').reverse().join('/');
-export type AgNorm = { telefone: string; quando: string; criadoEm?: string; status: string; valor: number; servico: string; profissional?: string; especialidade?: string | null; unidade?: string | null; pago: number; pagoEm?: string | null; operadora?: string | null; temOsPaga: boolean;
+export type AgNorm = { telefone: string; /** agendamentoId do Clinilink (o card do No-show no CRM tem esse id) */ id?: string; quando: string; criadoEm?: string; status: string; valor: number; servico: string; profissional?: string; especialidade?: string | null; unidade?: string | null; pago: number; pagoEm?: string | null; operadora?: string | null; temOsPaga: boolean;
   /** só pela lista da agenda: status quitado/check-in/atendido, mas sem O.S. paga confirmada (não soma receita) */
   quitadoSemConfirmacao?: boolean };
 let cache: { chave: string; em: number; dados: FunilGeral } | null = null;
@@ -365,7 +369,7 @@ function atualizarTelsEmSegundoPlano(chaves: string[], desde: string) {
 const doFunil =(a: AgendamentoFunil): AgNorm => {
   const pagas = (a.os ?? []).filter((o) => o.status === 'paga' || o.valorPago > 0);
   const pagoEm = pagas.map((o) => o.pagaEm).filter(Boolean).sort()[0] ?? null;
-  return { telefone: chaveTel(a.telefone), quando: a.dataHora, criadoEm: a.criadoEm, status: a.status, valor: Number(a.valor) || 0, servico: (a.procedimentos ?? []).join(' + '), profissional: a.profissional?.nome, especialidade: a.profissional?.especialidade, unidade: a.unidade, pago: pagas.reduce((s, o) => s + (Number(o.valorPago) || 0), 0), pagoEm, operadora: pagas[0]?.operadora ?? null, temOsPaga: pagas.length > 0 };
+  return { telefone: chaveTel(a.telefone), id: a.agendamentoId, quando: a.dataHora, criadoEm: a.criadoEm, status: a.status, valor: Number(a.valor) || 0, servico: (a.procedimentos ?? []).join(' + '), profissional: a.profissional?.nome, especialidade: a.profissional?.especialidade, unidade: a.unidade, pago: pagas.reduce((s, o) => s + (Number(o.valorPago) || 0), 0), pagoEm, operadora: pagas[0]?.operadora ?? null, temOsPaga: pagas.length > 0 };
 };
 /**
  * Agendamentos do Clinilink pela lista das unidades (sem O.S. e sem pagamento), só para os telefones que a consulta completa não trouxe.
@@ -384,7 +388,7 @@ async function pelaLista(telefones: string[], desde: string, ate: string): Promi
         const t = chaveTel(a.paciente?.telefone);
         if (!alvo.has(t)) continue;
         const quitado = ['quitado', 'checkin', 'atendido'].includes(a.status);
-        ags.push({ telefone: t, quando: a.dataHora, status: a.status, valor: Number(a.valorTotal) || 0, servico: (a.procedimentos ?? []).map((p) => p.nome).join(' + '), profissional: a.profissional?.nome, especialidade: null, unidade: a.unidade?.nome ?? u.nome, pago: 0, pagoEm: null, operadora: null, temOsPaga: false, quitadoSemConfirmacao: quitado || undefined });
+        ags.push({ telefone: t, id: a.agendamentoId, quando: a.dataHora, status: a.status, valor: Number(a.valorTotal) || 0, servico: (a.procedimentos ?? []).map((p) => p.nome).join(' + '), profissional: a.profissional?.nome, especialidade: null, unidade: a.unidade?.nome ?? u.nome, pago: 0, pagoEm: null, operadora: null, temOsPaga: false, quitadoSemConfirmacao: quitado || undefined });
       }
     }
   }
@@ -511,6 +515,7 @@ async function calcularFunilGeral(desde: string, ate: string): Promise<FunilGera
       // valor: soma das confirmações que têm valor; sem isso, a soma dos agendamentos do Clinilink desta conversa
       valorAgendado: agendou ? (confs.some((c) => c.valor) ? confs.reduce((s2, c) => s2 + (c.valor ?? 0), 0) : validos.reduce((s2, a) => s2 + a.valor, 0) || d.confirmacao?.valor || 0) : 0,
       pagou: pagos.length > 0, pagoEm, quitadoNaoConfirmado: !pagos.length && meus.some((a) => a.quitadoSemConfirmacao) ? true : undefined, atendido: Boolean(atendido), atendidoEm: atendido?.quando, valorPago: pagos.reduce((s, a) => s + a.pago, 0), operadora: pagos[0]?.operadora ?? null,
+      faltas: ((f) => (f.length ? f : undefined))(meus.filter((a) => a.status === 'faltou').map((a) => ({ id: a.id, data: a.quando, servico: a.servico }))),
       motivo: agendou ? undefined : motivoNaoAgendou(l.atendimento ? convs.get(l.atendimento) : undefined, d.ultima),
       ultima: d.ultima,
       noPeriodo: { mensagem: noPer(l.t), agendou: agendou && noPer(agendadoEm), naoAgendou: noPer(l.t) && !agendou, pagou: noPer(pagoEm), atendido: noPer(atendido?.quando) },

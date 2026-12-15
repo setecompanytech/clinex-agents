@@ -119,6 +119,10 @@ const css = `
 .fn-sit.ok{color:#15803d;background:color-mix(in srgb,#16a34a 12%,transparent)}
 .fn-sit.nao{color:#b91c1c;background:color-mix(in srgb,#dc2626 10%,transparent)}
 [data-theme="dark"] .fn-sit.ok{color:#4ade80}[data-theme="dark"] .fn-sit.nao{color:#f87171}
+.fn-sit.ns{color:#fff;background:#dc2626}.fn-sit.ns::before{background:#fff}
+.fn-sit.crm{color:#4338ca;background:color-mix(in srgb,#6366f1 12%,transparent)}.fn-sit.crm::before{background:var(--cor,currentColor)}
+[data-theme="dark"] .fn-sit.crm{color:#a5b4fc}
+.fn-cons{gap:4px}
 .fn-ag-item{display:flex;flex-direction:column;gap:1px;padding-left:2px}
 .fn-ag-item b{font-weight:650}
 .fn-ag-item small{font-size:12px;color:var(--ink2)}
@@ -819,6 +823,20 @@ function blocoAgendou(l) {
     ]);
   })).concat([h('small', { class: 'fn-p-mut', text: quem + (l.agendadoEm ? ' em ' + qDiaHora(l.agendadoEm) + (l.agendadoEmAprox ? ' (aprox.)' : '') : '') })]));
 }
+/* Consulta: Atendido e/ou No-show (faltou no Clinilink), com a coluna do paciente no funil No-show do CRM (pedido de 15/12/2026) */
+function blocoConsulta(l) {
+  var partes = [];
+  if (l.atendido) partes.push(etiquetaSit(true, 'Atendido' + (l.atendidoEm ? ' ' + qDia(l.atendidoEm) : '')), l.agendamento && l.agendamento.profissional ? h('small', { class: 'fn-p-mut', text: nomeCurto(l.agendamento.profissional) }) : null);
+  (l.faltas || []).forEach(function (f) {
+    partes.push(h('span', { class: 'fn-sit ns', title: 'Faltou à consulta de ' + qDia(f.data) + (f.servico ? ' (' + capitaliza(String(f.servico).split(' - ')[0]) + ')' : '') + ' no Clinilink', text: 'No-show ' + qDia(f.data) }));
+    if (f.crm) {
+      var tag = h('span', { class: 'fn-sit crm', title: 'O paciente está no funil No-show do CRM, na coluna ' + f.crm.coluna, text: 'CRM No-show · ' + f.crm.coluna });
+      if (f.crm.cor) tag.style.setProperty('--cor', f.crm.cor);
+      partes.push(tag, h('small', { class: 'fn-p-mut', text: 'na coluna desde ' + qDia(f.crm.desde) }));
+    } else partes.push(h('small', { class: 'fn-p-mut', text: 'ainda não está no CRM de No-show' }));
+  });
+  return partes.length ? h('div', { class: 'fn-p fn-cons' }, partes) : h('span', { class: 'fn-p-mut', text: '—' });
+}
 function tabelaPessoas(leads) {
   if (!leads.length) return vazio('Ninguém nesta lista no período.');
   return h('div', { class: 'tbl-w' }, h('table', { class: 'tbl fn-pessoas' }, [
@@ -830,7 +848,7 @@ function tabelaPessoas(leads) {
         h('td', null, blocoAgendou(l)),
         h('td', { class: 'num dir' }, l.valorAgendado ? h('b', { text: reais(l.valorAgendado) }) : h('span', { class: 'fn-p-mut', text: '—' })),
         h('td', null, l.pagou ? h('div', { class: 'fn-p' }, [etiquetaSit(true, 'Pago' + (l.pagoEm ? ' ' + qDia(l.pagoEm) : '')), l.valorPago ? h('b', { text: reais(l.valorPago) }) : null, l.operadora ? h('small', { class: 'fn-p-mut', text: 'caixa: ' + nomeCurto(l.operadora) }) : null]) : l.quitadoNaoConfirmado ? h('div', { class: 'fn-p', title: 'O agendamento está quitado na agenda do Clinilink, mas a consulta completa (O.S. e pagamento) não respondeu para este telefone agora: não entra na receita até confirmar.' }, [etiquetaSit(false, 'Quitado na agenda'), h('small', { class: 'fn-p-mut', text: 'pagamento não confirmado' })]) : h('span', { class: 'fn-p-mut', text: '—' })),
-        h('td', null, l.atendido ? h('div', { class: 'fn-p' }, [etiquetaSit(true, 'Atendido' + (l.atendidoEm ? ' ' + qDia(l.atendidoEm) : '')), l.agendamento && l.agendamento.profissional ? h('small', { class: 'fn-p-mut', text: nomeCurto(l.agendamento.profissional) }) : null]) : h('span', { class: 'fn-p-mut', text: '—' }))
+        h('td', null, blocoConsulta(l))
       ]);
     }))
   ]));
