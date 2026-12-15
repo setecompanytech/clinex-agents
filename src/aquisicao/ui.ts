@@ -155,6 +155,16 @@ const css = `
 .fn-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
 .fn-kpis .kpi-v{font-size:24px}
 .fn-barras .bar-row{grid-template-columns:minmax(110px,36%) minmax(0,1fr) 96px}
+/* Funil geral em forma de funil: paleta validada (claro e escuro), número dentro da faixa em tinta própria do tema */
+:root{--fu1:#1fa9c9;--fu2:#8f7bff;--fu3:#e8742f;--fu4:#1cb27a;--fu-t:#0b1220}
+@media (prefers-color-scheme: light){:root:not([data-theme="dark"]){--fu1:#0097b8;--fu2:#6a4ff0;--fu3:#e0501c;--fu4:#0a9d67;--fu-t:#fff}}
+:root[data-theme="light"]{--fu1:#0097b8;--fu2:#6a4ff0;--fu3:#e0501c;--fu4:#0a9d67;--fu-t:#fff}
+.fu{display:flex;flex-direction:column;gap:4px}.fu-svg{display:block;overflow:visible}
+.fu-faixa{cursor:pointer;outline:none}.fu-faixa polygon{transition:filter .15s}.fu-faixa:hover polygon{filter:brightness(1.08)}.fu-faixa:focus-visible polygon{stroke:var(--ink);stroke-width:2}
+.fu-v{fill:var(--fu-t);font-weight:800;font-size:19px;pointer-events:none}
+.fu-r{fill:var(--ink);font-size:13.5px;font-weight:600}.fu-c{fill:var(--mut);font-size:13px}.fu-cb{fill:var(--ink);font-weight:800}
+.fu-lig{stroke:var(--line2);stroke-width:1;stroke-dasharray:3 3}.fu-pt{fill:var(--mut)}
+.fu-tot{margin:4px 0 0;text-align:center;color:var(--mut);font-size:13px}.fu-tot b{color:var(--ink);font-size:15px}
 .fn-barras.valor .bar-row{grid-template-columns:minmax(110px,36%) minmax(0,1fr) 150px}
 .fn-nome{min-width:170px}
 @media (max-width:760px){.fn-links,.fn-g2{grid-template-columns:1fr}}
@@ -718,14 +728,48 @@ function desenharGeral() {
     ['4. Atendidos pelo médico', t.atendidos, 'atendidos', (t.pagaram ? porc(t.atendidos, t.pagaram) : ''), [{ valor: porc(t.atendidos, t.pagaram), rotulo: 'de quem pagou' }]]
   ];
   var linhasFunil = passos.map(function (p) {
-    return { rotulo: p[0], valor: p[1], texto: inteiro(p[1]), extra: p[3] || '', dica: { titulo: p[0], linhas: [{ valor: inteiro(p[1]), rotulo: p[2] }].concat(p[4] || []) } };
+    return { rotulo: p[0], valor: p[1], texto: inteiro(p[1]), extra: p[3] || '', conv: p[4] ? p[4][p[4].length - 1] : null, dica: { titulo: p[0], linhas: [{ valor: inteiro(p[1]), rotulo: p[2] }].concat(p[4] || []), nota: 'Clique para ver quem' } };
   });
   app.appendChild(h('div', { class: 'g12' }, blocoCartao('Funil geral dos anúncios', 'Cada etapa conta no dia em que aconteceu no período escolhido (quem agendou hoje pode ter escrito antes). Não agendaram: ' + inteiro(t.naoAgendaram) + ' das conversas do período.',
-    h('div', { class: 'fn-barras' }, barras(linhasFunil, { alta: true, cor: 'var(--g1)' })), 12)));
+    funilForma(linhasFunil, { taxa: porc(t.atendidos, t.pessoas), texto: inteiro(t.atendidos) + ' de ' + inteiro(t.pessoas) + ' que mandaram mensagem foram atendidos pelo médico' }), 12)));
 
   // PERFORMANCE DOS ANÚNCIOS (ui-performance.ts, pedido de 09/12/2026): substitui a tabela "Por anúncio". Visões Funil/Receita/Custo/
   // Qualidade, por anúncio ou por etiqueta, destaques, sinal, comparação com o período anterior, investimento, CSV e os gráficos.
   pfBloco(d).forEach(function (el) { if (el) app.appendChild(el); });
+}
+/* Funil geral dos anúncios em forma de funil (pedido de 15/12/2026, como a imagem de referência): uma faixa por etapa, largura pelo
+   número (piso de 20% para a etapa pequena continuar legível), nome à esquerda, conversão da etapa à direita e a conversão total
+   embaixo. Cores: paleta própria validada no claro e no escuro (--fu1..--fu4), sempre com o nome escrito ao lado. Clique abre quem.
+   Tela estreita: volta às barras. */
+var FU_CHAVES = ['mensagem', 'agendou', 'pagou', 'atendido'];
+function funilForma(linhas, total) {
+  var desenho = responsivo(function (W) {
+    var maxL = Math.max.apply(null, linhas.map(function (l) { return l.rotulo.length; })), maxC = Math.max.apply(null, linhas.map(function (l) { return l.conv ? (l.conv.valor + ' ' + l.conv.rotulo).length : 13; }));
+    var lado = Math.max(maxL * 7.1, maxC * 6.6) + 44, FW = Math.min(620, Math.round(W * 0.5), Math.round(W - 2 * lado));
+    if (FW < 220) return h('div', { class: 'fn-barras' }, barras(linhas, { alta: true, cor: 'var(--g1)' }));
+    var n = linhas.length, BH = 62, GAP = 4, TOP = 4, cx = Math.round(W / 2), H = TOP + n * BH + (n - 1) * GAP + 4;
+    var max = Math.max.apply(null, linhas.map(function (l) { return l.valor; }).concat([1]));
+    var larg = function (v) { return FW * (0.2 + 0.8 * Math.max(0, v) / max); };
+    var esqX = cx - FW / 2 - 30, dirX = cx + FW / 2 + 30, g = [];
+    linhas.forEach(function (l, i) {
+      var y0 = TOP + i * (BH + GAP), y1 = y0 + BH, ym = y0 + BH / 2, wt = larg(l.valor), wb = i < n - 1 ? larg(linhas[i + 1].valor) : wt * 0.8, wm = (wt + wb) / 2;
+      var pts = [[cx - wt / 2, y0], [cx + wt / 2, y0], [cx + wb / 2, y1], [cx - wb / 2, y1]].map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ');
+      var nome = l.rotulo.replace(/^\d+\.\s*/, '');
+      var faixa = sv('g', { class: 'fu-faixa', role: 'button', 'aria-label': l.rotulo + ': ' + l.texto + (l.conv ? ', ' + l.conv.valor + ' ' + l.conv.rotulo : '') + '. Ver quem', onclick: function () { abrirMetrica(FU_CHAVES[i], nome); },
+        onkeydown: function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrirMetrica(FU_CHAVES[i], nome); } } }, [
+        sv('polygon', { points: pts, style: 'fill:var(--fu' + (i + 1) + ')' }),
+        sv('text', { x: cx, y: ym, class: 'fu-v', 'text-anchor': 'middle', 'dominant-baseline': 'central', text: l.texto })
+      ]);
+      ligarTip(faixa, function () { return l.dica; });
+      g.push(sv('line', { x1: esqX + 8, y1: ym, x2: cx - wm / 2 - 5, y2: ym, class: 'fu-lig' }), sv('circle', { cx: cx - wm / 2 - 5, cy: ym, r: 2.5, class: 'fu-pt' }),
+        sv('text', { x: esqX, y: ym, class: 'fu-r', 'text-anchor': 'end', 'dominant-baseline': 'central', text: l.rotulo }),
+        sv('line', { x1: cx + wm / 2 + 5, y1: ym, x2: dirX - 8, y2: ym, class: 'fu-lig' }), sv('circle', { cx: cx + wm / 2 + 5, cy: ym, r: 2.5, class: 'fu-pt' }),
+        sv('text', { x: dirX, y: ym, class: 'fu-c', 'dominant-baseline': 'central' }, l.conv ? [sv('tspan', { class: 'fu-cb', text: l.conv.valor }), sv('tspan', { text: ' ' + l.conv.rotulo })] : [sv('tspan', { text: 'início do funil' })]),
+        faixa);
+    });
+    return sv('svg', { width: W, height: H, viewBox: '0 0 ' + W + ' ' + H, class: 'fu-svg', role: 'group', 'aria-label': 'Funil geral dos anúncios' }, g);
+  }, 270);
+  return h('div', { class: 'fu' }, [desenho, h('p', { class: 'fu-tot' }, [h('span', { text: 'Conversão total: ' }), h('b', { text: total.taxa }), h('span', { text: ' · ' + total.texto })])]);
 }
 var METRICA = { mensagem: 'mandaram mensagem', agendou: 'agendaram', naoAgendou: 'não agendaram', pagou: 'pagaram', atendido: 'foram atendidos' };
 function textoAgendou(l) {
