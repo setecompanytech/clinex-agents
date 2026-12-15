@@ -116,11 +116,12 @@ function fvFiltros() {
     temFiltro ? botao('Limpar', '', function () { FV.f = { de: '', ate: '', unidade: '', responsavel: '', q: '', estrelas: 0 }; perSalvar('pipelines', { id: 'tudo', cmp: perComparar('pipelines') }); FV.EXE = null; FV.REL = null; FV.LOG = null; fvRecarregarCards(); desenhar(true); }, 'x') : null
   ]);
 }
-/* datas do período: regra única, sem escolha (pedido de 14/12/2026). Convertidos pela conversão; o resto pela data do card.
-   Fica na mesma linha da última sincronização (barra mais compacta, pedido de 15/12/2026). */
+/* datas do período: regra única, sem escolha (decisão de 15/12/2026). Entrada e colunas finais pelo dia em que o card caiu nelas;
+   colunas de trabalho sempre. Fica na mesma linha da última sincronização (barra compacta). */
 function fvRegraDatas(D) {
-  var dataBase = D.funil.dimensao === 'agendamento' ? 'da falta' : D.funil.dimensao === 'lead' ? 'de entrada' : 'do orçamento';
-  return h('p', { class: 'fv-regra', title: 'O período da barra do topo vale assim em todas as colunas. Na coluna de convertido, o card aparece no dia em que foi convertido (a data "Conversão" do card), mesmo que o orçamento seja antigo. Nas outras colunas, Em aberto inclusive, vale a data ' + dataBase + ', que não muda quando o card é movido. A busca ignora o período.' }, [ico('calendar', 13), h('span', { text: 'Convertidos pela data da conversão · demais colunas pela data ' + dataBase })]);
+  var ent = D.funil.stages[0] ? D.funil.stages[0].label : 'entrada';
+  return h('p', { class: 'fv-regra', title: 'Como o período da barra do topo vale em cada coluna. ' + ent + ': o dia em que o card caiu no kanban. Colunas finais (convertido, descarte, sem retorno, perdido, recuperado): o dia em que o card foi movido para lá, mesmo que o orçamento seja antigo (a data "Conversão" do card). Colunas de trabalho (primeiro contato, nova tentativa, desconto, retorno personalizado, em negociação, agendado...): aparecem sempre, seja qual for o período. A busca ignora o período.' },
+    [ico('calendar', 13), h('span', { text: ent.charAt(0) + ent.slice(1).toLowerCase() + ' pela entrada no kanban · colunas finais pelo dia em que o card foi movido · colunas de trabalho mostram tudo' })]);
 }
 
 /* ---- kanban */

@@ -117,25 +117,23 @@ teste('validação das automações e da configuração de colunas', () => {
   const r = validarConfig(f, f.stages.filter((s) => s.id !== pc), est.atribuicoes, { [pc]: f.stages[2].id }); assert.deepEqual(r.mover, [[pc, f.stages[2].id]]);
   assert.equal(erroDe(() => validarConfig(f, [{ ...f.stages[0], label: ' ' }], est.atribuicoes, {})), 'config');
 });
-teste('período do kanban: convertidos pela data da conversão, o resto pela criação do orçamento', () => {
+teste('período do kanban: entrada e colunas finais pelo dia em que o card caiu nelas; colunas de trabalho sempre', () => {
   const est = novoEstado(); const f = funilDestino(est, 'orcamento', AGORA);
-  ingerir(est, f, [snap('topoDentro', '2026-11-01T12:00:00Z'), snap('topoFora', '2026-09-01T12:00:00Z'), snap('negFora', '2026-09-01T12:00:00Z'), snap('agFora', '2026-09-01T12:00:00Z'),
-    snap('convAntigoHoje', '2026-09-01T12:00:00Z'), snap('convNovoAntes', '2026-10-20T12:00:00Z'), snap('orgAntigoHoje', '2026-09-01T12:00:00Z')], em('2026-09-01'));
-  const g = (id: string) => est.atribuicoes.find((a) => a.cardId === id)!;
-  moverCard(g('negFora'), f, etapa(est, f.nome, 'EM NEGOCIAÇÃO'), AGORA); moverCard(g('agFora'), f, etapa(est, f.nome, 'AGENDADO'), AGORA);
-  // orçamentos de setembro convertidos em 02/11 (AGORA), um no ativo e outro no orgânico; orçamento de 20/10 convertido em 28/10
-  moverCard(g('convAntigoHoje'), f, etapa(est, f.nome, 'CONVERTIDO ATIVO'), AGORA);
-  moverCard(g('orgAntigoHoje'), f, etapa(est, f.nome, 'CONVERTIDO - ORGANICO'), AGORA);
-  moverCard(g('convNovoAntes'), f, etapa(est, f.nome, 'CONVERTIDO ATIVO'), em('2026-10-28'));
+  ingerir(est, f, [snap('topoFora', '2026-08-20T12:00:00Z'), snap('negAntigo', '2026-08-20T12:00:00Z'), snap('agAntigo', '2026-08-20T12:00:00Z'), snap('convAntigoHoje', '2026-08-20T12:00:00Z'),
+    snap('orgAntigoHoje', '2026-08-20T12:00:00Z'), snap('convAntes', '2026-08-20T12:00:00Z'), snap('descHoje', '2026-08-20T12:00:00Z'), snap('semRetAntes', '2026-08-20T12:00:00Z')], em('2026-09-01'));
+  ingerir(est, f, [snap('topoHoje', '2026-10-01T12:00:00Z')], AGORA); // orçamento antigo que caiu no kanban hoje
+  const g = (id: string) => est.atribuicoes.find((a) => a.cardId === id)!; const E = (l: string) => etapa(est, f.nome, l);
+  moverCard(g('negAntigo'), f, E('EM NEGOCIAÇÃO'), em('2026-09-03')); moverCard(g('agAntigo'), f, E('AGENDADO'), em('2026-09-05'));
+  moverCard(g('convAntigoHoje'), f, E('CONVERTIDO ATIVO'), AGORA); moverCard(g('orgAntigoHoje'), f, E('CONVERTIDO - ORGANICO'), AGORA);
+  moverCard(g('convAntes'), f, E('CONVERTIDO ATIVO'), em('2026-10-28')); moverCard(g('descHoje'), f, E('Descarte'), AGORA); moverCard(g('semRetAntes'), f, E('Sem retorno'), em('2026-09-10'));
   const ids = (p: { de?: string; ate?: string }) => recortar(f, est.atribuicoes, p).map((a) => a.cardId).sort();
-  assert.deepEqual(ids({ de: '2026-10-29', ate: '2026-11-02' }), ['convAntigoHoje', 'orgAntigoHoje', 'topoDentro'],
-    'Em aberto pela criação; convertido (ativo e orgânico) pela conversão, mesmo com orçamento antigo; convertido fora do período não aparece');
-  assert.deepEqual(ids({ de: '2026-11-02', ate: '2026-11-02' }), ['convAntigoHoje', 'orgAntigoHoje'], 'hoje: só quem converteu hoje e o que foi criado hoje');
-  assert.deepEqual(ids({ de: '2026-10-28', ate: '2026-10-28' }), ['convNovoAntes'], 'conversão de 28/10 entra em 28/10, não na criação');
-  assert.deepEqual(ids({ de: '2026-08-31', ate: '2026-09-02' }), ['agFora', 'negFora', 'topoFora'], 'as demais colunas seguem a criação; convertido não volta para a data do orçamento');
-  moverCard(g('agFora'), f, etapa(est, f.nome, 'Descarte'), AGORA);
-  assert.deepEqual(ids({ de: '2026-08-31', ate: '2026-09-02' }), ['agFora', 'negFora', 'topoFora'], 'descarte segue a criação: mover não tira o card do período');
-  assert.equal(ids({}).length, 7, 'sem período: todos');
+  assert.deepEqual(ids({ de: '2026-11-02', ate: '2026-11-02' }), ['agAntigo', 'convAntigoHoje', 'descHoje', 'negAntigo', 'orgAntigoHoje', 'topoHoje'],
+    'hoje: Em aberto que caiu hoje (orçamento antigo), quem foi convertido ou descartado hoje e as colunas de trabalho inteiras');
+  assert.deepEqual(ids({ de: '2026-10-28', ate: '2026-10-28' }), ['agAntigo', 'convAntes', 'negAntigo'], 'conversão de 28/10 entra em 28/10');
+  assert.deepEqual(ids({ de: '2026-08-31', ate: '2026-09-02' }), ['agAntigo', 'negAntigo', 'topoFora'], 'Em aberto pela entrada no kanban; finais não voltam para a entrada nem para o orçamento');
+  assert.deepEqual(ids({ de: '2026-09-10', ate: '2026-09-10' }), ['agAntigo', 'negAntigo', 'semRetAntes'], 'Sem retorno pelo dia em que foi movido');
+  assert.equal(ids({ de: '2026-01-01', ate: '2026-01-31' }).length, 2, 'período sem nada: só as colunas de trabalho');
+  assert.equal(ids({}).length, 9, 'sem período: todos');
 });
 teste('valor negociado substitui o valor; estrelas por faixa de valor; cadência estourada', () => {
   const est = novoEstado(); const f = funilDestino(est, 'orcamento', AGORA); ingerir(est, f, [snap('a', undefined, 500)], em('2026-10-28'));

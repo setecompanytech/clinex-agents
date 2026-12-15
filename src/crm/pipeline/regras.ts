@@ -126,22 +126,26 @@ export function entradaEmClasse(a: Atribuicao, f: Funil, fn: (c: Classe) => bool
 }
 
 /**
- * A data que o período do kanban olha em cada card. Regra ÚNICA (pedido de 14/12/2026: acabaram as opções Criação/Agendamento/
- * Conversão e o recorte V1/V2):
- * - colunas de CONVERTIDO (ativo e orgânico): o dia da conversão, isto é, o dia em que o card entrou na coluna (a mesma data que
- *   o card mostra em "Conversão"). Orçamento de novembro convertido hoje aparece em Convertido ativo no filtro de hoje;
- * - todas as outras colunas, Em aberto inclusive: o dia em que o orçamento foi criado. Mover o card entre elas não o tira do
- *   período, porque essa data não muda (pedido da clínica de 05/12).
+ * A data que o período do kanban olha em cada card. Regra ÚNICA, sem opções (decisão do usuário em 15/12/2026; substitui a de 14/12,
+ * que usava a criação do orçamento em quase todas as colunas):
+ * - coluna de ENTRADA (a 1ª do funil: EM ABERTO, No-show): o dia em que o card caiu nela, isto é, quando entrou no kanban;
+ * - colunas FINAIS (convertido ativo e orgânico, recuperado, descarte, sem retorno, perdido): o dia em que o card foi movido para lá
+ *   (a mesma data do selo "Conversão" do card e do Mapa de conversão). Orçamento antigo convertido hoje aparece no filtro de hoje;
+ * - colunas de TRABALHO (primeiro contato, nova tentativa, desconto, retorno personalizado, em negociação, agendado, retomada...):
+ *   sem data. Aparecem sempre, seja qual for o período: são a fila de trabalho da equipe.
+ * Devolve null quando a coluna não tem filtro de data.
  */
-export function diaDoPeriodo(a: Atribuicao, f: Funil): string | undefined {
+export function diaDoPeriodo(a: Atribuicao, f: Funil): string | null {
   const e = etapaDe(f, a.stageId);
-  if (e && ehGanho(classeDaEtapa(e.label))) return diaBRT(a.enteredAt);
-  return a.ultimoSnapshot.criadoEm ? diaBRT(a.ultimoSnapshot.criadoEm) : undefined;
+  if (!e) return null;
+  const c = classeDaEtapa(e.label);
+  if (e.id === topo(f)?.id || ehGanho(c) || c === 'perda' || c === 'recuperado') return diaBRT(a.enteredAt);
+  return null;
 }
 
 export function recortar(f: Funil, atribs: Atribuicao[], p: Periodo): Atribuicao[] {
   if (!p.de && !p.ate) return atribs;
-  return atribs.filter((a) => dentro(diaDoPeriodo(a, f), p));
+  return atribs.filter((a) => { const d = diaDoPeriodo(a, f); return d === null || dentro(d, p); });
 }
 
 /** Cards exibíveis: sem os removidos. O snapshot exibido é o congelado (só `status` é atualizado depois). */

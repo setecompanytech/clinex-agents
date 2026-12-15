@@ -182,7 +182,7 @@ pipelines.get('/:id/cards', (req, res) => {
   const f = achar(req.params.id); const agora = new Date();
   { const s = alinharCardsELeads(estado, agora); if (s.leads + s.cards) salvar(); } // as colunas já saem iguais ao Fluxo
   const q = req.query as Record<string, string | undefined>;
-  // período com regra única (convertidos pela data da conversão, o resto pela criação do orçamento; ver diaDoPeriodo): ?por= e
+  // período com regra única (entrada e colunas finais pelo dia em que o card caiu nelas, colunas de trabalho sempre; ver diaDoPeriodo): ?por= e
   // ?modo= de telas antigas são ignorados. Quem busca um paciente quer encontrá-lo: com texto na busca, o período não esconde ninguém
   const periodo = q.q?.trim() ? {} : { de: /^\d{4}-\d{2}-\d{2}$/.test(q.de ?? '') ? q.de : undefined, ate: /^\d{4}-\d{2}-\d{2}$/.test(q.ate ?? '') ? q.ate : undefined };
   let lista = recortar(f, visiveis(f, P().atribuicoes), periodo);
