@@ -467,7 +467,7 @@ await teste('base antiga: paciente que voltou depois de fechar outro orçamento 
   antigo(e2, 'EM CONVERSA', '91988880020', 6);
   assert.equal((await rodarDisparoAuto(e2, MANHA, { conferirAntigo: LIVRE })).enviados, 0, 'outro em negociação: não recebe');
 });
-await teste('base antiga: depois da primeira mensagem a IA não manda nova tentativa nem desconto', async () => {
+await teste('base antiga: depois da primeira mensagem a IA não manda mais nada; a cadência parada descarta sem mensagem', async () => {
   pedidos.length = 0; const e = novo(); ligarBase(e); const l = antigo(e, 'ANA', '91988880015', 12);
   assert.equal((await rodarDisparoAuto(e, MANHA, { conferirAntigo: LIVRE })).enviados, 1);
   const { automatizar } = await import('../src/crm/motor.js');
@@ -475,7 +475,9 @@ await teste('base antiga: depois da primeira mensagem a IA não manda nova tenta
     const dia = somaDias(HOJE, d); automatizar(l, em(dia, '09:00'));
     for (const h of ['09:00', '12:00', '17:00']) assert.equal((await rodarDisparoAuto(e, em(dia, h), { conferirAntigo: LIVRE })).enviados, 0, 'dia +' + d);
   }
-  assert.equal(envios().length, 1); assert.notEqual(l.status, 'descarte');
+  // 15/12/2026: sem ninguém decidir, a cadência parada leva para Sem retorno e depois descarta (motivo Sem retorno), sem nenhuma mensagem nova
+  assert.equal(envios().length, 1); assert.equal(l.status, 'descarte'); assert.equal(l.descarte?.motivo, 'Sem retorno');
+  assert.ok(l.eventos.some((x) => /Cadência parada/.test(x.texto)));
 });
 await teste('no-show que chegou um dia depois ainda recebe o convite; com 2 dias, remarcado ou sem conferência, não', async () => {
   const falta = (e: Estado, tel: string, dias: number) => { const l = lead(e, 'FALTOU', tel, {}, somaDias(HOJE, -dias)); l.fonte = 'noshow'; l.status = 'negociacao'; l.noShow = true; l.statusDesde = somaDias(HOJE, 1 - dias); l.faseId = `negociacao:${l.statusDesde}:1`; l.pulados = ['orcamento']; l.cardId = 'ns1';

@@ -401,8 +401,11 @@ export function aplicar(lead: Lead, a: Acao, agora: Date): void {
 
 /** Aplica o que o guia faz sozinho com o passar dos dias. Idempotente. Devolve quantas mudanças fez. */
 /** Parâmetros das duas automações do próprio guia (editáveis na tela de automações). Padrão = o guia. */
-export type CfgAuto = { semResposta: { ativa: boolean; dia: number }; descarteD8: { ativa: boolean; dias: number } };
-export const CFG_PADRAO: CfgAuto = { semResposta: { ativa: true, dia: 3 }, descarteD8: { ativa: true, dias: 1 } };
+export type CfgAuto = { semResposta: { ativa: boolean; dia: number }; descarteD8: { ativa: boolean; dias: number }; cadenciaParada?: { ativa: boolean; dias: number } };
+export const CFG_PADRAO: CfgAuto = { semResposta: { ativa: true, dia: 3 }, descarteD8: { ativa: true, dias: 1 }, cadenciaParada: { ativa: true, dias: 3 } };
+/** Ordem dos passos da fase Sem retorno (colunas Nova tentativa, Desconto e Sem retorno do funil de Orçamentos). */
+const ORDEM_SR = ['tentativa', 'desconto', 'encerramento'] as const;
+const fmtDia = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
 
 export function automatizar(lead: Lead, agora: Date, cfg: CfgAuto = CFG_PADRAO): number {
   const hoje = hojeDe(agora);
@@ -428,6 +431,31 @@ export function automatizar(lead: Lead, agora: Date, cfg: CfgAuto = CFG_PADRAO):
       lead.descarte = { motivo: 'Sem retorno', quando: somaDias(dia, cfg.descarteD8.dias), auto: true, de };
       evento(lead, agora, { tipo: 'descarte', auto: true, texto: 'D8 sem resposta ao encerramento: descartado automaticamente. Motivo: Sem retorno.' });
       mudou++;
+    }
+  }
+  // Cadência parada (pedido de 15/12/2026): a IA não manda passo atrasado ("só uma pessoa decide") e, sem ninguém decidir, o lead
+  // ficava para sempre na Nova tentativa (276 cards em 15/12). Passo da Nova tentativa ou do Desconto vencido há N dias, sem resposta
+  // à última mensagem e sem nenhum movimento nesse tempo -> segue para Sem retorno: o encerramento (msg 4) vence no mesmo dia e a IA
+  // manda; sem resposta, o D8 descarta no dia seguinte. Se o encerramento também ficou N dias vencido sem sair (base antiga, IA
+  // barrada), descarta com o motivo "Sem retorno", sem mensagem. A mensagem atrasada (nova tentativa, desconto) nunca é enviada.
+  // Só das 8h às 17h: assim o encerramento vence num horário em que a IA ainda envia no mesmo dia.
+  const cp = cfg.cadenciaParada ?? CFG_PADRAO.cadenciaParada!;
+  if (cp.ativa && lead.status === 'sem_retorno') {
+    const px = proximoPasso(lead, hoje), h = horaDe(agora).h;
+    const ult = ultimoMovimentoDoLead(lead), quieto = !ult || diffDias(diaDoInstante(new Date(ult).toISOString()), hoje) >= cp.dias;
+    const ultimaFala = [...lead.eventos].reverse().find((e) => e.tipo === 'contato' || e.tipo === 'resposta');
+    if (px && px.situacao === 'atrasada' && px.atraso >= cp.dias && quieto && ultimaFala?.tipo !== 'resposta' && h >= 8 && h < 17) {
+      if (px.passo.id === 'tentativa' || px.passo.id === 'desconto') {
+        entrar(lead, 'sem_retorno', hoje, { pulados: ['tentativa', 'desconto'] });
+        evento(lead, agora, { tipo: 'automacao', auto: true, texto: `Cadência parada: ${px.passo.rotulo} vencida desde ${fmtDia(px.vence)}, sem resposta. Seguiu para Sem retorno: o encerramento vence hoje.` });
+        mudou++;
+      } else if (px.passo.id === 'encerramento') {
+        const de = lead.status;
+        entrar(lead, 'descarte', hoje);
+        lead.descarte = { motivo: 'Sem retorno', quando: hoje, auto: true, de };
+        evento(lead, agora, { tipo: 'descarte', auto: true, texto: `Cadência parada: o encerramento venceu em ${fmtDia(px.vence)} e não saiu, sem resposta. Descartado automaticamente. Motivo: Sem retorno.` });
+        mudou++;
+      }
     }
   }
   return mudou;
@@ -579,7 +607,15 @@ export function acompanharCardTrabalho(lead: Lead, item: string, agora: Date, et
   const hoje = hojeDe(agora);
   if (itemDoLead(lead, hoje) === item) return false;
   const alvo: Status = item === 'aberto' || item === 'primeiro' ? 'aberto' : 'sem_retorno';
-  if (lead.status !== alvo) { entrar(lead, alvo, hoje, item === 'semretorno' ? { pulados: ['tentativa', 'desconto'] } : {}); lead.descarte = undefined; }
+  // passo da coluna na fase Sem retorno: os anteriores ficam pulados e ele vence hoje (Desconto pula a nova tentativa; Sem retorno pula as duas)
+  const iAlvo = ORDEM_SR.indexOf((item === 'semretorno' ? 'encerramento' : item) as (typeof ORDEM_SR)[number]);
+  if (lead.status !== alvo) { entrar(lead, alvo, hoje, alvo === 'sem_retorno' && iAlvo > 0 ? { pulados: ORDEM_SR.slice(0, iAlvo) } : {}); lead.descarte = undefined; }
+  else if (alvo === 'sem_retorno' && iAlvo > 0) {
+    // já em Sem retorno e o card foi ARRASTADO PARA FRENTE (ex.: Nova tentativa -> Sem retorno): a cadência da IA acompanha, senão
+    // ela seguia esperando o passo antigo, vencido, e nunca mandava o da coluna (pedido de 15/12/2026). Para trás, nada muda.
+    const px = proximoPasso(lead, hoje), iAtual = px ? ORDEM_SR.indexOf(px.passo.id as (typeof ORDEM_SR)[number]) : -1;
+    if (iAtual >= 0 && iAlvo > iAtual && !passoFeito(lead, passoPorId(ORDEM_SR[iAlvo]))) entrar(lead, 'sem_retorno', hoje, { pulados: ORDEM_SR.slice(0, iAlvo) });
+  }
   lead.itemForcado = { item, em: agora.toISOString() };
   evento(lead, agora, { tipo: 'automacao', auto: true, texto: `Acompanhou o funil de Orçamentos: o card foi para "${etapa}".`, ...(por ? { atendente: por } : {}) });
   return true;

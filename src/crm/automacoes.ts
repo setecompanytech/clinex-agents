@@ -57,6 +57,7 @@ export function cfgDeRegras(regras: Regra[]): CfgAuto {
   return {
     semResposta: { ativa: a ? a.ativa : true, dia: a && a.gatilho.tipo === 'builtin_sem_resposta' ? a.gatilho.dia : CFG_PADRAO.semResposta.dia },
     descarteD8: { ativa: b ? b.ativa : true, dias: b && b.gatilho.tipo === 'builtin_descarte' ? b.gatilho.dias : CFG_PADRAO.descarteD8.dias },
+    cadenciaParada: CFG_PADRAO.cadenciaParada, // regra do guia sem tela própria (15/12): passo vencido há 3 dias segue a cadência
   };
 }
 
