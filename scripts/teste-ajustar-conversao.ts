@@ -81,4 +81,15 @@ teste('recusa: antes do orçamento, antes de um movimento intermediário, no fut
   assert.equal(codigo(() => planejarAjuste(c.e, uuid(1), '12/05/2026', AGORA)), 'dados', 'formato');
   assert.equal(codigo(() => planejarAjuste(c.e, uuid(1), '2026-12-05', AGORA)), null, 'depois do 04/12 pode');
 });
+teste('mesmo dia de um movimento anterior, mas numa hora antes dele: a conversão fica 1 minuto depois, no mesmo dia', () => {
+  const c = cenario();
+  moverCard(c.card(), c.f, c.etapa(/negocia/), new Date('2026-11-28T16:40:00-03:00'), { por: 'Vanuza', manual: true });
+  moverCard(c.card(), c.f, c.ativo, new Date('2026-12-06T09:10:00-03:00'), { por: 'Vanuza', manual: true });
+  alinharCardsELeads(c.e, new Date('2026-12-06T09:11:00-03:00'));
+  const p = planejarAjuste(c.e, uuid(1), '2026-11-28', AGORA);
+  assert.equal(p.novo.toISOString(), new Date('2026-11-28T16:41:00-03:00').toISOString());
+  aplicarAjuste(c.e, p, 'Acesso mestre', '', AGORA);
+  assert.equal(diaBRT(c.card().enteredAt), '2026-11-28'); assert.equal(c.lead().statusDesde, '2026-11-28');
+  assert.equal(codigo(() => planejarAjuste(c.e, uuid(1), '2026-11-27', AGORA)), 'ordem', 'dia anterior ao movimento continua recusado');
+});
 console.log(`\n${ok} testes ok`);

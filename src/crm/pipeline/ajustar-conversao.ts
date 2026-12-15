@@ -25,11 +25,13 @@ export function planejarAjuste(e: Estado, cardId: string, dia: string, agora: Da
   if (!achado?.f) throw new FunilError('card', `O card ${cardId} não está numa coluna de conversão.`);
   const { a, f } = achado; const h = a.historico, idx = h.length - 1;
   if (idx < 0 || (h[idx].stageId ?? (h[idx] as { para?: string }).para) !== a.stageId) throw new FunilError('historico', `O histórico do card ${cardId} não termina na coluna atual.`);
-  const novo = instante(dia, h[idx].em);
+  let novo = instante(dia, h[idx].em);
   const criado = a.ultimoSnapshot.criadoEm || a.originSnapshot.criadoEm;
   if (novo > agora) throw new FunilError('dados', `${a.ultimoSnapshot.paciente}: a nova data é no futuro.`);
   if (criado && dia < diaBRT(criado)) throw new FunilError('ordem', `${a.ultimoSnapshot.paciente}: o orçamento é de ${diaBRT(criado)}, a conversão não pode ficar antes.`);
   let entrada: Date | undefined;
+  // mesmo dia do movimento anterior, só que numa hora antes dele: a conversão fica 1 minuto depois (continua no dia pedido)
+  if (idx > 0 && novo.getTime() <= Date.parse(h[idx - 1].em) && idx - 1 !== 0 && diaBRT(h[idx - 1].em) === dia && diaBRT(new Date(Date.parse(h[idx - 1].em) + 60_000)) === dia) novo = new Date(Date.parse(h[idx - 1].em) + 60_000);
   if (idx > 0 && novo.getTime() <= Date.parse(h[idx - 1].em)) {
     if (idx - 1 !== 0) throw new FunilError('ordem', `${a.ultimoSnapshot.paciente}: o card foi movido em ${diaBRT(h[idx - 1].em)} antes de converter; a conversão não pode ficar antes disso.`);
     entrada = new Date(Math.max(novo.getTime() - 60_000, criado ? Date.parse(criado) : 0));
