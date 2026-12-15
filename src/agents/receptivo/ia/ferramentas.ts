@@ -42,6 +42,8 @@ export type MemoriaIA = {
   cadastroPendente?: { id: string; nome: string; em: number }; // cadastro parecido (mesmo nascimento) esperando o paciente dizer se é ele (em = tamanho do texto do paciente na pergunta)
   cadastrosRecusados?: string[]; // cadastros parecidos que o paciente disse que NÃO são dele
   anuncioVisto?: boolean; // já conferiu se a conversa veio de anúncio (uma vez por atendimento)
+  anteriorVisto?: boolean; // já leu os atendimentos anteriores do número (uma vez por atendimento; caso real 15/12/2026)
+  anterior?: string; // transcrição curta do(s) atendimento(s) anterior(es) das últimas 36 h, para continuar de onde parou
   combosOferecidos?: { combo: string; total: string; economia: string }[]; // combos já citados (o valor deles é dado real) // serviços cujos combos já foram consultados (a sugestão é feita uma vez só)
 };
 export const memoriaNova = (): MemoriaIA => ({ v: 1, servicos: {}, slots: {}, proxSlot: 1, agendados: [] });
@@ -59,6 +61,7 @@ export type Contexto = {
   ultimaDoPaciente?: string; // a última mensagem do paciente (sem acento, minúscula)
   conversaTexto?: string; // a conversa recente inteira, dos dois lados (sem acento, minúscula)
   textoPaciente?: string; // só o que o paciente escreveu na conversa recente (sem acento, minúscula)
+  textoPacienteAnterior?: string; // o que ele escreveu no atendimento anterior (retomada, 15/12/2026): vale só para unidade e consulta nova/retorno
   respondeuTipo?: boolean; // a Amanda já perguntou "consulta nova ou retorno?" na conversa (com ou sem ferramenta) e o paciente escreveu depois
   pedidoOrcamento?: boolean; // o paciente pediu ORÇAMENTO: regra da clínica, vai para o atendimento principal (a IA não monta)
   lerPedidos?: () => Promise<(PedidoLido | null)[]>; // TODAS as imagens recentes do paciente, cada uma lida como pedido médico (álbum de fotos)
@@ -183,9 +186,11 @@ async function resumoServico(sv: Servico, c: Contexto, chave = sv.id) {
   };
 }
 
+/** O que o paciente escreveu, com o atendimento anterior antes (retomada): para unidade e consulta nova/retorno, o que ele já respondeu lá vale. */
+const comAnterior = (c: Contexto) => [c.textoPacienteAnterior, c.textoPaciente].filter(Boolean).join('\n');
 /** Unidade que o paciente escolheu (a última citada por ele), em forma normalizada: 'guama' | 'telegraf'. */
 function unidadeEscolhida(c: Contexto): 'guama' | 'telegraf' | undefined {
-  const t = c.textoPaciente ?? '';
+  const t = comAnterior(c);
   const g = t.lastIndexOf('guama'), tg = t.lastIndexOf('telegraf');
   if (g < 0 && tg < 0) return undefined;
   return g > tg ? 'guama' : 'telegraf';
@@ -246,7 +251,7 @@ export const ehConsultaAvulsa = (sv: Servico, mem: MemoriaIA, id = sv.id) => sv.
  * Com `marcar`, registra que a pergunta está sendo feita agora.
  */
 function tipoDaConsulta(sv: Servico, c: Contexto, marcar: boolean): 'nova' | 'retorno' | undefined {
-  const doPaciente = c.textoPaciente ?? '';
+  const doPaciente = comAnterior(c);
   // o paciente falou em retorno (e não "não é retorno"): é retorno, diga o modelo o que disser
   const disseRetorno = /\bretorno\b|\bretornar\b/.test(doPaciente.replace(/nao (e|eh|sou de|quero) (um |o )?retorno/g, ''));
   // disse que é nova (expressões completas: "o primeiro"/"a primeira" sozinhos são a escolha de uma opção, não "primeira vez")
@@ -435,7 +440,7 @@ const SEM_CADASTRO = 'Paciente novo (não achei cadastro com esse nome, nascimen
 const SEM_CADASTRO_RETORNO = 'Se nome, nascimento e telefone não acharem o cadastro: quem pede RETORNO já é paciente e o cadastro pode estar com outro telefone. Peça o CPF para localizar o cadastro ("Pra eu localizar seu cadastro, pode me passar seu CPF?") e chame buscar_paciente com o cpf; sem o CPF à mão, peça o telefone que ela usa no cadastro (buscar_paciente com nome, nascimento e esse telefone). NÃO cadastre de novo. Só se nem assim aparecer, explique com delicadeza que não localizou e passe para a equipe conferir (transferir_para_humano com o nome, o nascimento e o que ela pediu).';
 /** A conversa é de RETORNO (o paciente pediu retorno ou a consulta já foi marcada como retorno). */
 /** O paciente já disse a unidade (ou respondeu depois de a Amanda perguntar Guamá/Telégrafo)? Regra da clínica (24/11/2026): sem a unidade não se consulta agenda. */
-const disseUnidade = (c: Contexto) => /guama|telegraf/.test(c.textoPaciente ?? '') || (/guama/.test(c.conversaTexto ?? '') && /telegraf/.test(c.conversaTexto ?? '') && /unidade/.test(c.conversaTexto ?? ''));
+const disseUnidade = (c: Contexto) => /guama|telegraf/.test(comAnterior(c)) || (/guama/.test(c.conversaTexto ?? '') && /telegraf/.test(c.conversaTexto ?? '') && /unidade/.test(c.conversaTexto ?? ''));
 const pedindoRetorno = (c: Contexto) => Object.values(c.mem.tipoConsulta ?? {}).includes('retorno') || /\bretorno\b|\bretornar\b/.test((c.textoPaciente ?? '').replace(/nao (e|eh|sou de|quero) (um |o )?retorno/g, ''));
 
 /**

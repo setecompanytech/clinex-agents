@@ -4,7 +4,7 @@
  */
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
-import type { InovstarMessage } from '../src/integrations/inovstar.js';
+import type { AtendimentoAnterior, InovstarMessage } from '../src/integrations/inovstar.js';
 import { atenderComIA } from '../src/agents/receptivo/ia/atender.js';
 import type { MemoriaIA } from '../src/agents/receptivo/ia/ferramentas.js';
 import { cadastroExistente, fonteClinilink } from '../src/agents/receptivo/script/clinilinkFonte.js';
@@ -49,6 +49,9 @@ const CASOS: Record<string, string[]> = {
   adEndoInf: ['[ad:Endocrinologista infantil por R$250]', 'Oi, quero informações'],
   adGineco: ['[ad:Ginecologista por R$100]', 'Olá! Tenho interesse e queria mais informações, por favor.', '3', 'Maria Clara Souza 12/03/1990, pode ser esse número'],
   adCheck: ['[ad:Check-up 10 exames por R$60]', 'Olá! Tenho interesse e queria mais informações, por favor.'],
+  // caso real 15/12: de manhã escolheu o Check-up 10 no Guamá (sábado, 2 de janeiro), a equipe finalizou sem os dados; à noite mandou os
+  // dados num atendimento NOVO e a Amanda recomeçou ("Boa noite! Temos duas unidades..."). Agora lê o anterior e segue para o cadastro.
+  retomada: ['[anterior]', 'Pra seguir, preciso dos dados do paciente:\n• Nome: Carlos Henrique Souza\n• Data de nascimento: 15/03/1985\n• número telefone: 91988887777', 'sim, tudo certo', 'masculino', 'na recepção'],
   adStatus: ['[ad:Anúncio no Status]', 'oi'],
   adRetorno: ['[ad:Urologista por R$150]', 'quero marcar meu retorno com o urologista'],
   checkTele: ['Telégrafo [veio do anúncio Check-up 10 exames por R$60]', 'quero fazer o check-up 10'],
@@ -123,7 +126,29 @@ const CASOS: Record<string, string[]> = {
   examesSemPar: ['Quero agendar exames no Guamá', 'Hemograma\nexame de sangue completo\nplaquetas\nHBsAg'],
 };
 
+/** atendimento anterior do caso real de 15/12 (finalizado pela equipe sem os dados) */
+function anteriorCheckup(): AtendimentoAnterior[] {
+  const h0 = Date.now() - 11 * 3600_000, at = (min: number) => new Date(h0 + min * 60_000).toISOString();
+  const m = (min: number, direction: 'in' | 'out', text: string) => ({ _id: `ant${min}${direction}`, direction, type: 'text', text, createdAt: at(min) }) as unknown as InovstarMessage;
+  return [{ id: 'anterior1', protocolo: '261215083560', status: 'closed', criado: at(0), fechado: at(335), messages: [
+    m(0, 'in', 'Olá! Quero agendar o Check-up 10 exames por R$60.'),
+    m(1, 'out', `${TITULO}\nBom dia! Sou a Amanda, da Clinex.`),
+    m(1, 'out', 'O Check-up 10 exames custa *R$ 60,00* e inclui: Hemograma completo, Glicemia em jejum, Colesterol total e frações, Triglicerídeos, Ácido úrico, Urina rotina e Parasitológico de fezes.'),
+    m(39, 'in', 'Pode marcar pra 2 de janeiro'),
+    m(39, 'out', `${TITULO}\nNo dia 2 de janeiro (sábado), tenho estes horários para o Check-up 10 exames:`),
+    m(39, 'out', '*Guamá*\n1. Sábado, 2 de janeiro, manhã, a partir das 8h'),
+    m(39, 'out', '*Telégrafo*\n2. Sábado, 2 de janeiro, manhã, a partir das 7h'),
+    m(40, 'in', 'No Guamá'),
+    m(40, 'out', `${TITULO}\nPerfeito! No *Guamá*, o horário disponível é: 1. Sábado, 2 de janeiro, manhã, a partir das 8h`),
+    m(40, 'out', 'Pra seguir, preciso dos dados do paciente:\n• Nome completo\n• Data de nascimento\n• Pode ser este número como telefone de contato?'),
+    m(77, 'out', '*_Karla:_* No aguardo dos seus dados'),
+    m(334, 'out', '*_Karla:_* Espero ter ajudado a resolver sua solicitação. Pela falta de retorno terei que finalizar nossa conversa.'),
+  ] }];
+}
+
 async function rodar(nome: string, falas: string[]) {
+  const comAnterior = falas[0] === '[anterior]';
+  if (comAnterior) falas = falas.slice(1);
   const adM = falas[0]?.match(/^\[ad:(.+)\]$/);
   const anuncio = adM ? { titulo: adM[1] } : null;
   if (adM) falas = falas.slice(1);
@@ -135,7 +160,7 @@ async function rodar(nome: string, falas: string[]) {
     history.push({ _id: `in${history.length}`, direction: 'in', type: fala === '[imagem]' || fala.startsWith('[foto:') ? 'image' : 'text', text: fala === '[imagem]' || fala.startsWith('[foto:') ? null : fala, createdAt: new Date(t += 20_000).toISOString() } as any);
     console.log(`\n👤 ${fala.replace(/\n/g, ' | ')}`);
     const t0 = Date.now();
-    const r = await atenderComIA({ history, titulos: ['Amanda S. (Clinex):'], telefone: '5591988887777', nomeContato: process.env.CONTATO ?? 'Teste', fonte, memoria: mem, anuncio, lerPedidos: async () => Promise.all(falas.filter((x) => x.startsWith('[foto:')).map((x) => import('../src/lib/pedidoMedico.js').then((m) => m.analisarPedidoMedico(require('node:fs').readFileSync(x.slice(6, -1)), 'image/jpeg')))), lerComprovante: async () => ({ tipo: 'comprovante', valor: 90, destinatario: 'CLINICA CLINEX', chave: 'clinicaclinex@gmail.com', status: 'concluido' }) as any });
+    const r = await atenderComIA({ history, titulos: ['Amanda S. (Clinex):'], telefone: '5591988887777', nomeContato: process.env.CONTATO ?? 'Teste', fonte, memoria: mem, anuncio, buscarAnteriores: comAnterior ? async () => anteriorCheckup() : undefined, lerPedidos: async () => Promise.all(falas.filter((x) => x.startsWith('[foto:')).map((x) => import('../src/lib/pedidoMedico.js').then((m) => m.analisarPedidoMedico(require('node:fs').readFileSync(x.slice(6, -1)), 'image/jpeg')))), lerComprovante: async () => ({ tipo: 'comprovante', valor: 90, destinatario: 'CLINICA CLINEX', chave: 'clinicaclinex@gmail.com', status: 'concluido' }) as any });
     if (!r) { console.log('   (sem resposta)'); continue; }
     mem = r.mem;
     console.log(`🤖 [${r.resposta.modelo} ${((Date.now() - t0) / 1000).toFixed(1)}s | ${r.resposta.ferramentas.map((f) => `${f.nome}(${f.ms}ms)`).join(', ') || 'sem ferramenta'}]${r.handoff ? ` [TRANSFERE: ${r.handoff.motivo}]` : ''}${r.encerrar ? ' [ENCERRA]' : ''}`);

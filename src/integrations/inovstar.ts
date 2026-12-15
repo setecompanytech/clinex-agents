@@ -95,20 +95,44 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   return res.json() as Promise<T>;
 }
 
-/** Últimas mensagens do atendimento, em ordem cronológica.
- * A resposta real difere da doc: `id` (não `_id`), `timestamp` (não `createdAt`) e `text` pode vir como `{ text }`. */
-export async function getHistory(attendanceId: string, limit = 30, completo = false) {
-  // completo: a versão resumida (lightweight) NÃO traz o adReferral (anúncio) nem o contato das mensagens
-  const q = new URLSearchParams({ limit: String(limit), ...(completo ? {} : { lightweight: 'true' }) });
-  const r = await request<{ data: { messages: any[]; attendance?: { status?: string } } }>('GET', `/attendance/${attendanceId}/history?${q}`);
-  const messages: InovstarMessage[] = r.data.messages.map((m) => ({
+/** A resposta real difere da doc: `id` (não `_id`), `timestamp` (não `createdAt`) e `text` pode vir como `{ text }` ou `{ body }`. */
+function normalizarMensagem(m: any): InovstarMessage {
+  return {
     ...m,
     _id: String(m.id ?? m._id),
     // mensagem recebida: { text }; mensagem ENVIADA: { body }. Ler só `.text` deixava as mensagens da Amanda sem texto.
     text: typeof m.text === 'object' && m.text ? (m.text.text ?? m.text.body ?? null) : (m.text ?? null),
     createdAt: m.timestamp ?? m.createdAt ?? m.waTimestamp,
     isWhisper: m.isWhisper ?? m.isPrivate,
-  }));
+  };
+}
+
+export type AtendimentoAnterior = { id: string; protocolo?: string; status?: string; criado: string; fechado?: string; messages: InovstarMessage[] };
+/**
+ * Atendimentos ANTERIORES do mesmo número nas últimas `horas`, o mais recente primeiro (caso real 15/12/2026: o paciente escolheu o
+ * horário de manhã, a equipe finalizou por falta de retorno e à noite ele mandou os dados num atendimento NOVO; a Amanda só lia o
+ * atendimento atual e recomeçou do zero). Só as mensagens dentro da janela.
+ */
+export async function atendimentosAnteriores(numero: string, atualId: string, horas = 36): Promise<AtendimentoAnterior[]> {
+  const n = numero.replace(/\D/g, '');
+  const desde = Date.now() - horas * 3600_000;
+  const dia = new Intl.DateTimeFormat('en-CA', { timeZone: env.timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(desde));
+  const r = await request<{ data?: { attendances?: any[] } }>('GET', `/attendance/number/${n}/full-history?dateFrom=${dia}&limit=5&messagesLimit=50&status=all`);
+  return (r.data?.attendances ?? [])
+    .filter((a) => String(a.id ?? a._id) !== atualId)
+    .map((a) => ({ id: String(a.id ?? a._id), protocolo: a.protocol, status: a.status, criado: a.createdAt, fechado: a.closedAt ?? undefined,
+      messages: (a.messages ?? []).map(normalizarMensagem).filter((m: InovstarMessage) => +new Date(m.createdAt) >= desde).sort((x: InovstarMessage, y: InovstarMessage) => +new Date(x.createdAt) - +new Date(y.createdAt)) }))
+    .filter((a) => a.messages.length)
+    .sort((a, b) => +new Date(b.criado) - +new Date(a.criado));
+}
+
+/** Últimas mensagens do atendimento, em ordem cronológica.
+ * A resposta real difere da doc: `id` (não `_id`), `timestamp` (não `createdAt`) e `text` pode vir como `{ text }`. */
+export async function getHistory(attendanceId: string, limit = 30, completo = false) {
+  // completo: a versão resumida (lightweight) NÃO traz o adReferral (anúncio) nem o contato das mensagens
+  const q = new URLSearchParams({ limit: String(limit), ...(completo ? {} : { lightweight: 'true' }) });
+  const r = await request<{ data: { messages: any[]; attendance?: { status?: string } } }>('GET', `/attendance/${attendanceId}/history?${q}`);
+  const messages: InovstarMessage[] = r.data.messages.map(normalizarMensagem);
   messages.sort((a, b) => +new Date(a.createdAt) - +new Date(b.createdAt));
   // status do atendimento: 'pending' = na fila (sem dono; é assim que a Amanda atende), 'open' = alguém da equipe assumiu, 'closed'/'survey' = finalizado
   return { messages, status: r.data.attendance?.status as string | undefined };

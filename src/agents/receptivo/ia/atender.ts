@@ -6,7 +6,7 @@ import type { Comprovante } from '../../../lib/comprovante.js';
 import type { PedidoLido } from '../../../lib/pedidoMedico.js';
 import { env } from '../../../lib/env.js';
 import { feriadoEm, proximosFeriados } from '../../../lib/feriados.js';
-import { describe, ehReacao, textoRoteiro, type InovstarMessage } from '../../../integrations/inovstar.js';
+import { describe, ehReacao, textoRoteiro, type AtendimentoAnterior, type InovstarMessage } from '../../../integrations/inovstar.js';
 import type { Fonte } from '../script/catalog.js';
 import { unidadesDaClinica } from '../script/clinilinkFonte.js';
 import { pensar, somarUso, type Msg, type Resposta } from './cerebro.js';
@@ -73,7 +73,8 @@ export function conversaParaModelo(history: InovstarMessage[], titulos: string[]
       txt = describe(m);
       if (txt) {
         const daAmanda = titulos.some((t) => txt!.includes(t));
-        txt = txt.replace(/^\*[^*\n]+\*\s*/, '');
+        // tira só a ASSINATURA ("*Amanda:*", "*_Karla:_*"); "*Guamá*" no começo da lista de horários é a unidade e fica (15/12/2026)
+        txt = txt.replace(/^\*_?[^*\n]{1,60}:_?\*\s*/, '');
         if (!daAmanda) txt = `[mensagem da equipe/automação da clínica] ${txt}`;
       }
     }
@@ -85,6 +86,19 @@ export function conversaParaModelo(history: InovstarMessage[], titulos: string[]
   }
   while (out[0]?.role === 'assistant') out.shift();
   return out;
+}
+
+/** Transcrição curta dos atendimentos anteriores (o mais antigo primeiro, até 2, até 24 falas cada), para a Amanda continuar de onde parou. */
+export function transcricaoAnterior(ants: AtendimentoAnterior[], titulos: string[]): string {
+  const quando = (iso?: string) => (iso ? new Intl.DateTimeFormat('pt-BR', { timeZone: env.timezone, weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(iso)) : '');
+  const blocos = ants.slice(0, 2).reverse().map((a) => {
+    const falas = conversaParaModelo(a.messages, titulos, 0).map((m) => `${m.role === 'user' ? 'Paciente' : 'Clínica'}: ${m.content.replace(/\n{2,}/g, '\n').slice(0, 700)}`);
+    if (!falas.length) return '';
+    const fim = a.fechado ? `, finalizado ${quando(a.fechado)}` : '';
+    return `[Atendimento${a.protocolo ? ` ${a.protocolo}` : ''} de ${quando(a.criado)}${fim}]\n${falas.slice(-24).join('\n')}`;
+  }).filter(Boolean);
+  const t = blocos.join('\n\n');
+  return t.length > 7000 ? t.slice(t.length - 7000) : t;
 }
 
 /** Acabamento do texto do modelo: valores em negrito (WhatsApp), sem markdown de outros apps, sem linhas em branco demais. */
@@ -166,6 +180,8 @@ export async function atenderComIA(p: {
   agora?: Date;
   /** a conversa veio de anúncio (conferido uma vez por atendimento pelo agent.ts; fica na memória) */
   anuncio?: { titulo: string; texto?: string } | null;
+  /** atendimentos anteriores do mesmo número (lidos uma vez por atendimento; fica na memória) */
+  buscarAnteriores?: () => Promise<AtendimentoAnterior[]>;
 }): Promise<Atendimento | null> {
   const agora = p.agora ?? new Date();
   const conversa = conversaParaModelo(p.history, p.titulos);
@@ -173,13 +189,19 @@ export async function atenderComIA(p: {
   if (!conversa.length) return null;
   const mem = p.memoria?.v === 1 ? p.memoria : memoriaNova();
   if (p.anuncio !== undefined && !mem.anuncioVisto) { mem.anuncioVisto = true; if (p.anuncio?.titulo) mem.anuncio = p.anuncio; }
+  // o paciente voltou depois de um atendimento finalizado (caso real 15/12/2026): a Amanda lê o anterior e continua de onde parou
+  if (p.buscarAnteriores && !mem.anteriorVisto) {
+    mem.anteriorVisto = true;
+    try { const t = transcricaoAnterior(await p.buscarAnteriores(), p.titulos); if (t) mem.anterior = t; }
+    catch (e) { console.error('[ia] atendimentos anteriores do número falharam:', (e as Error).message); }
+  }
   const primeiraResposta = !p.history.some((m) => m.direction === 'out' && p.titulos.some((t) => m.text?.includes(t)));
   const hoje = new Intl.DateTimeFormat('en-CA', { timeZone: env.timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(agora);
   const listaUnidades = await unidades();
   const telWa = p.telefone.replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '');
   const modoComercial = noHorarioComercial(agora);
   const system = promptAmanda({ modoComercial, agora, nomeContato: p.nomeContato, telefone: telWa.length === 11 ? `(${telWa.slice(0, 2)}) ${telWa.slice(2, 7)}-${telWa.slice(7)}` : telWa, primeiraResposta, mem, unidades: listaUnidades, hoje });
-  const c: Contexto = { modoComercial, fonte: p.fonte, mem, telefone: p.telefone, agora, lerComprovante: p.lerComprovante, lerPedidos: p.lerPedidos, ultimaDoPaciente: semAcento(conversa.filter((m) => m.role === 'user').slice(-1)[0]?.content ?? ''), conversaTexto: semAcento(conversa.map((m) => m.content).join('\n')), textoPaciente: semAcento(conversa.filter((m) => m.role === 'user').map((m) => m.content).join('\n')), pedidoOrcamento: PEDIU_ORCAMENTO.test(conversa.filter((m) => m.role === 'user').slice(-4).map((m) => semAcento(m.content)).join(' \n ')), saida: { confirmacoes: [], usadas: [] } };
+  const c: Contexto = { modoComercial, fonte: p.fonte, mem, telefone: p.telefone, agora, lerComprovante: p.lerComprovante, lerPedidos: p.lerPedidos, ultimaDoPaciente: semAcento(conversa.filter((m) => m.role === 'user').slice(-1)[0]?.content ?? ''), conversaTexto: semAcento(conversa.map((m) => m.content).join('\n')), textoPaciente: semAcento(conversa.filter((m) => m.role === 'user').map((m) => m.content).join('\n')), textoPacienteAnterior: mem.anterior ? semAcento(mem.anterior.split('\n').filter((l) => l.startsWith('Paciente: ')).map((l) => l.slice(10)).join('\n')) : undefined, pedidoOrcamento: PEDIU_ORCAMENTO.test(conversa.filter((m) => m.role === 'user').slice(-4).map((m) => semAcento(m.content)).join(' \n ')), saida: { confirmacoes: [], usadas: [] } };
   // "consulta nova ou retorno?" já perguntado nesta conversa (mesmo sem ferramenta) e o paciente escreveu depois: não pergunta de novo
   const perguntaTipo = conversa.map((m) => m.role === 'assistant' && /\bnova ou (um )?retorno\b/.test(semAcento(m.content))).lastIndexOf(true);
   c.respondeuTipo = perguntaTipo >= 0 && conversa.slice(perguntaTipo + 1).some((m) => m.role === 'user');
@@ -193,7 +215,9 @@ export async function atenderComIA(p: {
   const etapaDeAgendar = comboEmJogo || retornoEmJogo || Object.keys(mem.slots).length > 0 || Boolean(mem.paciente) || mem.agendados.length > 0 || Boolean(mem.pix);
   // paciente de ANÚNCIO, até os horários serem mostrados: modelo principal (a 1ª resposta com valor + horários por unidade decide se ele agenda)
   const anuncioAbrindo = Boolean(mem.anuncio) && !Object.keys(mem.slots).length;
-  const leve = env.iaModeloOpenaiLeve && env.iaModeloOpenaiLeve !== 'off' && !etapaDeAgendar && !anuncioAbrindo ? env.iaModeloOpenaiLeve : undefined;
+  // retomada de conversa anterior: entender onde parou (dados, horário escolhido) também vai no modelo principal
+  const retomada = Boolean(mem.anterior) && !Object.keys(mem.slots).length;
+  const leve = env.iaModeloOpenaiLeve && env.iaModeloOpenaiLeve !== 'off' && !etapaDeAgendar && !anuncioAbrindo && !retomada ? env.iaModeloOpenaiLeve : undefined;
   let resposta = await pensar(system, conversa, c, leve);
   // conferência: médico ou valor que não veio do Clinilink -> refaz UMA vez, obrigando a consultar; se insistir, não envia o inventado
   const doPaciente = conversa.filter((m) => m.role === 'user').map((m) => m.content).join('\n');

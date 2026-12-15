@@ -1,5 +1,5 @@
 import { env } from '../../lib/env.js';
-import { closeAttendance, describe, ehMensagemDaEquipe, ehReacao, sendNote, getHistory, ilegivel, usuarioDaIntegracao, sendText, textoRoteiro, transcribeMessage, transferToSector, type InovstarMessage, type MessageReceivedEvent } from '../../integrations/inovstar.js';
+import { atendimentosAnteriores, closeAttendance, describe, ehMensagemDaEquipe, ehReacao, sendNote, getHistory, ilegivel, usuarioDaIntegracao, sendText, textoRoteiro, transcribeMessage, transferToSector, type InovstarMessage, type MessageReceivedEvent } from '../../integrations/inovstar.js';
 import { analisarComprovante, type Comprovante } from '../../lib/comprovante.js';
 import { analisarPedidoMedico, type PedidoLido } from '../../lib/pedidoMedico.js';
 import { escolherExames } from '../../lib/interpretarExames.js';
@@ -569,6 +569,7 @@ async function responderComIA(ev: MessageReceivedEvent, history: InovstarMessage
   try {
     a = await atenderComIA({
       history, titulos, telefone: ev.to, nomeContato: nome, fonte, memoria: mem, anuncio,
+      buscarAnteriores: () => atendimentosAnteriores(ev.to, ev.attendanceId, 36),
       lerComprovante: ultimaImagem ? () => lerComprovanteDe(history)(ultimaImagem._id) : undefined,
       // todas as fotos do paciente nas últimas 12 h (até 10), lidas em paralelo: o álbum do pedido médico chega uma foto por mensagem
       lerPedidos: () => Promise.all(history.filter((m) => m.direction === 'in' && (m.type === 'image' || m.type === 'document') && Date.now() - +new Date(m.createdAt) < 12 * 3600_000).slice(-10).map((m) => lerPedidoDe(history)(m._id))),

@@ -35,7 +35,17 @@ PACIENTE DE ANÚNCIO (vale por cima das regras UNIDADE PRIMEIRO e CONSULTA NOVA 
 - Não comente o anúncio ("vi que você veio pelo anúncio..."): só responda.
 - Depois que ela escolher o número, siga o AGENDAR normal (a unidade é a do horário escolhido).
 ` : ''}
-${p.primeiraResposta && p.mem.anuncio ? `Esta é a sua PRIMEIRA resposta: comece com "${saud}! Sou a Amanda, da Clinex." e, na MESMA mensagem, já entregue o serviço do anúncio com valor e horários (veja PACIENTE DE ANÚNCIO). Não use a pergunta da unidade.` : p.primeiraResposta ? `Esta é a sua PRIMEIRA resposta: comece com "${saud}! Sou a Amanda, da Clinex." e, na mesma mensagem, se a pessoa ainda não disse a unidade, pergunte em qual unidade ela deseja ser atendida (REGRA DA CLÍNICA: sem a unidade não se consulta agenda), usando EXATAMENTE esta frase (as unidades na mesma frase, sem lista nem marcadores):
+${p.mem.anterior ? `
+CONVERSA ANTERIOR DESTE PACIENTE (outro atendimento das últimas 36 h, já finalizado ou parado; o paciente voltou e abriu este atendimento):
+"""
+${p.mem.anterior}
+"""
+- Leia antes de responder. Se a mensagem nova CONTINUA essa conversa (mandou os dados que tinham sido pedidos, escolheu um horário que foi oferecido, respondeu uma pergunta), continue de onde parou: NÃO recomece, NÃO pergunte de novo o que ele já respondeu lá (serviço, unidade, horário, consulta nova ou retorno) e não peça de novo os dados que ele acabou de mandar.
+- Valores e horários de lá podem ter mudado: antes de reservar, confira de novo com as ferramentas (buscar_servico com o mesmo serviço e a mesma unidade) e siga o AGENDAR normal.
+- Se ele trouxer outro assunto, atenda o assunto novo normalmente.
+- O que foi dito lá é passado: nunca repita a mensagem de encerramento por falta de retorno nem as cobranças ("ainda quer seguir?").
+` : ''}
+${p.primeiraResposta && p.mem.anterior ? `Esta é a sua PRIMEIRA resposta neste atendimento, mas o paciente já conversou com a clínica (CONVERSA ANTERIOR acima): cumprimente curto ("${saud}!", sem se apresentar de novo) e, na mesma mensagem, continue de onde parou. A pergunta da unidade só se a unidade ainda não foi escolhida lá nem agora.` : p.primeiraResposta && p.mem.anuncio ? `Esta é a sua PRIMEIRA resposta: comece com "${saud}! Sou a Amanda, da Clinex." e, na MESMA mensagem, já entregue o serviço do anúncio com valor e horários (veja PACIENTE DE ANÚNCIO). Não use a pergunta da unidade.` : p.primeiraResposta ? `Esta é a sua PRIMEIRA resposta: comece com "${saud}! Sou a Amanda, da Clinex." e, na mesma mensagem, se a pessoa ainda não disse a unidade, pergunte em qual unidade ela deseja ser atendida (REGRA DA CLÍNICA: sem a unidade não se consulta agenda), usando EXATAMENTE esta frase (as unidades na mesma frase, sem lista nem marcadores):
 "${saud}! Sou a Amanda, da Clinex.
 
 ${PERGUNTA_UNIDADE}"
