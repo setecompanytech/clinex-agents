@@ -1820,7 +1820,7 @@ function recep(per){const X=RD[per];if(!X||!X.ok){carregarRecep(per);return null
 
 /* ---------- ponte com o CRM ---------- */
 const crm=$('#crm');
-fetch('/painel/eu',{credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(u=>{if(!u)return;S.nome=u.nome;const w=$('.who');if(w)w.innerHTML='<b>'+esc(u.nome)+'</b>'+esc({admin:'Administrador',gestao:'Gestão',atendente:'Atendente',leitura:'Somente leitura'}[u.perfil]||'')+' · Clinex'}).catch(()=>{});
+fetch('/painel/eu',{credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(u=>{if(!u)return;S.nome=u.nome;S.admin=!!(u.master||u.perfil==='admin');if(S.view==='usuarios'&&!S.admin)paint();const w=$('.who');if(w)w.innerHTML='<b>'+esc(u.nome)+'</b>'+esc({admin:'Administrador',gestao:'Gestão',atendente:'Atendente',leitura:'Somente leitura'}[u.perfil]||'')+' · Clinex'}).catch(()=>{});
 const src=$('#crm-src').textContent.replace(/@@\/script/g,'</script');
 crm.srcdoc=src;
 function ask(){if(!crm.contentWindow)return;crm.contentWindow.postMessage({clinex:'getMetrics',per:'7'},'*');if(S.per!=='7')crm.contentWindow.postMessage({clinex:'getMetrics',per:S.per},'*')}
@@ -2044,7 +2044,7 @@ const widTema=()=>{};
 /* Telas da V1 espelhadas na V2 (um iframe por tela, criado uma vez e posicionado sobre o espaço dela): Funil de aquisição e Conversas
    monitoradas (o leadflow com filtro ao passar o mouse e ao clicar, pedido 05/12). O iframe cresce até a altura do conteúdo e, com um
    painel aberto lá dentro, cobre a tela inteira; a V1 avisa por mensagem ({clinexEmbed:'altura'|'modal'}). */
-const EMBV={funSlot:['/painel/receptivo/funil?embed=1','Funil de aquisição'],convSlot:['/painel/receptivo/bi/conversas?embed=1','Conversas monitoradas']};const EMBF={};
+const EMBV={funSlot:['/painel/receptivo/funil?embed=1','Funil de aquisição'],convSlot:['/painel/receptivo/bi/conversas?embed=1','Conversas monitoradas'],usrSlot:['/painel/usuarios?embed=1','Usuários']};const EMBF={};
 window.addEventListener('message',e=>{for(const id in EMBF){const E=EMBF[id];if(e.source!==E.f.contentWindow)continue;const d=e.data||{};if(d.clinexEmbed==='altura'){E.h=+d.h||0;posFun()}else if(d.clinexEmbed==='modal'){E.m=!!d.aberto;posFun()}}});
 function escondeEmb(){for(const id in EMBF)EMBF[id].f.style.display='none'}
 function posFun(){for(const id in EMBV){const slot=document.getElementById(id);let E=EMBF[id];
@@ -2139,14 +2139,11 @@ function viewLogs(){const top=`<div class="crumb">Aquisição de clientes <span>
   <section class="card sec"><input id="lgq" class="iat" placeholder="Filtrar por texto, atendimento, etapa…" value="${esc(S.lgq||'')}" style="margin-bottom:10px">
   <div class="tw"><table><thead><tr><th>Quando</th><th>Evento</th><th>Atendimento</th><th>Resumo</th></tr></thead><tbody>${ev.slice(0,300).map((e,i)=>`<tr data-lgi="${i}" style="cursor:pointer"><td style="white-space:nowrap">${hr(e.t)}</td><td><span class="pill ${e.evt==='erro'||e.ok===false?'r2':''}">${esc(e.evt||'')}</span></td><td>${esc(String(e.atendimento||'').slice(-6))}</td><td>${esc(lgResumo(e).slice(0,220))}</td></tr>${S.lgo===i?`<tr><td colspan="4"><pre style="white-space:pre-wrap;word-break:break-word;font-size:12px;margin:0">${esc(JSON.stringify(e,null,2))}</pre></td></tr>`:''}`).join('')||'<tr><td colspan="4" class="sub">Nenhum evento neste filtro.</td></tr>'}</tbody></table></div></section>`}
 
-/* ---------- Usuários reais (/painel/api/usuarios, só administrador) ---------- */
-const USR={};
-function viewUsuariosReal(){const top=headS('Usuários','Quem acessa o painel, com qual perfil e quais módulos.');
-  if(!USR.ok&&!USR.carregando&&!USR.erro){USR.carregando=true;jget('/painel/api/usuarios').then(d=>{USR.ok=true;USR.d=d}).catch(e=>{USR.erro=e.message}).then(()=>{USR.carregando=false;paint()})}
-  if(!USR.ok)return top+(USR.erro&&/sem acesso/.test(USR.erro)?`<section class="card sec"><h3>Só administradores veem a lista de usuários</h3><p class="sub" style="margin:0">Seu perfil não gerencia usuários.</p></section>`:carregando(USR.erro));
-  const P=USR.d.perfis||{};const MOD={crm:'CRM',agente:'Agente receptivo'};
-  return top+`<section class="card sec"><div class="tw"><table><thead><tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th>Módulos</th><th>Situação</th><th>Último acesso</th></tr></thead><tbody>${(USR.d.usuarios||[]).map(u=>`<tr><td><b>${esc(u.nome)}</b></td><td>${esc(u.email||'')}</td><td>${esc((P[u.perfil]||{}).rotulo||u.perfil)}</td><td>${u.perfil==='admin'?'Tudo':esc((u.modulos||[]).map(m=>MOD[m]||m).join(', ')||'—')}</td><td><span class="pill ${u.ativo?'r':'n'}">${u.ativo?'Ativo':'Inativo'}</span></td><td>${u.ultimoAcesso?ddmmL(u.ultimoAcesso)+' '+hhmm(new Date(u.ultimoAcesso)):'—'}</td></tr>`).join('')||'<tr><td colspan="6" class="sub">Nenhum usuário cadastrado além do acesso mestre.</td></tr>'}</tbody></table></div>
-   <p class="note">Para criar usuário, trocar perfil, liberar módulo ou redefinir senha: <a href="/painel/usuarios">abrir a tela de usuários</a>.</p></section>`}
+/* ---------- Usuários: a tela da V1 (/painel/usuarios) embutida e igual, pedido de 15/12/2026 ("a gestão da V1 estava certa e a nova não").
+   Criar usuário, trocar perfil, liberar módulo, redefinir senha, desativar e excluir, tudo lá dentro. Só administrador (o servidor barra os outros). */
+function viewUsuariosReal(){
+  if(S.admin===false)return headS('Usuários','Quem acessa o painel e com qual perfil.')+`<section class="card sec"><h3>Só administradores gerenciam usuários</h3><p class="sub" style="margin:0">Seu perfil não cria nem altera contas. Peça a um administrador.</p></section>`;
+  return '<div id="usrSlot" style="height:640px"></div>'}
 
 /* ---------- IA de atendimento ---------- */
 

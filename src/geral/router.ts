@@ -115,6 +115,13 @@ const paginaUsuarios = paginaModulo({
   titulo: 'Usuários', modulo: 'geral', ativo: 'usuarios', css: usuariosCss, agente: false, scripts: ['/painel/usuarios.js'],
   main: '<main id="main" class="tela"><p class="mut">Carregando…</p></main>',
 });
+/** A mesma tela dentro do CRM V2 (menu Usuários, pedido de 15/12/2026: "a gestão da V1 estava certa"): sem menu lateral e topo, tema vindo da V2. */
+const paginaUsuariosEmbutida = paginaModulo({
+  titulo: 'Usuários', modulo: 'geral', ativo: 'usuarios', agente: false, bodyClass: 'emb', scripts: ['/painel/receptivo/funil/embed.js', '/painel/usuarios.js'],
+  css: usuariosCss + '.app{display:block}.side,.topo{display:none!important}body::before,body::after{display:none!important}html,body,.app,.corpo,main{background:transparent!important;background-image:none!important}',
+  main: '<main id="main" class="tela"><p class="mut">Carregando…</p></main>',
+});
+const CSP_EMBUTIDA = DS_CSP.replace("frame-ancestors 'none'", "frame-ancestors 'self'");
 const paginaAssistente = paginaModulo({
   titulo: 'Agente Clinex', modulo: 'geral', ativo: 'assistente', css: assistenteCss, agente: false, scripts: ['/painel/assistente.js'],
   main: '<main id="main" class="tela"><p class="mut">Carregando…</p></main>',
@@ -132,7 +139,11 @@ const CASCA_PAINEL = '<!doctype html><html lang="pt-BR"><head><meta charset="utf
 router.get('/assistente/painel', painelAuth, exigirModulo('crm'), (_req, res) => { res.setHeader('Content-Security-Policy', CSP_PAINEL); res.setHeader('Cache-Control', 'no-store'); res.type('text/html; charset=utf-8').send(CASCA_PAINEL); });
 router.get('/assistente.js', painelAuth, exigirModulo('crm'), (_req, res) => js(res, assistenteJs));
 router.get('/', painelAuth, (req, res) => { if (inicio(req.sessao) !== '/painel' && req.query.v1 === undefined) return void res.redirect(302, inicio(req.sessao)); res.setHeader('Content-Security-Policy', DS_CSP); res.type('text/html; charset=utf-8').send(paginaGeral); });
-router.get('/usuarios', painelAuth, exigirAdmin, (_req, res) => { res.setHeader('Content-Security-Policy', DS_CSP); res.type('text/html; charset=utf-8').send(paginaUsuarios); });
+router.get('/usuarios', painelAuth, exigirAdmin, (req, res) => {
+  const embutida = req.query.embed === '1'; // ?embed=1: dentro do CRM V2 (mesma origem)
+  res.setHeader('Content-Security-Policy', embutida ? CSP_EMBUTIDA : DS_CSP);
+  res.type('text/html; charset=utf-8').send(embutida ? paginaUsuariosEmbutida : paginaUsuarios);
+});
 router.get('/geral.js', painelAuth, (_req, res) => js(res, geralJs));
 router.get('/usuarios.js', painelAuth, exigirAdmin, (_req, res) => js(res, usuariosJs));
 
