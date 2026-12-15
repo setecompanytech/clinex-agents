@@ -1214,7 +1214,6 @@ function mapaAbrirDia(dia,ord){const D=MAPA.cache[mapaKey()];if(!D)return;const 
   const kpis=`<div class="mpk mpkd"><div><span class="k">Conversões</span><span class="x">${fInt(n)}</span><span class="note">${mpPct(n,totN)} das ${fInt(totN)} do mês</span></div>
     <div><span class="k">Valor convertido</span><span class="x">${fBRL(v)}</span><span class="note">${mpPct(v,totV)} do mês · ${rank}º maior dia de ${nDiasCom}</span></div>
     <div><span class="k">Ticket médio</span><span class="x">${fBRL(tk)}</span><span class="note">${tkM?`<span class="pill ${pcT>=0?'p-ok':'p-bad'}">${pcT>=0?'▲':'▼'} ${Math.abs(pcT)}%</span> vs ${fBRL(tkM)} no mês`:''}</span></div>
-    <div><span class="k">Tempo até converter</span><span class="x">${md==null?'—':fDias(md)}</span><span class="note">${ds2.length?(ds2.length>1?'mediana · de '+fDias(Math.min(...ds2))+' a '+fDias(Math.max(...ds2)):'do orçamento à conversão'):'sem data do orçamento'}</span></div>
     <div><span class="k">Maior conversão</span><span class="x">${fBRL(maior.valor)}</span><span class="note" title="${esc(maior.paciente)}">${esc(nomeCurto(maior.paciente))}</span></div></div>`;
   const barra=(x,cor)=>`<div class="vbar mpbar"><i style="width:${Math.max(3,Math.round(x/v*100))}%;background:${cor}"></i></div>`;
   const qTab=`<div class="mpbox"><div class="mpbt">Quem converteu</div><table class="ftab mpqt"><thead><tr><th>Pessoa</th><th class="n">Conversões</th><th class="n">Valor</th><th>Parte do dia</th></tr></thead><tbody>
