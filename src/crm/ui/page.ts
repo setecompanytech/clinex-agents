@@ -252,7 +252,7 @@ ${parte_avisos}
 /* ---- pipelines (funis do documento) */
 .fv-filtros{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}.fv-filtros>.in[type="search"]{flex:1 1 260px;min-width:200px}.fv-filtros>select.in,.fv-f .in{width:auto;min-width:150px}.fv-filtros>select.in{flex:0 1 180px;min-width:140px}
 .fv-f{display:flex;flex-direction:column;gap:5px;font-size:11.5px;color:var(--mut);font-weight:650}
-.fv-regra{flex:1 1 100%;display:flex;align-items:center;gap:6px;margin:0;font-size:12px;color:var(--mut)}.fv-regra svg{flex:none}
+.fv-regra{flex:0 1 auto;display:flex;align-items:center;gap:6px;margin:0;font-size:12px;color:var(--mut)}.fv-regra svg{flex:none}
 .fv-resumo{display:flex;flex-wrap:wrap;gap:6px 26px;align-items:center;font-size:13px;color:var(--ink2)}
 .fv-resumo b{font:800 18px "Segoe UI Variable Display","Segoe UI";color:var(--ink)}.fv-resumo .ruim b{color:var(--bad)}
 .fv-rot{display:inline-flex;gap:6px;align-items:center;color:var(--mut);font-size:12.5px;margin-left:auto}.fv-rot.ruim{color:var(--bad)}

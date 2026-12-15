@@ -103,9 +103,6 @@ function fvFiltros() {
   var f = FV.f, D = FV.dados;
   function aplicar() { clearTimeout(FV.tq); FV.tq = setTimeout(function () { fvRecarregarCards(); }, 320); }
   var busca = h('input', { class: 'in', type: 'search', placeholder: 'Buscar paciente, telefone, código, item, valor…', value: f.q || null, 'aria-label': 'Buscar', oninput: function (e) { f.q = e.target.value; aplicar(); } });
-  /* datas do período: regra única, sem escolha (pedido de 14/12/2026). Convertidos pela conversão; o resto pela data do card. */
-  var dataBase = D.funil.dimensao === 'agendamento' ? 'da falta' : D.funil.dimensao === 'lead' ? 'de entrada' : 'do orçamento';
-  var regraDatas = h('p', { class: 'fv-regra', title: 'O período da barra do topo vale assim em todas as colunas. Na coluna de convertido, o card aparece no dia em que foi convertido (a data "Conversão" do card), mesmo que o orçamento seja antigo. Nas outras colunas, Em aberto inclusive, vale a data ' + dataBase + ', que não muda quando o card é movido. A busca ignora o período.' }, [ico('calendar', 13), h('span', { text: 'Convertidos pela data da conversão · demais colunas pela data ' + dataBase })]);
   var ord = h('div', { class: 'seg', role: 'group', 'aria-label': 'Ordenar os cards' }, FV_ORDENS.map(function (p) {
     return h('button', { type: 'button', title: p[2], 'aria-pressed': String(fvOrdem() === p[0]), text: p[1], onclick: function () { FV.ordem = p[0]; gravarLS('crm-fv-ordem', p[0]); desenhar(true); } });
   }));
@@ -116,9 +113,14 @@ function fvFiltros() {
     h('select', { class: 'in', 'aria-label': 'Unidade', onchange: function (e) { f.unidade = e.target.value; fvRecarregarCards(); } }, [h('option', { value: '', text: 'Todas as unidades' })].concat(D.unidades.map(function (u) { return h('option', { value: u, text: u, selected: f.unidade === u }); }))),
     h('select', { class: 'in', 'aria-label': 'Responsável', onchange: function (e) { f.responsavel = e.target.value; fvRecarregarCards(); } }, [h('option', { value: '', text: 'Todos os responsáveis' })].concat(D.responsaveis.map(function (u) { return h('option', { value: u, text: u, selected: f.responsavel === u }); }))),
     h('select', { class: 'in', 'aria-label': 'Estrelas', onchange: function (e) { f.estrelas = Number(e.target.value); desenhar(true); } }, [h('option', { value: '0', text: 'Todas as estrelas' })].concat([1, 2, 3, 4, 5].map(function (n) { return h('option', { value: String(n), text: fvEstrelas(n), selected: f.estrelas === n }); }))),
-    temFiltro ? botao('Limpar', '', function () { FV.f = { de: '', ate: '', unidade: '', responsavel: '', q: '', estrelas: 0 }; perSalvar('pipelines', { id: 'tudo', cmp: perComparar('pipelines') }); FV.EXE = null; FV.REL = null; FV.LOG = null; fvRecarregarCards(); desenhar(true); }, 'x') : null,
-    regraDatas
+    temFiltro ? botao('Limpar', '', function () { FV.f = { de: '', ate: '', unidade: '', responsavel: '', q: '', estrelas: 0 }; perSalvar('pipelines', { id: 'tudo', cmp: perComparar('pipelines') }); FV.EXE = null; FV.REL = null; FV.LOG = null; fvRecarregarCards(); desenhar(true); }, 'x') : null
   ]);
+}
+/* datas do período: regra única, sem escolha (pedido de 14/12/2026). Convertidos pela conversão; o resto pela data do card.
+   Fica na mesma linha da última sincronização (barra mais compacta, pedido de 15/12/2026). */
+function fvRegraDatas(D) {
+  var dataBase = D.funil.dimensao === 'agendamento' ? 'da falta' : D.funil.dimensao === 'lead' ? 'de entrada' : 'do orçamento';
+  return h('p', { class: 'fv-regra', title: 'O período da barra do topo vale assim em todas as colunas. Na coluna de convertido, o card aparece no dia em que foi convertido (a data "Conversão" do card), mesmo que o orçamento seja antigo. Nas outras colunas, Em aberto inclusive, vale a data ' + dataBase + ', que não muda quando o card é movido. A busca ignora o período.' }, [ico('calendar', 13), h('span', { text: 'Convertidos pela data da conversão · demais colunas pela data ' + dataBase })]);
 }
 
 /* ---- kanban */
@@ -139,6 +141,7 @@ function fvKanban() {
   var rotTxt = rot.ultimaExecucao ? 'Última sincronização: ' + fvQuando(rot.ultimaExecucao) + (res.orcamentos ? ' · +' + res.orcamentos.criados + ' orçamentos' : '') + (res.agendamentos ? ' · +' + res.agendamentos.criados + ' no-show' : '') : 'Ainda não sincronizou com o Clinilink. A rotina roda sozinha às 03:00.';
   /* só a última sincronização: o total de cards, o valor e "fora da cadência" saíram daqui (pedido de 07/12) */
   var faixa = h('div', { class: 'fv-resumo' }, [
+    fvRegraDatas(D),
     h('div', { class: 'fv-rot' + (rot.erro ? ' ruim' : '') }, [ico('clock', 14), rot.erro ? 'Última rotina com erro: ' + rot.erro : rotTxt])
   ]);
   var cols = F.stages.map(function (e, i) { return fvColuna(e, i === 0); });
