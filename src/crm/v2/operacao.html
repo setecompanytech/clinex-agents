@@ -1106,6 +1106,8 @@ const MAPA_DS=['domingo','segunda-feira','terça-feira','quarta-feira','quinta-f
 const mapaMesSoma=(ym,n)=>new Date(Date.UTC(+ym.slice(0,4),+ym.slice(5,7)-1+n,1)).toISOString().slice(0,7);
 const mapaMesNome=ym=>{const m=MAPA_MES[+ym.slice(5,7)-1];return m.charAt(0).toUpperCase()+m.slice(1)+' de '+ym.slice(0,4)};
 const mapaConv=n=>fInt(n)+(n===1?' conversão':' conversões');
+/* orgânico (o paciente pagou sem trabalho da equipe) fica FORA das somas do Mapa (pedido de 15/12/2026); o filtro Orgânico mostra só eles */
+const mapaEntra=c=>MAPA.tipo==='organico'?c.tipo==='organico':c.tipo!=='organico'&&(!MAPA.tipo||c.tipo===MAPA.tipo);
 function mapaKey(mes){return new URLSearchParams({mes:mes||MAPA.mes,funilId:MAPA.f,unidade:MAPA.un}).toString()}
 function mapaBuscar(key){return fetch(API_BASE+'api/pipelines/mapa-conversao/dados?'+key,{credentials:'same-origin',cache:'no-store'}).then(r=>r.json().then(j=>{if(!r.ok)throw new Error(j.mensagem||('erro '+r.status));return j}))}
 function mapaCarregar(forcar){if(!MAPA.mes)MAPA.mes=escHoje().slice(0,7);const key=mapaKey();if(!forcar&&(MAPA.cache[key]||MAPA.busy===key))return;
@@ -1122,20 +1124,23 @@ function viewMapa(abas){
   const funis=MAPA.funis,alvo=MAPA.f?funis.filter(f=>f.id===MAPA.f):funis,dims=new Set(alvo.map(f=>f.dimensao));
   const tiposOk=[...(dims.has('orcamento')||dims.has('lead')?['ativo','organico']:[]),...(dims.has('agendamento')?['recuperado']:[])];
   if(MAPA.tipo&&tiposOk.length&&!tiposOk.includes(MAPA.tipo))MAPA.tipo='';
+  const semOrg=tiposOk.filter(t=>t!=='organico');
+  const opTipo=[['',semOrg.map(t=>MAPA_T[t][1]).join(' + ')||'Todas'],...(semOrg.length>1?semOrg.map(t=>[t,MAPA_T[t][1]]):[]),...(tiposOk.includes('organico')?[['organico','Orgânico (fora da soma)']]:[])];
+  if(MAPA.tipo&&semOrg.length===1&&MAPA.tipo===semOrg[0])MAPA.tipo='';
   const filtros=`<div class="filters escflt">${funis.length>1?`<div>${lbl('Pipeline')}${segM('f',[['','Todos'],...funis.map(f=>[f.id,f.nome])])}</div>`:''}
-    ${tiposOk.length>1?`<div>${lbl('Conversão')}${segM('tipo',[['','Todas'],...tiposOk.map(t=>[t,MAPA_T[t][1]])])}</div>`:''}
+    ${opTipo.length>1?`<div>${lbl('Conversão')}${segM('tipo',opTipo)}</div>`:''}
     ${U&&U.unidades.length?`<div>${lbl('Unidade')}<select class="sel" data-mapun aria-label="Unidade"><option value="">Todas</option>${U.unidades.map(u=>`<option ${MAPA.un===u?'selected':''}>${esc(u)}</option>`).join('')}</select></div>`:''}
     <div>${lbl('Cor e número por')}${segM('med',[['n','Quantidade'],['v','Valor (R$)']])}</div><div>${lbl('Ver como')}${segM('vis',[['cal','Calendário'],['tab','Tabela']])}</div>
     <div><button class="btn" data-mapf="atualizar:1">↻ Atualizar</button></div></div>`;
   const cab=head('Pipeline','Mapa de conversão: quanto foi convertido em cada dia do mês. Clique num dia para abrir quem converteu.','')+abas+filtros;
   if(!D)return cab+(MAPA.erro?`<div class="card err"><h2>Não consegui carregar o mapa de conversão</h2><p class="note">${esc(MAPA.erro)}</p><button class="btn" data-mapf="atualizar:1">Tentar de novo</button></div>`
     :`<div class="card escload" role="status"><span class="escspin"></span><span>Carregando o mapa de conversão…</span></div><div class="escsk"><i></i><i></i><i></i><i></i></div><div class="escsk big"></div>`);
-  const cs=D.conversoes.filter(c=>!MAPA.tipo||c.tipo===MAPA.tipo);
+  const cs=D.conversoes.filter(mapaEntra),tiposSoma=MAPA.tipo?[MAPA.tipo]:semOrg;
   const Z=()=>({ativo:0,organico:0,recuperado:0});
   const porDia={};for(const c of cs){const x=porDia[c.dia]||(porDia[c.dia]={n:0,v:0,t:Z(),tv:Z()});x.n++;x.v+=c.valor;x.t[c.tipo]++;x.tv[c.tipo]+=c.valor}
   const med=x=>x?(MAPA.med==='v'?x.v:x.n):0;
   const totN=cs.length,totV=cs.reduce((t,c)=>t+c.valor,0),totT=Z();for(const c of cs)totT[c.tipo]++;
-  const A=D.anterior,antN=MAPA.tipo?A.porTipo[MAPA.tipo].n:A.n,antV=MAPA.tipo?A.porTipo[MAPA.tipo].valor:A.valor;
+  const A=D.anterior,org=A.porTipo.organico||{n:0,valor:0},antN=MAPA.tipo?A.porTipo[MAPA.tipo].n:A.n-org.n,antV=MAPA.tipo?A.porTipo[MAPA.tipo].valor:A.valor-org.valor;
   const hoje=D.hoje,ehAtual=D.mes===hoje.slice(0,7),nDias=+D.ate.slice(8,10),passados=ehAtual?+hoje.slice(8,10):nDias;
   const antTxt=`${+A.de.slice(8,10)} a ${+A.ate.slice(8,10)} de ${MAPA_MES[+A.mes.slice(5,7)-1]}`;
   const delta=(a,b,fmt)=>{if(!b)return`<span class="note">${a?'sem conversões':'também zero'} em ${antTxt}</span>`;const pc=Math.round((a-b)/b*100);
@@ -1144,7 +1149,7 @@ function viewMapa(abas){
   const comConv=Object.keys(porDia).length;
   const kpis=`<div class="mpk"><div><span class="k">Conversões no mês</span><span class="x">${fInt(totN)}</span>${delta(totN,antN,fInt)}</div>
     <div><span class="k">Valor convertido</span><span class="x">${fBRL(totV)}</span>${delta(totV,antV,fBRL)}</div>
-    <div><span class="k">Ticket médio</span><span class="x">${totN?fBRL(totV/totN):'—'}</span><span class="note">${tiposOk.filter(t=>!MAPA.tipo||t===MAPA.tipo).map(t=>fInt(totT[t])+' '+MAPA_T[t][1].toLowerCase()).join(' · ')}</span></div>
+    <div><span class="k">Ticket médio</span><span class="x">${totN?fBRL(totV/totN):'—'}</span><span class="note">${tiposSoma.map(t=>fInt(totT[t])+' '+MAPA_T[t][1].toLowerCase()).join(' · ')}</span></div>
     <div><span class="k">Dias com conversão</span><span class="x">${fInt(comConv)} <span class="note" style="font-size:14px;font-weight:600">de ${passados}</span></span><span class="note">média de ${(totN/Math.max(1,passados)).toLocaleString('pt-BR',{maximumFractionDigits:1})} por dia</span></div>
     ${melhor?`<button data-mapdia="${melhor[0]}"><span class="k">Melhor dia</span><span class="x">${escDia(melhor[0])}</span><span class="note">${mapaConv(melhor[1].n)} · ${fBRL(melhor[1].v)}</span></button>`:''}</div>`;
   const sel=MAPA.dia&&MAPA.dia.slice(0,7)===D.mes?MAPA.dia:null; /* o último dia aberto fica marcado */
@@ -1163,14 +1168,14 @@ function viewMapa(abas){
     return`<div class="mpw"><span>Semana</span><b>${MAPA.med==='v'?fK(v):fInt(n)}</b><span>${MAPA.med==='v'?mapaConv(n):fK(v)}</span></div>`};
   const cal=`<div class="mpcal" role="group" aria-label="Conversões por dia, ${mapaMesNome(D.mes)}">${['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'].map(x=>`<div class="mph">${x}</div>`).join('')}<div class="mph w">Semana</div>${semanas.map(s=>s.map(cel).join('')+semTot(s)).join('')}</div>
     <div class="mpleg"><span>Menos</span>${[0,1,2,3,4].map(l=>`<i class="mpl${l}"></i>`).join('')}<span>Mais</span><span class="note" style="margin-left:12px">Cor e número grande pela ${MAPA.med==='v'?'soma do valor convertido':'quantidade de conversões'} do dia. Passe o mouse num dia para ver a divisão por tipo.</span></div>`;
-  const tcols=tiposOk.filter(t=>!MAPA.tipo||t===MAPA.tipo),dias=Object.keys(porDia).sort();
+  const tcols=tiposSoma,dias=Object.keys(porDia).sort();
   const tab=`<div class="scroll"><table class="ftab esct mptab"><thead><tr><th>Dia</th><th class="n">Conversões</th>${tcols.map(t=>`<th class="n">${MAPA_T[t][1]}</th>`).join('')}<th class="n">Valor</th><th class="n">Ticket médio</th></tr></thead><tbody>
     ${dias.map(d=>{const x=porDia[d];return`<tr class="escrow${d===sel?' on':''}" data-mapdia="${d}" tabindex="0"><td><b>${escDia(d)}</b></td><td class="n"><b>${fInt(x.n)}</b></td>${tcols.map(t=>`<td class="n">${fInt(x.t[t])}</td>`).join('')}<td class="n"><b>${fBRL(x.v)}</b></td><td class="n">${fBRL(x.v/x.n)}</td></tr>`}).join('')||`<tr><td colspan="${4+tcols.length}" class="note">Nenhuma conversão neste mês.</td></tr>`}</tbody>
     <tfoot><tr><td>Mês</td><td class="n">${fInt(totN)}</td>${tcols.map(t=>`<td class="n">${fInt(totT[t])}</td>`).join('')}<td class="n">${fBRL(totV)}</td><td class="n">${totN?fBRL(totV/totN):'—'}</td></tr></tfoot></table></div>`;
-  return cab+`<div class="${MAPA.busy?'escbusy':''}">${kpis}<div class="card">${nav}${MAPA.vis==='tab'?tab:cal}<p class="note" style="margin-top:10px">Dia da conversão = dia em que o card entrou na coluna de convertido (arraste da equipe ou conferência do Clinilink), a mesma data do selo "Conversão" do card e do filtro do kanban. Não é o dia do pagamento no caixa. Cards removidos do pipeline não entram.</p></div></div>`}
+  return cab+`<div class="${MAPA.busy?'escbusy':''}">${kpis}<div class="card">${nav}${MAPA.vis==='tab'?tab:cal}<p class="note" style="margin-top:10px">Dia da conversão = dia em que o card entrou na coluna de convertido (arraste da equipe ou conferência do Clinilink), a mesma data do selo "Conversão" do card e do filtro do kanban. Não é o dia do pagamento no caixa. Cards removidos do pipeline não entram. ${MAPA.tipo==='organico'?'Mostrando só as conversões orgânicas, que ficam fora das somas do Mapa.':'Conversões orgânicas (o paciente pagou sem trabalho da equipe) não entram nas somas; para vê-las, use o filtro Orgânico.'}</p></div></div>`}
 /* detalhe do dia num modal (pedido de 15/12/2026: "ao clicar prefiro que abra o modal") */
 function mapaAbrirDia(dia){const D=MAPA.cache[mapaKey()];if(!D)return;const funis=MAPA.funis;
-  const L=D.conversoes.filter(c=>c.dia===dia&&(!MAPA.tipo||c.tipo===MAPA.tipo)).sort((a,b)=>b.valor-a.valor);
+  const L=D.conversoes.filter(c=>c.dia===dia&&mapaEntra(c)).sort((a,b)=>b.valor-a.valor);
   const ds=new Date(dia+'T12:00:00Z'),tt=MAPA_DS[ds.getUTCDay()]+', '+(+dia.slice(8,10))+' de '+MAPA_MES[+dia.slice(5,7)-1]+' de '+dia.slice(0,4);
   const titulo=tt.charAt(0).toUpperCase()+tt.slice(1);
   if(!L.length)return openInfo(titulo,'<p class="note">Nenhuma conversão neste dia'+(MAPA.tipo?' ('+MAPA_T[MAPA.tipo][1].toLowerCase()+')':'')+'.</p>');
