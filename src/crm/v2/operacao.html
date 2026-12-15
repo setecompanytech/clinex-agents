@@ -1099,7 +1099,10 @@ document.addEventListener('pointermove',e=>{const t=e.target.closest&&e.target.c
    ao clicar, os detalhes". Dados reais do kanban (api/pipelines/mapa-conversao/dados). A data é a mesma do selo "Conversão" do card e do
    filtro do kanban: o dia em que o card entrou na coluna de convertido (arraste da equipe ou conferência do Clinilink), não o dia do caixa.
    Cor = intensidade do dia num tom só (verde de convertido); o número está sempre escrito na célula e a visão Tabela mostra o mesmo. */
-const MAPA={mes:'',f:'',un:'',tipo:'',med:'n',vis:'cal',dia:null,cache:{},busy:'',erro:'',tok:0,funis:[],ult:null};
+/* sem "Todos" (pedido de 15/12/2026): abre sempre em Orçamentos em aberto; No-show é a segunda opção */
+let MAPA_ORC='';try{MAPA_ORC=localStorage.getItem('clx-mapa-orc')||''}catch(_){}
+const MAPA_ORDEM=f=>f.dimensao==='orcamento'?0:f.dimensao==='agendamento'?1:2;
+const MAPA={mes:'',f:MAPA_ORC,un:'',tipo:'',med:'v',vis:'cal',dia:null,cache:{},busy:'',erro:'',tok:0,funis:[],ult:null};
 const MAPA_T={ativo:['Convertido ativo','Ativo','var(--s6)'],organico:['Convertido orgânico','Orgânico','var(--ok)'],recuperado:['Recuperado (no-show)','Recuperado','var(--m-ia)']};
 const MAPA_MES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
 const MAPA_DS=['domingo','segunda-feira','terça-feira','quarta-feira','quinta-feira','sexta-feira','sábado'];
@@ -1113,6 +1116,7 @@ function mapaBuscar(key){return fetch(API_BASE+'api/pipelines/mapa-conversao/dad
 function mapaCarregar(forcar){if(!MAPA.mes)MAPA.mes=escHoje().slice(0,7);const key=mapaKey();if(!forcar&&(MAPA.cache[key]||MAPA.busy===key))return;
   MAPA.busy=key;MAPA.erro='';const tok=++MAPA.tok;
   mapaBuscar(key).then(j=>{MAPA.cache[key]=j;MAPA.funis=j.funis;MAPA.ult=j;
+      if(!MAPA.f||!j.funis.some(f=>f.id===MAPA.f)){const o=[...j.funis].sort((a,b)=>MAPA_ORDEM(a)-MAPA_ORDEM(b))[0];if(o){MAPA.f=o.id;MAPA.ult=null;try{localStorage.setItem('clx-mapa-orc',o.id)}catch(_){}return}}
       /* o mês anterior já fica pronto: a seta ‹ abre na hora */
       const ant=mapaMesSoma(j.mes,-1),ka=mapaKey(ant);if(ant>=j.primeiroMes&&!MAPA.cache[ka])mapaBuscar(ka).then(x=>{MAPA.cache[ka]=x}).catch(()=>{})})
     .catch(e=>{if(tok===MAPA.tok)MAPA.erro=e.message})
@@ -1121,13 +1125,13 @@ function viewMapa(abas){
   mapaCarregar();const D=MAPA.cache[mapaKey()],U=D||MAPA.ult;
   const lbl=t=>`<div class="note" style="font-weight:700;margin:0 0 3px 2px">${t}</div>`;
   const segM=(k,arr)=>`<div class="seg" role="group">${arr.map(([v,t])=>`<button data-mapf="${k}:${esc(v)}" class="${MAPA[k]===v?'on':''}" aria-pressed="${MAPA[k]===v}">${esc(t)}</button>`).join('')}</div>`;
-  const funis=MAPA.funis,alvo=MAPA.f?funis.filter(f=>f.id===MAPA.f):funis,dims=new Set(alvo.map(f=>f.dimensao));
+  const funis=[...MAPA.funis].sort((a,b)=>MAPA_ORDEM(a)-MAPA_ORDEM(b)),alvo=MAPA.f?funis.filter(f=>f.id===MAPA.f):funis,dims=new Set(alvo.map(f=>f.dimensao));
   const tiposOk=[...(dims.has('orcamento')||dims.has('lead')?['ativo','organico']:[]),...(dims.has('agendamento')?['recuperado']:[])];
   if(MAPA.tipo&&tiposOk.length&&!tiposOk.includes(MAPA.tipo))MAPA.tipo='';
   const semOrg=tiposOk.filter(t=>t!=='organico');
   const opTipo=[['',semOrg.map(t=>MAPA_T[t][1]).join(' + ')||'Todas'],...(semOrg.length>1?semOrg.map(t=>[t,MAPA_T[t][1]]):[]),...(tiposOk.includes('organico')?[['organico','Orgânico (fora da soma)']]:[])];
   if(MAPA.tipo&&semOrg.length===1&&MAPA.tipo===semOrg[0])MAPA.tipo='';
-  const filtros=`<div class="filters escflt">${funis.length>1?`<div>${lbl('Pipeline')}${segM('f',[['','Todos'],...funis.map(f=>[f.id,f.nome])])}</div>`:''}
+  const filtros=`<div class="filters escflt">${funis.length>1?`<div>${lbl('Pipeline')}${segM('f',funis.map(f=>[f.id,f.nome]))}</div>`:''}
     ${opTipo.length>1?`<div>${lbl('Conversão')}${segM('tipo',opTipo)}</div>`:''}
     ${U&&U.unidades.length?`<div>${lbl('Unidade')}<select class="sel" data-mapun aria-label="Unidade"><option value="">Todas</option>${U.unidades.map(u=>`<option ${MAPA.un===u?'selected':''}>${esc(u)}</option>`).join('')}</select></div>`:''}
     <div>${lbl('Cor e número por')}${segM('med',[['n','Quantidade'],['v','Valor (R$)']])}</div><div>${lbl('Ver como')}${segM('vis',[['cal','Calendário'],['tab','Tabela']])}</div>
