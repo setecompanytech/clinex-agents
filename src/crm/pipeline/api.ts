@@ -16,6 +16,7 @@ import { ehCobertura, vinculosPorCard, type Vinculo } from '../mesmo-paciente.js
 import { PASSOS } from '../modelo.js';
 import { logMovimentacoes, painelExecutivo, relatorio } from './metricas.js';
 import { escoamento } from './escoamento.js';
+import { mapaConversao } from './mapa-conversao.js';
 import { janelaDaQuery } from '../periodo.js';
 import { FunilError, type Atribuicao, type Dimensao, type Funil } from './tipos.js';
 import { responsaveis } from '../../lib/usuarios.js';
@@ -344,6 +345,11 @@ pipelines.get('/escoamento/dados', (req, res) => {
   const dia = (v?: string) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
   const leadsPorCard = new Map(estado.leads.filter((l) => l.cardId).map((l) => [l.cardId as string, l] as const)); // a mensagem de cada card
   res.json(escoamento(P(), f, dia(q.de), dia(q.ate), { unidade: q.unidade || undefined, responsavel: q.responsavel || undefined }, new Date(), leadsPorCard));
+});
+// mapa de conversão: calendário do mês com o que foi convertido em cada dia (tela Pipeline > Mapa de conversão da V2)
+pipelines.get('/mapa-conversao/dados', (req, res) => {
+  const q = req.query as Record<string, string | undefined>;
+  res.json(mapaConversao(P(), q.mes, { funilId: q.funilId || undefined, unidade: q.unidade || undefined, responsavel: q.responsavel || undefined }));
 });
 pipelines.get('/relatorio/dados', (req, res) => { const { de, ate } = janela(req.query); res.json(relatorio(P(), funisDoPedido(req.query.funilId), de, ate)); });
 pipelines.get('/log/dados', (req, res) => { const { de, ate } = janela(req.query); res.json(logMovimentacoes(P(), funisDoPedido(req.query.funilId), de, ate)); });
