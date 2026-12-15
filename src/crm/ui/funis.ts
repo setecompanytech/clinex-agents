@@ -212,6 +212,7 @@ function fvCartao(c) {
     h('div', { class: 'fv-tags' }, [
       c.mensagem ? h('span', { class: 'fv-tag msg' + (c.mensagem.regra ? ' r-msg-' + c.mensagem.regra.id : ''), title: fvMsgTitulo(c.mensagem), text: (c.mensagem.peloOutroOrcamento ? '✓ Enviada pelo outro orçamento' : '✓ Mensagem enviada') + (c.mensagem.regra ? ' - ' + c.mensagem.regra.rotulo : '') }) : null,
       fvVinculoTag(c),
+      c.outroServico ? h('span', { class: 'fv-tag outro', title: c.outroServico.texto, text: c.outroServico.rotulo }) : null,
       s.codigo ? h('span', { class: 'fv-tag', text: '#' + s.codigo }) : null,
       !permitido ? h('span', { class: 'fv-tag st', title: 'Status atual no Clinilink', text: s.status }) : null
     ]),

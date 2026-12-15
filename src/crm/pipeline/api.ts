@@ -170,6 +170,14 @@ export function proximoDoCard(rotulo: string, lead: Lead | undefined, extras: { 
     : fu ? { data: fu, origem: 'followup' as const } : null;
   return { proximo, agendadoPara: lead?.status === 'agendado' ? lead.agendamento?.data ?? null : null, pedeData: item === 'agendado' || item === 'retorno' };
 }
+/** Etiqueta "outro serviço" (pedido de 15/12/2026, escoamento do No-show): o paciente faltou num serviço e veio (ou agendou) para OUTRO.
+ *  Fica numa linha da observação do card que começa com "[Outro serviço]" (sem coluna nova no banco); apagar a linha tira a etiqueta. */
+export function outroServicoDaObs(obs?: string): { rotulo: string; texto: string } | null {
+  const linha = (obs ?? '').split(/\r?\n/).find((l) => /^\s*\[outro servi[cç]o\]/i.test(l));
+  if (!linha) return null;
+  const texto = linha.replace(/^\s*\[outro servi[cç]o\]\s*/i, '').trim();
+  return { rotulo: /agendou/i.test(texto) ? 'Agendou outro serviço' : 'Veio para outro serviço', texto };
+}
 const dto = (a: Atribuicao, f: Funil, agora: Date, leads?: Map<string, Lead>, vinculos?: Map<string, Vinculo[]>) => {
   const x = P().extras[a.cardId];
   const v = valorExibido(a, x);
@@ -178,6 +186,7 @@ const dto = (a: Atribuicao, f: Funil, agora: Date, leads?: Map<string, Lead>, vi
     snap: a.ultimoSnapshot, valor: v, valorNegociado: x?.valorNegociado ?? null, estrelas: estrelas(v, f.valorEstrela), responsavel: x?.responsavel ?? null, proximoContato: x?.proximoContato ?? null, nMov: a.historico.length - 1,
     mensagem: mensagemDoLead(leads ? leads.get(a.cardId) : estado.leads.find((l) => l.cardId === a.cardId)),
     vinculos: (vinculos ?? vinculosPorCard(estado)).get(a.cardId) ?? [],
+    outroServico: outroServicoDaObs(x?.observacoesCrm),
     ...proximoDoCard(etapaDe(f, a.stageId)?.label ?? '', leads ? leads.get(a.cardId) : estado.leads.find((l) => l.cardId === a.cardId), x, P().followups.filter((y) => y.cardId === a.cardId), hojeDe(agora)),
   };
 };
