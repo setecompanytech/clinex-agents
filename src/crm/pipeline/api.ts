@@ -1,10 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { Router } from 'express';
 import { estado, salvar } from '../banco.js';
-import { ClinilinkError, clinilinkConfigurado } from '../clinilink.js';
+import { ClinilinkError, clinilinkConfigurado, orcamentos } from '../clinilink.js';
+import { exigirAdmin } from '../../lib/painel-auth.js';
 import { conferirNoClinilink, converterPeloClinilink, moverConvertidos, POR_CONFERENCIA } from './conferencia-clinilink.js';
 import { aplicarAutomacoes, atrasado, diaBRT, diasNaEtapa, diffDia, estrelas, funisPadrao, moverCard, recortar, somaDia, validarAutomacoes, validarConfig, valorExibido, visiveis } from './regras.js';
-import { sincronizar } from './ingestao.js';
+import { sincronizar, snapDeOrcamento } from './ingestao.js';
+import { lancarConversao } from './lancar-conversao.js';
 import { leadsDosOrcamentos } from '../leadsOrcamento.js';
 import { leadsDosNoShow } from '../leadsNoShow.js';
 import { alinharCardsELeads, atribuirResponsaveis } from '../sincroniaCardLead.js';
@@ -319,6 +321,40 @@ pipelines.post('/contatos/:cardId', (req, res) => {
 });
 
 // ------------------------------------------------------------------------------------------------ sincronização, log, relatório e painel
+
+/**
+ * Só administrador: lança a conversão de um orçamento que nunca virou card (criado antes de o CRM começar, em 31/10/2026, ou fora da
+ * janela da rotina) e foi pago depois. Pedido de 15/12/2026 (caso Lorena: orçada em 25/09, paga em 14/12). Busca o orçamento no
+ * Clinilink, em qualquer status, no período informado, pelo código ou pelo nome. Sem aplicar=true só mostra o que encontrou.
+ * Quem cria o card e o lead é lancarConversao (convertido ativo por padrão; tipo=organico para orgânico; crédito para `responsavel`).
+ */
+const semAcento = (t: string) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
+pipelines.post('/importar-orcamento', exigirAdmin, (req, res, next) => {
+  (async () => {
+    const b = (req.body ?? {}) as Record<string, unknown>;
+    const DIA = /^\d{4}-\d{2}-\d{2}$/;
+    const de = txt(b.de, 10), ate = txt(b.ate, 10) || de;
+    if (!DIA.test(de) || !DIA.test(ate) || ate < de || diffDia(de, ate) > 31) throw new FunilError('janela', 'Informe "de" e "ate" (AAAA-MM-DD), com até 31 dias.');
+    const codigo = txt(b.codigo, 40), nome = semAcento(txt(b.paciente, 120));
+    if (!codigo && !nome) throw new FunilError('dados', 'Informe o código do orçamento ou o nome do paciente.');
+    if (!clinilinkConfigurado()) throw new FunilError('clinilink', 'O Clinilink não está configurado neste servidor.');
+    const lista = await orcamentos({ dataInicial: de, dataFinal: ate });
+    const achados = lista.filter((o) => (codigo ? String(o.codigo ?? '') === codigo : nome.split(' ').every((p) => semAcento(o.paciente?.nome ?? '').includes(p))));
+    const resumo = (o: (typeof lista)[number]) => {
+      const s = snapDeOrcamento(o); const card = P().atribuicoes.find((a) => a.cardId === s.id);
+      return { orcamentoId: s.id, codigo: s.codigo, paciente: s.paciente, criadoEm: s.criadoEm, status: s.status, valor: s.valor, unidade: s.unidade, itens: s.itens, jaTemCard: !!card };
+    };
+    if (achados.length !== 1 || b.aplicar !== true) {
+      return res.json({ aplicado: false, encontrados: achados.map(resumo), mensagem: !achados.length ? 'Nenhum orçamento encontrado nesse período.' : achados.length > 1 ? 'Mais de um orçamento: informe o código.' : 'Confira e mande de novo com aplicar=true.' });
+    }
+    const m = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})$/.exec(txt(b.convertidoEm, 16));
+    if (!m) throw new FunilError('dados', 'Informe "convertidoEm" no formato AAAA-MM-DDTHH:MM (horário de Belém).');
+    const agora = new Date();
+    const { a, f, destino, leadId } = lancarConversao(estado, achados[0], { quando: new Date(`${m[1]}T${m[2]}:${m[3]}:00-03:00`), agora, tipo: b.tipo === 'organico' ? 'organico' : 'ativo', responsavel: txt(b.responsavel, 60) || undefined, quem: req.sessao?.nome ?? 'Acesso mestre' });
+    salvar();
+    res.status(201).json({ aplicado: true, funil: f.nome, coluna: destino.label, card: dto(a, f, agora), lead: leadId });
+  })().catch(next);
+});
 
 pipelines.post('/sincronizar', (req, res, next) => {
   rodarSincronizacao(req.body)
