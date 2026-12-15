@@ -536,7 +536,8 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--panel2)}tr.sel td{bac
 .mpw{border-radius:12px;border:1px dashed var(--line);padding:8px 10px;display:flex;flex-direction:column;justify-content:center;gap:1px;font-size:12px;color:var(--mut)}.mpw b{font-size:17px;color:var(--ink)}
 .mpleg{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mut);flex-wrap:wrap;margin-top:12px}.mpleg i{width:18px;height:12px;border-radius:4px;border:1px solid var(--line)}
 .mpres{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;margin:0 0 10px}
-.mpkd{grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin:4px 0 14px}.mpkd .x{font-size:22px}
+.mpkd{grid-template-columns:repeat(3,minmax(0,1fr));gap:0;border:1px solid var(--line);margin:4px 0 14px}.mpkd>div{border:0;padding:14px 18px;gap:7px;background:none}.mpkd>div+div{border-left:1px solid var(--line)}.mpkd .x{font-size:28px;line-height:1.1}.mpkd .note b{color:var(--ink)}
+.mpkb{height:6px;background:var(--panel2);overflow:hidden}.mpkb i{display:block;height:100%;background:var(--s6)}@media(max-width:700px){.mpkd{grid-template-columns:1fr}.mpkd>div+div{border-left:0;border-top:1px solid var(--line)}}
 .mpduo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:16px}.mpduo.um{grid-template-columns:minmax(0,1fr)}@media(max-width:900px){.mpduo{grid-template-columns:1fr}}
 .mpbox{border:1px solid var(--line);border-radius:14px;padding:10px 12px}.mpbt{font-size:13px;font-weight:800;margin-bottom:4px}
 .mpqt td,.mpqt th{padding:6px 8px}.mpqt td:last-child,.mpqt th:last-child{text-align:left;width:38%}.mpqt td:last-child{white-space:nowrap}.mpbar{display:inline-block;vertical-align:middle;width:calc(100% - 46px);height:8px;margin-right:8px}
@@ -545,6 +546,8 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--panel2)}tr.sel td{bac
 .mpit{max-width:380px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mpdt tfoot td{vertical-align:top}
 /* modal do dia quadrado, sem borda redonda (pedido de 15/12/2026) */
 .modal:has(.mpkd),.modal:has(.mpkd) .btn,.mpkd>div,.mpbox,.mpdh .seg,.mpdh .seg button{border-radius:0}
+/* mais largo para as laterais (pedido de 15/12/2026) */
+.modal:has(.mpkd){width:min(1240px,100%)}.modal:has(.mpkd) .mpit{max-width:560px}
 .mptab tr.on td{background:color-mix(in srgb,var(--e-conv) 12%,transparent)}
 @media(max-width:860px){.mpcal{grid-template-columns:repeat(7,minmax(0,1fr))}.mpw,.mph.w{display:none}.mpd{min-height:58px;padding:6px}.mpv{display:none}.mpx{font-size:16px}}
 
@@ -1208,13 +1211,13 @@ function mapaAbrirDia(dia,ord){const D=MAPA.cache[mapaKey()];if(!D)return;const 
   const porDia={};for(const c of cs){const x=porDia[c.dia]||(porDia[c.dia]={n:0,v:0});x.n++;x.v+=c.valor}
   const totN=cs.length,totV=cs.reduce((t,c)=>t+c.valor,0),nDiasCom=Object.keys(porDia).length;
   const rank=Object.entries(porDia).sort((a,b)=>b[1].v-a[1].v||b[1].n-a[1].n).findIndex(([d])=>d===dia)+1;
-  const tkM=totN?totV/totN:0,tk=v/n,pcT=tkM?Math.round((tk-tkM)/tkM*100):0;
+  const tk=v/n;
   const ds2=L.map(c=>c.diasAteConverter).filter(x=>x!=null),md=mediana(ds2);
   const maior=L.reduce((a,c)=>c.valor>a.valor?c:a,L[0]);
-  const kpis=`<div class="mpk mpkd"><div><span class="k">Conversões</span><span class="x">${fInt(n)}</span><span class="note">${mpPct(n,totN)} das ${fInt(totN)} do mês</span></div>
-    <div><span class="k">Valor convertido</span><span class="x">${fBRL(v)}</span><span class="note">${mpPct(v,totV)} do mês · ${rank}º maior dia de ${nDiasCom}</span></div>
-    <div><span class="k">Ticket médio</span><span class="x">${fBRL(tk)}</span><span class="note">${tkM?`<span class="pill ${pcT>=0?'p-ok':'p-bad'}">${pcT>=0?'▲':'▼'} ${Math.abs(pcT)}%</span> vs ${fBRL(tkM)} no mês`:''}</span></div>
-    <div><span class="k">Maior conversão</span><span class="x">${fBRL(maior.valor)}</span><span class="note" title="${esc(maior.paciente)}">${esc(nomeCurto(maior.paciente))}</span></div></div>`;
+  const kbar=p=>`<div class="mpkb" aria-hidden="true"><i style="width:${Math.max(2,Math.min(100,Math.round(p)))}%"></i></div>`;
+  const kpis=`<div class="mpk mpkd"><div><span class="k">Conversões</span><span class="x">${fInt(n)}</span>${kbar(totN?n/totN*100:0)}<span class="note"><b>${mpPct(n,totN)}</b> das ${fInt(totN)} conversões do mês</span></div>
+    <div><span class="k">Valor convertido</span><span class="x">${fBRL(v)}</span>${kbar(totV?v/totV*100:0)}<span class="note"><b>${mpPct(v,totV)}</b> de ${fBRL(totV)} no mês · ${rank}º maior dia de ${nDiasCom}</span></div>
+    <div><span class="k">Maior conversão</span><span class="x">${fBRL(maior.valor)}</span>${kbar(maior.valor/v*100)}<span class="note" title="${esc(maior.paciente)}"><b>${mpPct(maior.valor,v)}</b> do dia · ${esc(nomeCurto(maior.paciente))}</span></div></div>`;
   const barra=(x,cor)=>`<div class="vbar mpbar"><i style="width:${Math.max(3,Math.round(x/v*100))}%;background:${cor}"></i></div>`;
   const qTab=`<div class="mpbox"><div class="mpbt">Quem converteu</div><table class="ftab mpqt"><thead><tr><th>Pessoa</th><th class="n">Conversões</th><th class="n">Valor</th><th>Parte do dia</th></tr></thead><tbody>
     ${Object.entries(quem).sort((a,b)=>b[1].v-a[1].v||b[1].n-a[1].n).map(([k,q])=>`<tr><td title="${esc(k)}"><b>${esc(nomeCurto(k))}</b></td><td class="n">${fInt(q.n)}</td><td class="n"><b>${fBRL(q.v)}</b></td><td>${barra(q.v,'var(--s6)')}<span class="note">${mpPct(q.v,v)}</span></td></tr>`).join('')}</tbody></table></div>`;
