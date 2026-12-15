@@ -919,8 +919,8 @@ function tabelaNaoAgendou(leads) {
   ]));
   return [resumo, tabela];
 }
-/* no-show entre quem agendou no período: valor das consultas em que faltou; "a recuperar" = ainda não remarcou (no CRM de No-show fora de
-   Agendado/Recuperado e sem atendimento depois da falta) */
+/* no-show entre quem agendou no período: valor das consultas em que faltou; "a recuperar" = ainda não remarcou nem foi dado como perdido (no CRM de No-show fora de
+   Agendado, Recuperado e Perdido, e sem atendimento depois da falta) */
 function noShowsDaProjecao(leads) {
   var r = { n: 0, v: 0, nA: 0, vA: 0, leads: [], atacar: {} };
   leads.forEach(function (l, i) {
@@ -928,14 +928,14 @@ function noShowsDaProjecao(leads) {
     var atacar = false;
     l.faltas.forEach(function (f) {
       var v = Number(f.valor) || 0, col = f.crm && f.crm.coluna || '';
-      var remarcou = /agendado|recuperado/i.test(col) || (l.atendido && l.atendidoEm && l.atendidoEm > f.data);
+      var remarcou = /agendado|recuperado|perdido/i.test(col) || (l.atendido && l.atendidoEm && l.atendidoEm > f.data);
       r.v += v; if (!remarcou) { r.vA += v; atacar = true; }
     });
     r.n++; r.leads.push(l); if (atacar) { r.nA++; r.atacar[i] = true; }
   });
   // quem a equipe ainda tem que atacar vem primeiro
   r.leads.sort(function (a, b) { var x = r.leads.indexOf(a), y = r.leads.indexOf(b); return (pendente(b) - pendente(a)) || (x - y); });
-  function pendente(l) { return l.faltas.some(function (f) { var col = f.crm && f.crm.coluna || ''; return !(/agendado|recuperado/i.test(col) || (l.atendido && l.atendidoEm && l.atendidoEm > f.data)); }) ? 1 : 0; }
+  function pendente(l) { return l.faltas.some(function (f) { var col = f.crm && f.crm.coluna || ''; return !(/agendado|recuperado|perdido/i.test(col) || (l.atendido && l.atendidoEm && l.atendidoEm > f.data)); }) ? 1 : 0; }
   return r;
 }
 function abrirNoShows(ns) {
