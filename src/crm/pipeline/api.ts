@@ -223,7 +223,8 @@ pipelines.post('/:id/cards/:cardId/mover', (req, res) => {
 // Conferência da coluna Em aberto no Clinilink: a leitura não move nada; a aplicação move só os cards pedidos, um a um, para a coluna
 // escolhida (quem confere decide o destino), e só se o card ainda estiver em Em aberto. Não manda mensagem a paciente.
 pipelines.get('/:id/conferir-clinilink', (req, res, next) => {
-  conferirNoClinilink(P(), achar(req.params.id), new Date())
+  const etapaId = typeof req.query.etapa === 'string' && req.query.etapa ? req.query.etapa : undefined; // outra coluna, só leitura
+  conferirNoClinilink(P(), achar(req.params.id), new Date(), { etapaId })
     .then((r) => res.json(r))
     .catch((e) => (e instanceof ClinilinkError ? res.status(502).json({ erro: 'clinilink', mensagem: e.message }) : next(e)));
 });

@@ -99,11 +99,13 @@ export type Conferencia = {
   itens: ItemConferencia[];
 };
 
-/** Lê no Clinilink os orçamentos dos cards de Em aberto (um pedido por dia de criação) e a agenda das unidades. Não move nada. */
-export async function conferirNoClinilink(est: EstadoFunis, f: Funil, agora: Date, opc: { cardIds?: string[]; prazoAgendaMs?: number } = {}): Promise<Conferencia> {
+/** Lê no Clinilink os orçamentos dos cards de Em aberto (um pedido por dia de criação) e a agenda das unidades. Não move nada.
+ *  etapaId: confere outra coluna (só leitura; pedido de 15/12: ver quem já pagou antes de escoar a Nova tentativa). */
+export async function conferirNoClinilink(est: EstadoFunis, f: Funil, agora: Date, opc: { cardIds?: string[]; prazoAgendaMs?: number; etapaId?: string } = {}): Promise<Conferencia> {
   if (f.dimensao !== 'orcamento') throw new FunilError('funil', 'A conferência no Clinilink é só para o funil de Orçamentos.');
   if (!clinilinkConfigurado()) throw new FunilError('clinilink', 'A chave do CRM no Clinilink (CRM_CLINILINK_API_KEY) não está configurada.');
-  const hoje = diaBRT(agora), t = topo(f);
+  const hoje = diaBRT(agora), t = opc.etapaId ? f.stages.find((s) => s.id === opc.etapaId) : topo(f);
+  if (!t) throw new FunilError('etapa', 'Essa coluna não existe neste funil.');
   const filtro = opc.cardIds ? new Set(opc.cardIds) : null;
   const cards = visiveis(f, est.atribuicoes).filter((a) => a.stageId === t.id && (!filtro || filtro.has(a.cardId)));
   const dias = [...new Set(cards.map(d0DoCard))].sort();
