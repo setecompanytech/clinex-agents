@@ -2554,7 +2554,7 @@ else{renderNav();if(['home','crm','canais','usuarios','trafego'].includes(h))go(
   fetch('/painel/eu',{credentials:'same-origin'}).then(function(r){return r.ok?r.json():null}).catch(function(){return null}).then(function(u){
     var id=u?String(u.id||u.email||u.nome||''):'';
     if(!forcar&&visto(id))return;
-    quandoPronto(function(){abrir(id,u&&u.nome)});
+    quandoPronto(function(){abrir(id,u&&!u.master?u.nome:'')}); /* conta mestre ("Acesso mestre") sem nome no título */
   });
 })();
 </script>
