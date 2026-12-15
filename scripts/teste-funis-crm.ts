@@ -134,6 +134,12 @@ teste('período do kanban: entrada e colunas finais pelo dia em que o card caiu 
   assert.deepEqual(ids({ de: '2026-09-10', ate: '2026-09-10' }), ['agAntigo', 'negAntigo', 'semRetAntes'], 'Sem retorno pelo dia em que foi movido');
   assert.equal(ids({ de: '2026-01-01', ate: '2026-01-31' }).length, 2, 'período sem nada: só as colunas de trabalho');
   assert.equal(ids({}).length, 9, 'sem período: todos');
+  const criados = (p: { de?: string; ate?: string }) => recortar(f, est.atribuicoes, p, 'criacao').map((a) => a.cardId).sort();
+  assert.deepEqual(criados({ de: '2026-08-20', ate: '2026-08-20' }), ['agAntigo', 'convAntes', 'convAntigoHoje', 'descHoje', 'negAntigo', 'orgAntigoHoje', 'semRetAntes', 'topoFora'],
+    'Só pela criação: os orçamentos criados no dia, em qualquer coluna (inclusive as de trabalho e as finais)');
+  assert.deepEqual(criados({ de: '2026-11-02', ate: '2026-11-02' }), [], 'Só pela criação: coluna de trabalho não aparece fora do dia da criação');
+  assert.deepEqual(criados({ de: '2026-10-01', ate: '2026-10-01' }), ['topoHoje'], 'Só pela criação: Em aberto pela criação do orçamento, não pela entrada no kanban');
+  assert.equal(criados({}).length, 9, 'Só pela criação sem período: todos');
 });
 teste('valor negociado substitui o valor; estrelas por faixa de valor; cadência estourada', () => {
   const est = novoEstado(); const f = funilDestino(est, 'orcamento', AGORA); ingerir(est, f, [snap('a', undefined, 500)], em('2026-10-28'));

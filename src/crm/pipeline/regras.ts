@@ -126,8 +126,8 @@ export function entradaEmClasse(a: Atribuicao, f: Funil, fn: (c: Classe) => bool
 }
 
 /**
- * A data que o período do kanban olha em cada card. Regra ÚNICA, sem opções (decisão do usuário em 15/12/2026; substitui a de 14/12,
- * que usava a criação do orçamento em quase todas as colunas):
+ * A data que o período do kanban olha em cada card. Regra PADRÃO (decisão do usuário em 15/12/2026; substitui a de 14/12, que usava a
+ * criação do orçamento em quase todas as colunas). Existe também a opção "Só pela criação", desligada por padrão (ver diaDaCriacao):
  * - coluna de ENTRADA (a 1ª do funil: EM ABERTO, No-show): o dia em que o card caiu nela, isto é, quando entrou no kanban;
  * - colunas FINAIS (convertido ativo e orgânico, recuperado, descarte, sem retorno, perdido): o dia em que o card foi movido para lá
  *   (a mesma data do selo "Conversão" do card e do Mapa de conversão). Orçamento antigo convertido hoje aparece no filtro de hoje;
@@ -143,8 +143,17 @@ export function diaDoPeriodo(a: Atribuicao, f: Funil): string | null {
   return null;
 }
 
-export function recortar(f: Funil, atribs: Atribuicao[], p: Periodo): Atribuicao[] {
+/**
+ * Opção "Só pela criação" do kanban (pedido do usuário em 15/12/2026; desligada por padrão): TODAS as colunas pelo dia em que o orçamento
+ * foi criado no Clinilink (No-show: o dia da consulta que faltou; card manual: quando foi cadastrado), onde quer que o card esteja hoje.
+ * Serve para ver "os orçamentos de tal dia" e bater com a tela do Clinilink.
+ */
+export const diaDaCriacao = (a: Atribuicao) => diaBRT(a.ultimoSnapshot.criadoEm || a.originSnapshot.criadoEm || a.enteredAt);
+export type ModoPeriodo = 'padrao' | 'criacao';
+
+export function recortar(f: Funil, atribs: Atribuicao[], p: Periodo, modo: ModoPeriodo = 'padrao'): Atribuicao[] {
   if (!p.de && !p.ate) return atribs;
+  if (modo === 'criacao') return atribs.filter((a) => dentro(diaDaCriacao(a), p));
   return atribs.filter((a) => { const d = diaDoPeriodo(a, f); return d === null || dentro(d, p); });
 }
 

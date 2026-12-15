@@ -5,7 +5,8 @@ var FV = {
   lista: null, rotina: null, clinilink: false, atend: [], id: lerLS('crm-fv-id') || '', dados: null, carregando: false, erro: null,
   sub: ['kanban', 'log', 'relatorio', 'executivo'].indexOf(lerLS('crm-fv-sub')) >= 0 ? lerLS('crm-fv-sub') : 'kanban',
   f: { de: '', ate: '', unidade: '', responsavel: '', q: '', estrelas: 0 },
-  mais: {}, drag: null, REL: null, LOG: null, EXE: null, rde: '', rate: '', ctl: 0
+  mais: {}, drag: null, REL: null, LOG: null, EXE: null, rde: '', rate: '', ctl: 0,
+  criacao: false /* opção "Só pela criação" do período (15/12): começa sempre desligada, a regra padrão é a de sempre */
 };
 var FV_SUBS = [['kanban', 'Kanban'], ['log', 'Log de movimentações'], ['relatorio', 'Relatório'], ['executivo', 'Painel executivo']];
 
@@ -38,6 +39,7 @@ function fvQuery() {
   if (f.unidade) q.push('unidade=' + encodeURIComponent(f.unidade));
   if (f.responsavel) q.push('responsavel=' + encodeURIComponent(f.responsavel));
   if (f.q) q.push('q=' + encodeURIComponent(f.q));
+  if (FV.criacao && (f.de || f.ate)) q.push('data=criacao');
   return q.join('&');
 }
 function fvCarregarLista() {
@@ -73,6 +75,14 @@ function fvRepintarKanban() {
   novos.forEach(function (el) { tela.appendChild(el); });
   var q = tela.querySelector(':scope > .fv-quadro'); if (q) q.scrollLeft = rolagem;
   return true;
+}
+/* chave "Só pela criação" da barra de período (só no kanban e com período escolhido) */
+function fvSoCriacao() {
+  return h('label', { class: 'per-cmp per-criacao', title: 'Ligado: todas as colunas pelo dia em que o orçamento foi criado no Clinilink (para bater com a tela de orçamentos de um dia). Desligado (padrão): Em aberto pela entrada no kanban, colunas finais pelo dia em que o card foi movido, colunas de trabalho sempre.' }, [
+    h('input', { type: 'checkbox', checked: !!FV.criacao, onchange: function (e) { FV.criacao = !!e.target.checked; fvRecarregarCards(); desenhar(true); } }),
+    h('span', { class: 'per-sw', 'aria-hidden': 'true' }),
+    h('span', { text: 'Só pela criação' })
+  ]);
 }
 function fvRecarregarCards() { return fvCarregarCards().then(function () { if (S.aba !== 'pipelines') return; if (!fvRepintarKanban()) comFoco(function () { desenhar(true); }); }); }
 
@@ -113,13 +123,18 @@ function fvFiltros() {
     h('select', { class: 'in', 'aria-label': 'Unidade', onchange: function (e) { f.unidade = e.target.value; fvRecarregarCards(); } }, [h('option', { value: '', text: 'Todas as unidades' })].concat(D.unidades.map(function (u) { return h('option', { value: u, text: u, selected: f.unidade === u }); }))),
     h('select', { class: 'in', 'aria-label': 'Responsável', onchange: function (e) { f.responsavel = e.target.value; fvRecarregarCards(); } }, [h('option', { value: '', text: 'Todos os responsáveis' })].concat(D.responsaveis.map(function (u) { return h('option', { value: u, text: u, selected: f.responsavel === u }); }))),
     h('select', { class: 'in', 'aria-label': 'Estrelas', onchange: function (e) { f.estrelas = Number(e.target.value); desenhar(true); } }, [h('option', { value: '0', text: 'Todas as estrelas' })].concat([1, 2, 3, 4, 5].map(function (n) { return h('option', { value: String(n), text: fvEstrelas(n), selected: f.estrelas === n }); }))),
-    temFiltro ? botao('Limpar', '', function () { FV.f = { de: '', ate: '', unidade: '', responsavel: '', q: '', estrelas: 0 }; perSalvar('pipelines', { id: 'tudo', cmp: perComparar('pipelines') }); FV.EXE = null; FV.REL = null; FV.LOG = null; fvRecarregarCards(); desenhar(true); }, 'x') : null
+    temFiltro ? botao('Limpar', '', function () { FV.f = { de: '', ate: '', unidade: '', responsavel: '', q: '', estrelas: 0 }; FV.criacao = false; perSalvar('pipelines', { id: 'tudo', cmp: perComparar('pipelines') }); FV.EXE = null; FV.REL = null; FV.LOG = null; fvRecarregarCards(); desenhar(true); }, 'x') : null
   ]);
 }
-/* datas do período: regra única, sem escolha (decisão de 15/12/2026). Entrada e colunas finais pelo dia em que o card caiu nelas;
-   colunas de trabalho sempre. Fica na mesma linha da última sincronização (barra compacta). */
+/* datas do período, regra padrão (decisão de 15/12/2026): entrada e colunas finais pelo dia em que o card caiu nelas; colunas de trabalho
+   sempre. Com a opção "Só pela criação" ligada, todas as colunas pela criação do orçamento. Fica na mesma linha da última sincronização. */
 function fvRegraDatas(D) {
   var ent = D.funil.stages[0] ? D.funil.stages[0].label : 'entrada';
+  if (FV.criacao && (FV.f.de || FV.f.ate)) {
+    var oque = D.funil.dimensao === 'agendamento' ? 'pelo dia da consulta que faltou' : D.funil.dimensao === 'lead' ? 'pelo dia em que o card foi cadastrado' : 'pelo dia em que o orçamento foi criado no Clinilink';
+    return h('p', { class: 'fv-regra on', title: 'Opção "Só pela criação" ligada: o período vale igual para todas as colunas, ' + oque + ', esteja o card onde estiver hoje. Desligue a opção ao lado do período para voltar à regra padrão. A busca ignora o período.' },
+      [ico('calendar', 13), h('span', { text: 'Só pela criação: todas as colunas ' + oque })]);
+  }
   return h('p', { class: 'fv-regra', title: 'Como o período da barra do topo vale em cada coluna. ' + ent + ': o dia em que o card caiu no kanban. Colunas finais (convertido, descarte, sem retorno, perdido, recuperado): o dia em que o card foi movido para lá, mesmo que o orçamento seja antigo (a data "Conversão" do card). Colunas de trabalho (primeiro contato, nova tentativa, desconto, retorno personalizado, em negociação, agendado...): aparecem sempre, seja qual for o período. A busca ignora o período.' },
     [ico('calendar', 13), h('span', { text: ent.charAt(0) + ent.slice(1).toLowerCase() + ' pela entrada no kanban · colunas finais pelo dia em que o card foi movido · colunas de trabalho mostram tudo' })]);
 }

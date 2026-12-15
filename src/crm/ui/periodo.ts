@@ -118,7 +118,8 @@ function barraPeriodo() {
   if (aba === 'funil' || aba === 'leads') {
     extras.push(h('label', { class: 'per-campo' }, [h('span', { text: 'Pela data de' }), h('select', { class: 'in', 'aria-label': 'Data considerada', onchange: function (e) { gravarLS('crm-per-campo', e.target.value); desenhar(true); } }, PER_CAMPOS.map(function (c) { return h('option', { value: c[0], text: c[1], selected: perCampo() === c[0] }); }))]));
   }
-  return h('div', { class: 'per-barra', role: 'region', 'aria-label': 'Filtro de período' }, extras.concat([trig, atalhos]));
+  var fim = aba === 'pipelines' && p.id !== 'tudo' && FV.sub === 'kanban' ? [fvSoCriacao()] : []; /* opção "Só pela criação" (15/12) */
+  return h('div', { class: 'per-barra', role: 'region', 'aria-label': 'Filtro de período' }, extras.concat([trig, atalhos], fim));
 }
 
 /* ------------------------------------------------------------------ painel com calendário */
