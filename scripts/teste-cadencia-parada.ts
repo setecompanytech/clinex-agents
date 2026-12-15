@@ -2,6 +2,7 @@
  * Cadência parada (pedido de 15/12/2026): 276 cards presos na Nova tentativa porque a IA não manda passo atrasado e ninguém decidia.
  * 1) Passo da Nova tentativa ou do Desconto vencido há 3 dias, sem resposta e sem movimento -> segue para Sem retorno (encerramento
  *    vence no dia, a mensagem atrasada não sai); encerramento vencido há 3 dias sem sair -> descarte "Sem retorno".
+ * 3) Em negociação parada há 5 dias (sem resposta, contato nem movimento) -> Sem retorno direto no encerramento (msg 4 no dia).
  * 2) Arrastar o card PARA FRENTE (ex.: Nova tentativa -> Sem retorno) leva a cadência junto: o passo da coluna vence hoje.
  * Sem rede e sem banco. Rodar: npx tsx scripts/teste-cadencia-parada.ts
  */
@@ -134,6 +135,94 @@ teste('desconto já enviado: voltar e levar de novo para Desconto não manda out
   acompanharCardTrabalho(l, 'desconto', em('2026-12-07', '10:00'), 'DESCONTO');
   assert.equal(l.faseId, fase);
   assert.equal(proximoPasso(l, '2026-12-07')?.passo.id, 'encerramento');
+});
+
+// ---------------------------------------------------------------- negociação parada (pedido de 15/12/2026: 200 cards, 5 dias)
+/** respondeu "Obrigada" em 05/12 (sexta): foi para Em negociação e ninguém mais falou */
+function leadNaNegociacao(): Lead {
+  const l = leadNaNovaTentativa();
+  aplicar(l, { tipo: 'resposta', texto: 'Obrigada' }, em('2026-12-05', '10:00'));
+  assert.equal(l.status, 'negociacao');
+  return l;
+}
+teste('negociação: 4 dias quieto fica; no 5º dia vai para Sem retorno com o encerramento vencendo hoje', () => {
+  const l = leadNaNegociacao();
+  automatizar(l, em('2026-12-09'));
+  assert.equal(l.status, 'negociacao');
+  automatizar(l, em('2026-12-10'));
+  assert.equal(l.status, 'sem_retorno');
+  const px = proximoPasso(l, '2026-12-10')!;
+  assert.equal(px.passo.id, 'encerramento');
+  assert.equal(px.situacao, 'hoje');
+  assert.equal(itemDoLead(l, '2026-12-10'), 'semretorno');
+  assert.ok(l.eventos.some((e) => /Negociação parada: 5 dias sem resposta nem contato \(último movimento em 05\/12\)/.test(e.texto)));
+});
+teste('negociação: contato da equipe ou nova resposta recomeça a contagem', () => {
+  const l = leadNaNegociacao();
+  aplicar(l, { tipo: 'contato', canal: 'whatsapp', naoFoiRecepcao: true, texto: 'mandei os horários' }, em('2026-12-08', '15:00'));
+  automatizar(l, em('2026-12-12'));
+  assert.equal(l.status, 'negociacao');
+  automatizar(l, em('2026-12-13'));
+  assert.equal(l.status, 'sem_retorno');
+  const m = leadNaNegociacao();
+  aplicar(m, { tipo: 'resposta', texto: 'vou ver com meu marido' }, em('2026-12-09', '11:00'));
+  automatizar(m, em('2026-12-13'));
+  assert.equal(m.status, 'negociacao');
+});
+teste('negociação: data combinada (retorno personalizado) segura até 5 dias depois dela', () => {
+  const l = leadNaNegociacao();
+  aplicar(l, { tipo: 'retorno', data: '2026-12-20' }, em('2026-12-06', '10:00'));
+  automatizar(l, em('2026-12-15'));
+  assert.equal(l.status, 'negociacao');
+  automatizar(l, em('2026-12-24'));
+  assert.equal(l.status, 'negociacao');
+  automatizar(l, em('2026-12-25'));
+  assert.equal(l.status, 'sem_retorno');
+});
+teste('negociação: no-show fica com o funil dele', () => {
+  const l = leadNaNegociacao();
+  l.noShow = true;
+  automatizar(l, em('2026-12-20'));
+  assert.equal(l.status, 'negociacao');
+  const m = leadNaNegociacao();
+  m.fonte = 'noshow';
+  automatizar(m, em('2026-12-20'));
+  assert.equal(m.status, 'negociacao');
+});
+teste('negociação: só das 8h às 17h; desligada na configuração não mexe', () => {
+  const l = leadNaNegociacao();
+  automatizar(l, em('2026-12-10', '18:00'));
+  assert.equal(l.status, 'negociacao');
+  automatizar(l, em('2026-12-11', '07:30'));
+  assert.equal(l.status, 'negociacao');
+  automatizar(l, em('2026-12-11', '08:10'));
+  assert.equal(l.status, 'sem_retorno');
+  const m = leadNaNegociacao();
+  automatizar(m, em('2026-12-20'), { semResposta: { ativa: true, dia: 3 }, descarteD8: { ativa: true, dias: 1 }, cadenciaParada: { ativa: true, dias: 3 }, negociacaoParada: { ativa: false, dias: 5 } });
+  assert.equal(m.status, 'negociacao');
+});
+teste('negociação parada: a mensagem 4 saiu e o D8 descarta; não saiu, a cadência parada descarta 3 dias depois', () => {
+  const l = leadNaNegociacao();
+  automatizar(l, em('2026-12-10'));
+  aplicar(l, { tipo: 'contato', canal: 'whatsapp', naoFoiRecepcao: true, passo: 'encerramento', msg: 4, auto: true }, em('2026-12-10', '16:00'));
+  automatizar(l, em('2026-12-11'));
+  assert.equal(l.status, 'descarte');
+  assert.equal(l.descarte?.motivo, 'Sem retorno');
+  const m = leadNaNegociacao();
+  automatizar(m, em('2026-12-10'));
+  automatizar(m, em('2026-12-12'));
+  assert.equal(m.status, 'sem_retorno');
+  automatizar(m, em('2026-12-13'));
+  assert.equal(m.status, 'descarte');
+  assert.equal(m.descarte?.motivo, 'Sem retorno');
+});
+teste('negociação parada: o paciente responde depois de ir para Sem retorno e volta para Em negociação', () => {
+  const l = leadNaNegociacao();
+  automatizar(l, em('2026-12-10'));
+  aplicar(l, { tipo: 'resposta', texto: 'Ainda quero, pode marcar sábado?' }, em('2026-12-10', '17:00'));
+  assert.equal(l.status, 'negociacao');
+  automatizar(l, em('2026-12-14'));
+  assert.equal(l.status, 'negociacao');
 });
 
 console.log(process.exitCode ? 'Houve falhas.' : `${ok} testes ok`);

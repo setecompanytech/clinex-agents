@@ -245,7 +245,9 @@ export function checagens(estado: Estado, l: Lead, agora: Date, cfg: ConfigAuto,
   const retoma = !noShowDeOntem && ['tentativa', 'desconto', 'encerramento'].includes(passo.id) && px.situacao === 'atrasada' && px.atraso <= 3
     && ultimoContato?.auto === true && !l.eventos.some((e) => e.tipo === 'resposta')
     && !contatos.some((e) => diffDias(diaDoInstante(e.quando), hoje) <= 1);
-  if (passo.id !== 'noshow' && recebeuPelaBaseAntiga(l)) add('vence', 'Passo vence hoje', false, 'Base antiga: a IA manda só a primeira mensagem, a equipe acompanha');
+  // quem respondeu e depois parou (negociação parada ou "Parou de responder") recebe o encerramento mesmo sendo da base antiga (15/12)
+  const encerraQuemRespondeu = passo.id === 'encerramento' && l.eventos.some((e) => e.tipo === 'resposta');
+  if (passo.id !== 'noshow' && recebeuPelaBaseAntiga(l) && !encerraQuemRespondeu) add('vence', 'Passo vence hoje', false, 'Base antiga: a IA manda só a primeira mensagem, a equipe acompanha');
   else if (retoma) add('vence', 'Passo vence hoje (ou retomada)', true, `Passo de ${px.atraso} dia${px.atraso === 1 ? '' : 's'} atrás: a IA retoma`);
   else if (noShowDeOntem) add('vence', 'Passo vence hoje (ou no-show de ontem)', true, 'No-show de ontem: o convite sai um dia depois');
   else if (antigo) add('vence', 'Passo vence hoje (ou base antiga)', true, `Base antiga: orçamento de ${diffDias(l.d0, hoje)} dias atrás`);

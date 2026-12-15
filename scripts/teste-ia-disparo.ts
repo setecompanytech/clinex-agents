@@ -479,6 +479,21 @@ await teste('base antiga: depois da primeira mensagem a IA não manda mais nada;
   assert.equal(envios().length, 1); assert.equal(l.status, 'descarte'); assert.equal(l.descarte?.motivo, 'Sem retorno');
   assert.ok(l.eventos.some((x) => /Cadência parada/.test(x.texto)));
 });
+await teste('base antiga que respondeu e parou em Em negociação: 5 dias quieto vai para Sem retorno e recebe a mensagem 4', async () => {
+  pedidos.length = 0; const e = novo(); ligarBase(e); const l = antigo(e, 'BIA', '91988880016', 12);
+  assert.equal((await rodarDisparoAuto(e, MANHA, { conferirAntigo: LIVRE })).enviados, 1);
+  aplicar(l, { tipo: 'resposta', texto: 'Obrigada' } as never, em(somaDias(HOJE, 1), '10:00'));
+  assert.equal(l.status, 'negociacao');
+  automatizar(l, em(somaDias(HOJE, 5), '09:00'));
+  assert.equal(l.status, 'negociacao', '4 dias quieto: ainda não');
+  const dia = somaDias(HOJE, 6); automatizar(l, em(dia, '09:00'));
+  assert.equal(l.status, 'sem_retorno'); assert.ok(l.eventos.some((x) => /Negociação parada: 5 dias/.test(x.texto)));
+  assert.equal((await rodarDisparoAuto(e, em(dia, '12:00'), { conferirAntigo: LIVRE })).enviados, 0, 'o encerramento sai às 16h');
+  assert.equal((await rodarDisparoAuto(e, em(dia, '16:30'), { conferirAntigo: LIVRE })).enviados, 1, 'base antiga que respondeu recebe a mensagem 4');
+  assert.equal(envios().at(-1)!.corpo.template.name, 'encerramento_d7');
+  automatizar(l, em(somaDias(dia, 1), '09:00'));
+  assert.equal(l.status, 'descarte'); assert.equal(l.descarte?.motivo, 'Sem retorno');
+});
 await teste('no-show que chegou um dia depois ainda recebe o convite; com 2 dias, remarcado ou sem conferência, não', async () => {
   const falta = (e: Estado, tel: string, dias: number) => { const l = lead(e, 'FALTOU', tel, {}, somaDias(HOJE, -dias)); l.fonte = 'noshow'; l.status = 'negociacao'; l.noShow = true; l.statusDesde = somaDias(HOJE, 1 - dias); l.faseId = `negociacao:${l.statusDesde}:1`; l.pulados = ['orcamento']; l.cardId = 'ns1';
     const fn = e.pipelines.funis.find((x) => x.dimensao === 'agendamento')!, snap = { id: 'ns1', paciente: 'FALTOU', contato: tel, subtitulo: '', valor: 300, itens: [], criadoEm: `${somaDias(HOJE, -dias)}T10:00:00-03:00` };

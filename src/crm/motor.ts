@@ -401,8 +401,8 @@ export function aplicar(lead: Lead, a: Acao, agora: Date): void {
 
 /** Aplica o que o guia faz sozinho com o passar dos dias. Idempotente. Devolve quantas mudanças fez. */
 /** Parâmetros das duas automações do próprio guia (editáveis na tela de automações). Padrão = o guia. */
-export type CfgAuto = { semResposta: { ativa: boolean; dia: number }; descarteD8: { ativa: boolean; dias: number }; cadenciaParada?: { ativa: boolean; dias: number } };
-export const CFG_PADRAO: CfgAuto = { semResposta: { ativa: true, dia: 3 }, descarteD8: { ativa: true, dias: 1 }, cadenciaParada: { ativa: true, dias: 3 } };
+export type CfgAuto = { semResposta: { ativa: boolean; dia: number }; descarteD8: { ativa: boolean; dias: number }; cadenciaParada?: { ativa: boolean; dias: number }; negociacaoParada?: { ativa: boolean; dias: number } };
+export const CFG_PADRAO: CfgAuto = { semResposta: { ativa: true, dia: 3 }, descarteD8: { ativa: true, dias: 1 }, cadenciaParada: { ativa: true, dias: 3 }, negociacaoParada: { ativa: true, dias: 5 } };
 /** Ordem dos passos da fase Sem retorno (colunas Nova tentativa, Desconto e Sem retorno do funil de Orçamentos). */
 const ORDEM_SR = ['tentativa', 'desconto', 'encerramento'] as const;
 const fmtDia = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
@@ -433,6 +433,20 @@ export function automatizar(lead: Lead, agora: Date, cfg: CfgAuto = CFG_PADRAO):
       mudou++;
     }
   }
+  // Negociação parada (pedido de 15/12/2026): as mensagens 5 a 8 são da equipe e a coluna não tinha saída automática. Qualquer
+  // resposta ("Obrigada", emoji, "Ok") levava o lead para Em negociação e ele ficava lá (200 cards em 15/12, 59 com mais de 15 dias).
+  // N dias sem nenhum movimento (resposta do paciente, contato da equipe, mudança de coluna) e sem data combinada nesse tempo ->
+  // segue para Sem retorno direto no encerramento (msg 4, que a IA manda às 16h do mesmo dia); sem resposta, o D8 descarta.
+  // Só orçamentos: o no-show tem o funil dele. Só das 8h às 17h, para o encerramento sair no mesmo dia.
+  const np = cfg.negociacaoParada ?? CFG_PADRAO.negociacaoParada!;
+  if (np.ativa && lead.status === 'negociacao' && !lead.noShow && lead.fonte !== 'noshow' && !(lead.retornoData && diffDias(lead.retornoData, hoje) < np.dias)) {
+    const ult = ultimoMovimentoDoLead(lead), desde = ult ? diaDoInstante(new Date(ult).toISOString()) : lead.statusDesde, h = horaDe(agora).h;
+    if (diffDias(desde, hoje) >= np.dias && diffDias(lead.statusDesde, hoje) >= np.dias && h >= 8 && h < 17) {
+      entrar(lead, 'sem_retorno', hoje, { pulados: ['tentativa', 'desconto'] });
+      evento(lead, agora, { tipo: 'automacao', auto: true, texto: `Negociação parada: ${diffDias(desde, hoje)} dias sem resposta nem contato (último movimento em ${fmtDia(desde)}). Seguiu para Sem retorno: o encerramento (msg 4) sai hoje.` });
+      return mudou + 1; // a cadência parada (abaixo) não mexe no lead que acabou de entrar
+    }
+  }
   // Cadência parada (pedido de 15/12/2026): a IA não manda passo atrasado ("só uma pessoa decide") e, sem ninguém decidir, o lead
   // ficava para sempre na Nova tentativa (276 cards em 15/12). Passo da Nova tentativa ou do Desconto vencido há N dias, sem resposta
   // à última mensagem e sem nenhum movimento nesse tempo -> segue para Sem retorno: o encerramento (msg 4) vence no mesmo dia e a IA
@@ -444,7 +458,10 @@ export function automatizar(lead: Lead, agora: Date, cfg: CfgAuto = CFG_PADRAO):
     const px = proximoPasso(lead, hoje), h = horaDe(agora).h;
     const ult = ultimoMovimentoDoLead(lead), quieto = !ult || diffDias(diaDoInstante(new Date(ult).toISOString()), hoje) >= cp.dias;
     const ultimaFala = [...lead.eventos].reverse().find((e) => e.tipo === 'contato' || e.tipo === 'resposta');
-    if (px && px.situacao === 'atrasada' && px.atraso >= cp.dias && quieto && ultimaFala?.tipo !== 'resposta' && h >= 8 && h < 17) {
+    // no encerramento conta só resposta desde a entrada em Sem retorno: quem veio da negociação parada (a última fala foi do paciente)
+    // e não recebeu a msg 4 (WhatsApp recusou, pediu para parar) também sai, em vez de ficar para sempre
+    const semResposta = px?.passo.id === 'encerramento' ? !lead.eventos.some((e) => e.tipo === 'resposta' && diaDoInstante(e.quando) >= lead.statusDesde) : ultimaFala?.tipo !== 'resposta';
+    if (px && px.situacao === 'atrasada' && px.atraso >= cp.dias && quieto && semResposta && h >= 8 && h < 17) {
       if (px.passo.id === 'tentativa' || px.passo.id === 'desconto') {
         entrar(lead, 'sem_retorno', hoje, { pulados: ['tentativa', 'desconto'] });
         evento(lead, agora, { tipo: 'automacao', auto: true, texto: `Cadência parada: ${px.passo.rotulo} vencida desde ${fmtDia(px.vence)}, sem resposta. Seguiu para Sem retorno: o encerramento vence hoje.` });
