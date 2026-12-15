@@ -163,6 +163,13 @@ let escritas = 0;
  * ou um evento que a memória desta instância não tem, a memória está velha (outra instância da Vercel mexeu depois): a linha NÃO é
  * gravada por cima; a memória passa a ser a do banco.
  */
+/**
+ * Exceção controlada à trava acima (15/12/2026): cards cuja DATA de conversão um administrador ajustou (pipelines/ajustar-conversoes).
+ * O histórico deles muda de data em vez de crescer; sem isto a trava acharia que a memória está velha e desfaria o ajuste. Vale para a
+ * próxima gravação de cada card e sai da lista assim que ele é gravado.
+ */
+export const reescritaPermitida = new Set<string>();
+
 async function semSobrescreverNovidade(c: ColAny, mudadas: [string, { l: Linha; s: string }][], estado: Estado, antes: Map<string, string>): Promise<[string, { l: Linha; s: string }][]> {
   const card = c.tabela === 'pipeline_card_assignments', col = card ? 'card_id' : 'id';
   const ids = [...new Set(mudadas.map(([, v]) => String(v.l[col])))];
@@ -173,6 +180,7 @@ async function semSobrescreverNovidade(c: ColAny, mudadas: [string, { l: Linha; 
   }
   const velha = (banco: Linha, memoria: Linha): boolean => {
     if (card) {
+      if (reescritaPermitida.has(String(memoria.card_id))) return false;
       const tem = new Set(((memoria.historico as { em: string }[]) ?? []).map((m) => Date.parse(m.em)));
       return ((banco.historico as { em: string }[]) ?? []).some((m) => !tem.has(Date.parse(m.em)));
     }
@@ -215,6 +223,7 @@ export function gravarMudancas(estado: Estado): Promise<unknown> {
           await sbGravar(c.tabela, mudadas.map(([, v]) => v.l), c.chave.join(','));
           escritas++;
           for (const [k, v] of mudadas) antes.set(k, v.s);
+          if (c.tabela === 'pipeline_card_assignments') for (const [, v] of mudadas) reescritaPermitida.delete(String(v.l.card_id));
         }
         const sumiram = [...antes.keys()].filter((k) => !agora.has(k));
         if (sumiram.length) {

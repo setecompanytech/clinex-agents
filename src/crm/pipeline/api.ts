@@ -7,6 +7,8 @@ import { conferirNoClinilink, converterPeloClinilink, moverConvertidos, POR_CONF
 import { aplicarAutomacoes, atrasado, diaBRT, diasNaEtapa, diffDia, estrelas, funisPadrao, moverCard, recortar, somaDia, validarAutomacoes, validarConfig, valorExibido, visiveis } from './regras.js';
 import { sincronizar, snapDeOrcamento } from './ingestao.js';
 import { lancarConversao } from './lancar-conversao.js';
+import { aplicarAjuste, planejarAjuste } from './ajustar-conversao.js';
+import { reescritaPermitida } from '../persistencia.js';
 import { leadsDosOrcamentos } from '../leadsOrcamento.js';
 import { leadsDosNoShow } from '../leadsNoShow.js';
 import { alinharCardsELeads, atribuirResponsaveis } from '../sincroniaCardLead.js';
@@ -354,6 +356,34 @@ pipelines.post('/importar-orcamento', exigirAdmin, (req, res, next) => {
     salvar();
     res.status(201).json({ aplicado: true, funil: f.nome, coluna: destino.label, card: dto(a, f, agora), lead: leadId });
   })().catch(next);
+});
+
+/**
+ * Ajusta a DATA de conversões que já existem (conciliação com os lançamentos do mês, pedido de 15/12/2026). Só administrador.
+ * body: { itens: [{ cardId, dia: 'AAAA-MM-DD' }], motivo?, aplicar? }. Tudo ou nada: com qualquer erro, ou sem aplicar=true, só devolve
+ * o plano. Aplicado, devolve também o que havia antes de cada card (backup), para poder desfazer.
+ */
+pipelines.post('/ajustar-conversoes', exigirAdmin, (req, res) => {
+  const b = (req.body ?? {}) as Record<string, unknown>;
+  const itens = Array.isArray(b.itens) ? (b.itens as Record<string, unknown>[]) : [];
+  if (!itens.length || itens.length > 300) throw new FunilError('dados', 'Informe "itens": [{ cardId, dia }] (até 300).');
+  const agora = new Date();
+  const vistos = new Set<string>();
+  const planos: ReturnType<typeof planejarAjuste>[] = [], erros: { cardId: string; erro: string }[] = [];
+  for (const it of itens) {
+    const cardId = txt(it?.cardId, 60), dia = txt(it?.dia, 10);
+    if (vistos.has(cardId)) { erros.push({ cardId, erro: 'Card repetido na lista.' }); continue; }
+    vistos.add(cardId);
+    try { planos.push(planejarAjuste(estado, cardId, dia, agora)); } catch (e) { erros.push({ cardId, erro: (e as Error).message }); }
+  }
+  const plano = planos.map(({ ajuste: { antes: _a, ...r } }) => r);
+  if (erros.length || b.aplicar !== true) {
+    return res.json({ aplicado: false, plano, erros, mensagem: erros.length ? 'Nada foi aplicado: corrija os erros.' : 'Confira e mande de novo com aplicar=true.' });
+  }
+  const quem = req.sessao?.nome ?? 'Acesso mestre', motivo = txt(b.motivo, 120);
+  for (const p of planos) { aplicarAjuste(estado, p, quem, motivo, agora); reescritaPermitida.add(p.ajuste.cardId); }
+  salvar();
+  res.json({ aplicado: true, plano, backup: planos.map((p) => p.ajuste) });
 });
 
 pipelines.post('/sincronizar', (req, res, next) => {
