@@ -49,6 +49,17 @@ const css = `
 .fn-rec-r{font-size:13px;font-weight:700;color:var(--ink2)}
 .fn-rec-v{font:800 34px/1.1 "Segoe UI Variable Display","Segoe UI",system-ui;letter-spacing:-.03em;font-variant-numeric:tabular-nums;color:var(--ink)}
 .fn-rec-s{font-size:12.5px;color:var(--mut)}
+/* No-show dentro da Projeção de receita (pedido de 15/12/2026): quanto do agendado virou falta e quanto a equipe ainda tem que recuperar */
+.fn-ns{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:12px;padding:10px 14px;border-radius:14px;background:color-mix(in srgb,#dc2626 7%,var(--card));border:1px solid color-mix(in srgb,#dc2626 24%,transparent);transition:background .15s}
+.fn-ns:hover{background:color-mix(in srgb,#dc2626 12%,var(--card))}
+.fn-ns-l{display:flex;align-items:center;gap:9px;flex-wrap:wrap;font-size:13px;color:var(--ink)}
+.fn-ns-l b{font-size:15px;font-variant-numeric:tabular-nums}
+.fn-ns-l small{color:var(--mut);font-size:12px}
+.fn-ns-tag{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:99px;background:#dc2626;color:#fff;font-size:11px;font-weight:800;letter-spacing:.03em;text-transform:uppercase}
+.fn-ns-a{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:800;color:#b91c1c;white-space:nowrap}
+.fn-ns-a b{font-size:14px;font-variant-numeric:tabular-nums}
+[data-theme="dark"] .fn-ns-a{color:#f87171}
+.fn-ns.ok{background:transparent;border-style:dashed;border-color:var(--line)}.fn-ns.ok .fn-ns-l{color:var(--mut)}
 .fn-rec-barra{display:block;height:6px;margin-top:8px;border-radius:99px;background:color-mix(in srgb,var(--ink) 8%,transparent);overflow:hidden}
 .fn-rec-barra i{display:block;height:100%;border-radius:99px;background:#16a34a}
 [data-theme="dark"] .fn-rec-barra i{background:#4ade80}
@@ -710,11 +721,16 @@ function desenharGeral() {
     metrica({ tom: 't-teal', rotulo: 'Atendidos pelo médico', valor: inteiro(t.atendidos), sub: 'no dia da consulta', chave: 'atendido' })
   ]));
   var efetivo = t.projecao > 0 ? Math.min(100, t.receita / t.projecao * 100) : 0;
+  var ns = noShowsDaProjecao(d.leads || []);
   app.appendChild(h('div', { class: 'fn-receitas' }, [
-    h('button', { type: 'button', class: 'fn-rec', onclick: function () { abrirMetrica('agendou', 'Projeção de receita'); } }, [
+    h('button', { type: 'button', class: 'fn-rec', onclick: function (e) { if (ns.n && e.target.closest && e.target.closest('.fn-ns')) return abrirNoShows(ns); abrirMetrica('agendou', 'Projeção de receita'); } }, [
       h('span', { class: 'fn-rec-r', text: 'Projeção de receita' }),
       h('b', { class: 'fn-rec-v', text: reais(t.projecao) }),
-      h('span', { class: 'fn-rec-s', text: 'valor do que foi agendado no período · ' + inteiro(t.agendamentos || t.agendaram) + ' agendamento(s)' })
+      h('span', { class: 'fn-rec-s', text: 'valor do que foi agendado no período · ' + inteiro(t.agendamentos || t.agendaram) + ' agendamento(s)' }),
+      ns.n ? h('span', { class: 'fn-ns', title: 'Ver os pacientes que faltaram' }, [
+        h('span', { class: 'fn-ns-l' }, [h('span', { class: 'fn-ns-tag', text: 'No-show' }), h('b', { text: reais(ns.v) }), h('small', { text: inteiro(ns.n) + (ns.n === 1 ? ' paciente faltou' : ' pacientes faltaram') + (t.projecao > 0 ? ' · ' + N0.format(Math.min(100, ns.v / t.projecao * 100)) + '% da projeção' : '') })]),
+        ns.nA ? h('span', { class: 'fn-ns-a' }, [h('b', { text: reais(ns.vA) }), h('span', { text: 'para a equipe recuperar (' + inteiro(ns.nA) + ') →' })]) : h('span', { class: 'fn-ns-a', text: 'todos já remarcaram →' })
+      ]) : h('span', { class: 'fn-ns ok' }, h('span', { class: 'fn-ns-l', text: 'Nenhum no-show entre os agendados do período' }))
     ]),
     h('button', { type: 'button', class: 'fn-rec efetivada', onclick: function () { abrirMetrica('pagou', 'Receita efetivada'); } }, [
       h('span', { class: 'fn-rec-r', text: 'Receita efetivada' }),
@@ -902,6 +918,28 @@ function tabelaNaoAgendou(leads) {
     }))
   ]));
   return [resumo, tabela];
+}
+/* no-show entre quem agendou no período: valor das consultas em que faltou; "a recuperar" = ainda não remarcou (no CRM de No-show fora de
+   Agendado/Recuperado e sem atendimento depois da falta) */
+function noShowsDaProjecao(leads) {
+  var r = { n: 0, v: 0, nA: 0, vA: 0, leads: [], atacar: {} };
+  leads.forEach(function (l, i) {
+    if (!l.noPeriodo || !l.noPeriodo.agendou || !l.faltas || !l.faltas.length) return;
+    var atacar = false;
+    l.faltas.forEach(function (f) {
+      var v = Number(f.valor) || 0, col = f.crm && f.crm.coluna || '';
+      var remarcou = /agendado|recuperado/i.test(col) || (l.atendido && l.atendidoEm && l.atendidoEm > f.data);
+      r.v += v; if (!remarcou) { r.vA += v; atacar = true; }
+    });
+    r.n++; r.leads.push(l); if (atacar) { r.nA++; r.atacar[i] = true; }
+  });
+  // quem a equipe ainda tem que atacar vem primeiro
+  r.leads.sort(function (a, b) { var x = r.leads.indexOf(a), y = r.leads.indexOf(b); return (pendente(b) - pendente(a)) || (x - y); });
+  function pendente(l) { return l.faltas.some(function (f) { var col = f.crm && f.crm.coluna || ''; return !(/agendado|recuperado/i.test(col) || (l.atendido && l.atendidoEm && l.atendidoEm > f.data)); }) ? 1 : 0; }
+  return r;
+}
+function abrirNoShows(ns) {
+  modal({ titulo: 'No-show da projeção de receita', sub: inteiro(ns.n) + (ns.n === 1 ? ' paciente agendou e faltou' : ' pacientes agendaram e faltaram') + ' · ' + reais(ns.v) + (ns.nA ? ' · ' + reais(ns.vA) + ' para a equipe recuperar (' + inteiro(ns.nA) + ')' : ' · todos já remarcaram'), largura: 1200, gaveta: true, corpo: tabelaPessoas(ns.leads) });
 }
 function abrirMetrica(chave, rotulo) {
   var leads = (GER.d.leads || []).filter(function (l) { return l.noPeriodo && l.noPeriodo[chave]; });

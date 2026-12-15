@@ -230,7 +230,7 @@ export type LeadGeral = {
   /** agendamento quitado na agenda do Clinilink sem O.S. paga confirmada (a consulta completa não respondeu para este telefone) */
   quitadoNaoConfirmado?: boolean;
   /** agendamentos desta conversa em que o paciente faltou (status "faltou" no Clinilink); `crm`: o card no funil No-show do CRM, se houver */
-  faltas?: { id?: string; data: string; servico: string; crm?: NoShowCrm | null }[];
+  faltas?: { id?: string; data: string; servico: string; valor: number; crm?: NoShowCrm | null }[];
   /** em quais métricas do período escolhido esta pessoa entra */
   noPeriodo: { mensagem: boolean; agendou: boolean; naoAgendou: boolean; pagou: boolean; atendido: boolean };
 };
@@ -515,7 +515,7 @@ async function calcularFunilGeral(desde: string, ate: string): Promise<FunilGera
       // valor: soma das confirmações que têm valor; sem isso, a soma dos agendamentos do Clinilink desta conversa
       valorAgendado: agendou ? (confs.some((c) => c.valor) ? confs.reduce((s2, c) => s2 + (c.valor ?? 0), 0) : validos.reduce((s2, a) => s2 + a.valor, 0) || d.confirmacao?.valor || 0) : 0,
       pagou: pagos.length > 0, pagoEm, quitadoNaoConfirmado: !pagos.length && meus.some((a) => a.quitadoSemConfirmacao) ? true : undefined, atendido: Boolean(atendido), atendidoEm: atendido?.quando, valorPago: pagos.reduce((s, a) => s + a.pago, 0), operadora: pagos[0]?.operadora ?? null,
-      faltas: ((f) => (f.length ? f : undefined))(meus.filter((a) => a.status === 'faltou').map((a) => ({ id: a.id, data: a.quando, servico: a.servico }))),
+      faltas: ((f) => (f.length ? f : undefined))(meus.filter((a) => a.status === 'faltou').map((a) => ({ id: a.id, data: a.quando, servico: a.servico, valor: a.valor }))),
       motivo: agendou ? undefined : motivoNaoAgendou(l.atendimento ? convs.get(l.atendimento) : undefined, d.ultima),
       ultima: d.ultima,
       noPeriodo: { mensagem: noPer(l.t), agendou: agendou && noPer(agendadoEm), naoAgendou: noPer(l.t) && !agendou, pagou: noPer(pagoEm), atendido: noPer(atendido?.quando) },
