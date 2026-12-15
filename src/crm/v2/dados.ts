@@ -24,6 +24,8 @@ export type LeadV2 = {
   msgs: MsgV2[]; events: EvV2[]; checkAttend: boolean; calls: number; discount: boolean;
   fu: unknown[]; obs: string; nextDay: number | null;
   _m: { cod: string; conv: string; stars: number; prio: string };
+  /** Versão do lead (quantos eventos ele tem): a tela não troca a cópia que acabou de salvar por uma mais velha vinda de outra instância */
+  _ver?: number;
   /** REGRAS DO MOTOR (Rubens): o passo atual da cadência (o contato registrado na V2 vai preso a ele, como na V1) e se pode contatar agora (2 por dia, janela de horário...) */
   _v: { passo: { id: string; rotulo: string; msg?: number; canais: string[] } | null; contato: { ok: boolean; motivo?: string } };
   /** A coluna em que o card do lead está AGORA no Pipelines (f = dimensão do funil, u = unidade do card). É o que a Jornada do paciente
@@ -113,9 +115,28 @@ export function leadParaV2(l: Lead, agora: Date, hoje: string, cards: Map<string
     motivo: motivo && (MOTIVOS_DESCARTE as readonly string[]).includes(motivo) ? motivo : motivo ? 'Outro' : null, motivoTxt: motivo && !(MOTIVOS_DESCARTE as readonly string[]).includes(motivo) ? motivo : '',
     msgs, events, checkAttend: l.status === 'agendado' && apptDay !== null && apptDay < 0, calls, discount,
     fu: [], obs: l.obs ?? '', nextDay: l.retornoData ? diffDias(hoje, l.retornoData) : null,
-    _v: passoV2(l, agora),
+    _v: passoV2(l, agora), _ver: l.eventos.length,
     _m: { cod: card?.codigo ?? '—', conv: card?.convenio || 'não informado', stars: estrelas, prio: card?.prioridade || (l.valor >= 1000 ? 'Alta' : 'Normal') },
   };
+}
+
+/** Um lead só, no formato da V2 e com a coluna do card no Pipelines (_c), igual ao /v2/dados: a resposta de uma ação já traz o lead
+ *  pronto e a tela o troca na hora, sem baixar os ~3 MB de novo (pedido de 15/12: mudar o status e o lead ir na hora para a coluna). */
+export function umLeadV2(estado: Estado, l: Lead, agora: Date): LeadV2 {
+  const ats = l.cardId ? estado.pipelines.atribuicoes.filter((a) => a.cardId === l.cardId) : [];
+  const s0 = ats[0]?.ultimoSnapshot;
+  const cards = new Map(s0 && l.cardId ? [[l.cardId, { codigo: s0.codigo, convenio: s0.convenio, prioridade: s0.prioridade }]] : []);
+  const v = leadParaV2(l, agora, hojeDe(agora), cards);
+  for (const f of estado.pipelines.funis) {
+    if (f.oculto || (f.dimensao !== 'orcamento' && f.dimensao !== 'agendamento')) continue;
+    for (const a of visiveis(f, ats)) {
+      const e = etapaDe(f, a.stageId);
+      if (!e) continue;
+      v._c = { f: f.dimensao, col: e.label, u: a.ultimoSnapshot.unidade || 'Sem unidade', v: valorExibido(a, estado.pipelines.extras[a.cardId]) };
+      return v;
+    }
+  }
+  return v;
 }
 
 /** O mesmo passo que a V1 usa no diálogo de contato: o próximo da cadência, se já venceu e não é decisão. */

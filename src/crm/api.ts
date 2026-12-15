@@ -30,7 +30,7 @@ import { agenteComIA, alertasDoAgente, responderAgente } from './agente.js';
 import { ErroAgente, PERFIL_ROTULO, ROTULO_PERMISSAO, conversar, executarAcao, permissoesDe, type RespostaChat } from './agente-chat.js';
 import { falar, transcrever, vozDisponivel } from './agente-voz.js';
 import { alinharCardsAoFluxo, conferir } from './conferencia.js';
-import { dadosV2 } from './v2/dados.js';
+import { dadosV2, umLeadV2 } from './v2/dados.js';
 import { auditarAgendaClinilink } from './auditoria-clinilink.js';
 import { ClinilinkError } from './clinilink.js';
 
@@ -46,7 +46,8 @@ const FRESCO_MS = 15_000;
 router.use(async (req, _res, next) => {
   const t0 = Date.now(); await pronto(); const t1 = Date.now();
   // em segundo plano, relê no máximo a cada 8 s por instância (eram ~3,5 MB do Supabase a cada requisição e o banco ficava lento para todos)
-  if (req.method === 'GET' && idadeDosLeads() < FRESCO_MS) waitUntil(atualizarLeadsDoBanco(8_000).catch(() => { /* a próxima tenta de novo */ }));
+  // ?fresco=1: a tela acabou de salvar algo e quer a base conferida (a instância desta leitura pode não ser a que gravou)
+  if (req.method === 'GET' && idadeDosLeads() < FRESCO_MS && req.query.fresco !== '1') waitUntil(atualizarLeadsDoBanco(8_000).catch(() => { /* a próxima tenta de novo */ }));
   else await atualizarLeadsDoBanco();
   (req as unknown as { tempos: number[] }).tempos = [t0, t1, Date.now()]; next();
 });
@@ -380,8 +381,10 @@ router.post('/leads/:id/acao', (req, res) => {
   aplicar(l, acao, agora);
   automatizar(l, agora);
   atribuirResponsaveis(estado); // quem movimenta primeiro vira o responsável (se o lead ainda não tem)
+  alinharCardsELeads(estado, agora); // o card do Pipelines vai junto já nesta gravação, não só na próxima leitura
   salvar();
-  res.json({ ...l, v: vistaDoLead(l, agora) });
+  // v2: o lead pronto para a tela nova trocar na hora (sem recarregar tudo e sem depender de qual instância responde a releitura)
+  res.json({ ...l, v: vistaDoLead(l, agora), v2: umLeadV2(estado, l, agora) });
 });
 
 router.put('/atendentes', (req, res) => {

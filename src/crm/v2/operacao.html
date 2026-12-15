@@ -1669,13 +1669,16 @@ function enviarModeloWA(){const l=cur;const W=WA[l.id];if(!W||!W.ok||W.enviando)
   W.enviando=true;renderModal();
   fetch(API_BASE+'api/leads/'+encodeURIComponent(l.id)+'/whatsapp',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({modelo:at.id,parametros:W.vals,passo:px?px.id:undefined,msg:px?px.msg:undefined})})
    .then(r=>r.json().then(j=>{if(!r.ok)throw new Error(j.mensagem||('erro '+r.status));return j}))
-   .then(async()=>{delete WA[l.id];await carregar();cur=LEADS.find(x=>x.id===l.id)||null;curTab='hist';if(cur)renderModal();else closeModal();render();toast('Mensagem enviada pelo WhatsApp (modelo '+at.titulo+') e contato registrado')})
+   .then(async()=>{delete WA[l.id];await carregar(true);cur=LEADS.find(x=>x.id===l.id)||null;curTab='hist';if(cur)renderModal();else closeModal();render();toast('Mensagem enviada pelo WhatsApp (modelo '+at.titulo+') e contato registrado')})
    .catch(e=>{W.enviando=false;renderModal();toast(e.message)})}
 /* CRM v2: toda ação vai para a API real do CRM (POST /painel/crm/api/leads/:id/acao) e a tela recarrega os leads do servidor */
 let SALVANDO=false;
-async function enviar(acoes,msg){if(SALVANDO)return;const id=cur.id;SALVANDO=true;
-  try{for(const a of acoes)await acaoApi(id,a);await carregar();cur=LEADS.find(x=>x.id===id)||null;if(cur)renderModal();else closeModal();render();toast(msg+' · salvo no CRM')}
-  catch(e){toast(e.message)}finally{SALVANDO=false}}
+async function enviar(acoes,msg){if(SALVANDO)return;const id=cur.id;SALVANDO=true;let na=false;
+  try{for(const a of acoes){const j=await acaoApi(id,a);na=!!(j&&j.v2)}if(!na)await carregar(true);cur=LEADS.find(x=>x.id===id)||null;if(cur)renderModal();else closeModal();render();toast(msg+' · salvo no CRM')}
+  catch(e){toast(e.message)}finally{SALVANDO=false}
+  if(na)reconferir()}
+/* Depois de salvar: relê tudo em segundo plano (contagens, cards de outros funis...) pedindo a base conferida no banco; não mexe no modal aberto */
+let RECONF=null;function reconferir(){clearTimeout(RECONF);RECONF=setTimeout(()=>{if(SALVANDO)return reconferir();carregar(true).then(()=>{if(SALVANDO)return;if(cur){const n=LEADS.find(x=>x.id===cur.id);if(n)cur=n}render()}).catch(()=>{})},800)}
 function act(a){
   const l=cur;const by=USERS.atendente;
   if(a==='salvar'){const o=document.querySelector('[data-m="obs"]').value.trim(),n=document.querySelector('[data-m="next"]').value;const ps=[];
@@ -1770,8 +1773,8 @@ function saveNew(){const name=$('#nlN').value.trim(),phone=$('#nlP').value.repla
   const exam=$('#nlE').value,val=Math.max(0,+$('#nlV').value||0);
   /* CRM v2: cria o lead de verdade; telefone com lead ativo = o CRM devolve o lead existente (sem duplicar) */
   fetch(API_BASE+'api/leads',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({nome:name,telefone:phone,exame:exam,valor:val,unidade:$('#nlU').value,origem:$('#nlO').value,atendente:$('#nlR').value||undefined})})
-   .then(async r=>{const j=await r.json().catch(()=>({}));if(r.status===409&&j.id){await carregar();closeModal();render();toast(j.mensagem||'Já existe um lead ativo com este telefone');return openLead(j.id)}
-     if(!r.ok)return toast(j.mensagem||('Erro '+r.status));await carregar();closeModal();render();toast('Lead criado');openLead(j.id)})
+   .then(async r=>{const j=await r.json().catch(()=>({}));if(r.status===409&&j.id){await carregar(true);closeModal();render();toast(j.mensagem||'Já existe um lead ativo com este telefone');return openLead(j.id)}
+     if(!r.ok)return toast(j.mensagem||('Erro '+r.status));await carregar(true);closeModal();render();toast('Lead criado');openLead(j.id)})
    .catch(e=>toast(e.message))}
 function openSearch(){cur=null;$('#modal').innerHTML=`<div style="display:flex;gap:10px;align-items:center"><input id="sq" class="field" style="flex:1" placeholder="Nome, telefone ou exame" autocomplete="off" aria-label="Buscar lead"><button class="btn sm" data-close aria-label="Fechar">✕</button></div><div id="sr" class="stack" style="margin-top:12px"></div>`;$('#ov').classList.remove('hidden');searchRun('');setTimeout(()=>$('#sq')&&$('#sq').focus(),30)}
 function searchRun(q){q=q.trim().toLowerCase();const ls=LEADS.filter(l=>!l.isTest&&(!q||l.name.toLowerCase().includes(q)||l.phone.includes(q)||l.exams.join(' ').toLowerCase().includes(q))).sort((a,b)=>b.d0-a.d0).slice(0,8);
@@ -1838,7 +1841,7 @@ document.addEventListener('click',e=>{
   if(d.distribute!==undefined){const sem=snap('').active.filter(l=>!l.resp);const tm=TEAM.filter(x=>S.team.has(x));if(!tm.length)return toast('Marque a equipe em Configurações');const load=Object.fromEntries(tm.map(x=>[x,snap(x).active.length]));
     const plano=sem.sort((a,b)=>b.value-a.value).map(l=>{const who=tm.sort((a,b)=>load[a]-load[b])[0];load[who]++;return[l.id,who]});
     toast('Distribuindo '+plano.length+' leads…');
-    (async()=>{let ok=0;for(const[id,who]of plano){try{await acaoApi(id,{tipo:'editar',campos:{atendente:who},atendente:USERS.atendente});ok++}catch(_){}}await carregar();render();toast(ok+' leads distribuídos pela menor carteira · salvo no CRM')})();return}
+    (async()=>{let ok=0;for(const[id,who]of plano){try{await acaoApi(id,{tipo:'editar',campos:{atendente:who},atendente:USERS.atendente});ok++}catch(_){}}await carregar(true);render();toast(ok+' leads distribuídos pela menor carteira · salvo no CRM')})();return}
 });
 $('#scrim').addEventListener('click',()=>{$('#side').classList.remove('open');$('#scrim').classList.remove('on')});
 document.addEventListener('change',e=>{const t=e.target,d=t.dataset;
@@ -1889,7 +1892,11 @@ document.addEventListener('click',e=>{if(e.target.closest('[data-home]'))parent.
 /* ================= CRM v2: dados reais ================= */
 /* No lugar do gen() (leads simulados): os leads e cadastros do CRM vêm de /painel/crm/v2/dados.json, já no formato deste motor. */
 async function acaoApi(id,acao){const r=await fetch(API_BASE+'api/leads/'+encodeURIComponent(id)+'/acao',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify(acao)});
-  const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.mensagem||('Não foi possível salvar (erro '+r.status+')'));return j}
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.mensagem||('Não foi possível salvar (erro '+r.status+')'));if(j&&j.v2)trocarLead(j.v2);return j}
+/* Lead salvo agora há pouco: a releitura pode cair numa instância que ainda não viu a gravação; até 60 s, a cópia mais nova (_ver = nº de eventos) vence */
+const LOCAL={};
+function trocarLead(v){LOCAL[v.id]={l:v,ate:Date.now()+60000};const i=LEADS.findIndex(x=>x.id===v.id);if(i>=0)LEADS[i]=v;else LEADS.unshift(v)}
+function protegerLocais(){const ag=Date.now();for(const[id,x]of Object.entries(LOCAL)){if(ag>x.ate){delete LOCAL[id];continue}const i=LEADS.findIndex(l=>l.id===id);if(i<0)continue;if((LEADS[i]._ver??0)<(x.l._ver??0))LEADS[i]=x.l;else delete LOCAL[id]}}
 const GID={1:'primeiro',10:'noshow',2:'tentativa',3:'desconto',4:'encerramento'};
 let MGR=null;
 const fmtQuando=q=>{const d=new Date(q);return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
@@ -1901,8 +1908,8 @@ function aplicarMgr(M){if(!M||!M.config)return;MGR=M;const c=M.config;
   const u=M.ultimaRodada;S.iaLast=u?{env:u.enviados||0,sim:u.sombra||0,t:fmtQuando(u.quando),modo:u.modo}:null}
 async function recarregarMgr(){try{const r=await fetch(API_BASE+'api/ia-manager',{credentials:'same-origin',cache:'no-store'});if(r.ok)aplicarMgr(await r.json())}catch(_){}}
 async function mgrPut(cfg,msg){try{const r=await fetch(API_BASE+'api/ia-manager',{method:'PUT',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({config:cfg})});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.mensagem||('Não foi possível salvar (erro '+r.status+')'));aplicarMgr(j);toast(msg+' · salvo')}catch(e){toast(e.message);await recarregarMgr()}render()}
-async function carregar(){const pm=recarregarMgr();
-  const r=await fetch(API_BASE+'api/v2/dados',{credentials:'same-origin',cache:'no-store'});
+async function carregar(fresco){const pm=recarregarMgr();
+  const r=await fetch(API_BASE+'api/v2/dados'+(fresco?'?fresco=1':''),{credentials:'same-origin',cache:'no-store'});
   if(r.status===401||r.status===403)throw new Error('Sua sessão expirou ou você não tem acesso ao CRM. Entre de novo no painel.');
   if(!r.ok)throw new Error('Não consegui carregar os leads do CRM (erro '+r.status+').');
   let D;const tam=Number(r.headers.get('x-tamanho'))||0;
@@ -1918,7 +1925,7 @@ async function carregar(){const pm=recarregarMgr();
   for(const k of Object.keys(META))delete META[k];Object.assign(META,D.meta);
   troca(SYSTEM,['IA CRM','Sistema','Clinilink']);
   if(D.usuario){USERS.atendente=USERS.gestao=USERS.admin=D.usuario.nome;if(!carregar.feito)S.role=D.usuario.perfil==='admin'?'admin':'gestao'}
-  LEADS=D.leads;rawRows=LEADS.length;merged=0;ENTRADAS=D.entradas||[];CARDS_SL=D.cardsSemLead||[];
+  LEADS=D.leads;protegerLocais();rawRows=LEADS.length;merged=0;ENTRADAS=D.entradas||[];CARDS_SL=D.cardsSemLead||[];
   if(!carregar.feito){S.team=new Set(TEAM);S.ex.m=HOJE0[1]}else for(const t of TEAM)if(!S.team.has(t))S.team.add(t);
   await pm;carregar.feito=true;CARREGADO_EM=new Date();
 }
