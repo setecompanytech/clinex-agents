@@ -168,7 +168,7 @@ body.crm #app{display:block}
 </div>
 <style>
 /* tela de abertura (15/12): cobre tudo até o CRM ter os dados e a tela montada; o % do download é real (cabeçalho X-Tamanho do /v2/dados) */
-#boot{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;background:var(--bg);background-image:radial-gradient(900px 420px at 8% -8%,color-mix(in srgb,var(--acc) 9%,transparent),transparent 70%),radial-gradient(700px 400px at 100% 0%,color-mix(in srgb,var(--rec) 8%,transparent),transparent 70%);transition:opacity .4s ease,visibility .4s}
+#boot{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;background-color:var(--bg);background-image:radial-gradient(900px 420px at 8% -8%,color-mix(in srgb,var(--acc) 9%,transparent),transparent 70%),radial-gradient(700px 400px at 100% 0%,color-mix(in srgb,var(--rec) 8%,transparent),transparent 70%);transition:opacity .3s ease,visibility .3s}
 #boot.fim{opacity:0;visibility:hidden;pointer-events:none}
 .bt-c{display:grid;justify-items:center;gap:14px;width:min(320px,80vw);transform:translateY(-4vh)}
 .bt-logo{font-weight:800;font-style:italic;font-size:42px;letter-spacing:-.04em;color:var(--acc);line-height:1;margin-bottom:6px;animation:btPulso 1.8s ease-in-out infinite}
@@ -191,12 +191,12 @@ body.crm #app{display:block}
   var h=location.hash.slice(1),espera=!/^(canais|usuarios|trafego)(\/|$)/.test(h);
   function texto(t){if(t&&txt.textContent!==t)txt.textContent=t}
   function alvo(p){if(p>B.alvo)B.alvo=Math.min(p,100)}
-  function fim(){if(B.fim)return;B.fim=true;B.espera=null;alvo(100);texto('Pronto')}
+  function fim(){if(B.fim)return;B.fim=true;B.espera=null;alvo(100)}
   function quadro(){
     var e=B.espera;if(e)alvo(e[0]+(e[1]-e[0])*(1-Math.exp(-(performance.now()-e[2])/e[3])));
-    var d=B.alvo-B.vis;B.vis=d<0.3?B.alvo:B.vis+Math.max(d*0.14,0.3);
+    var d=B.alvo-B.vis;B.vis=d<0.3?B.alvo:B.vis+(B.fim?Math.max(d*0.35,2.5):Math.max(d*0.14,0.3)); /* pronto: completa rápido, sem segurar a tela */
     var n=Math.floor(B.vis);if(nEl.textContent!==String(n)){nEl.textContent=n;el.setAttribute('aria-valuenow',n)}bar.style.width=B.vis+'%';
-    if(B.fim&&B.vis>=100){setTimeout(function(){el.classList.add('fim');setTimeout(function(){if(el.parentNode)el.parentNode.removeChild(el)},450)},150);return}
+    if(B.fim&&B.vis>=100){texto('Pronto');el.classList.add('fim');setTimeout(function(){if(el.parentNode)el.parentNode.removeChild(el)},450);return}
     requestAnimationFrame(quadro)}
   requestAnimationFrame(quadro);
   window.addEventListener('message',function(ev){var d=ev.data||{};if(B.fim)return;
