@@ -19,7 +19,6 @@ import { ehEnvio, MODELOS } from '../whatsapp.js';
 import { ehCobertura, vinculosPorCard, type Vinculo } from '../mesmo-paciente.js';
 import { PASSOS } from '../modelo.js';
 import { logMovimentacoes, painelExecutivo, relatorio } from './metricas.js';
-import { escoamento } from './escoamento.js';
 import { mapaConversao } from './mapa-conversao.js';
 import { janelaDaQuery } from '../periodo.js';
 import { FunilError, type Atribuicao, type Dimensao, type Funil } from './tipos.js';
@@ -412,16 +411,6 @@ const janela = (q: Record<string, unknown>) => {
 };
 const funisDoPedido = (id: unknown) => (typeof id === 'string' && id ? [achar(id)] : P().funis);
 
-// escoamento: para onde foram os cards que entraram no período (tela Pipeline > Escoamento da V2)
-pipelines.get('/escoamento/dados', (req, res) => {
-  const q = req.query as Record<string, string | undefined>;
-  const vis = P().funis.filter((x) => !x.oculto);
-  const f = (q.funilId && P().funis.find((x) => x.id === q.funilId)) || vis.find((x) => x.dimensao === 'orcamento') || vis[0];
-  if (!f) return res.json({ funis: [], etapas: [], cards: [] });
-  const dia = (v?: string) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
-  const leadsPorCard = new Map(estado.leads.filter((l) => l.cardId).map((l) => [l.cardId as string, l] as const)); // a mensagem de cada card
-  res.json(escoamento(P(), f, dia(q.de), dia(q.ate), { unidade: q.unidade || undefined, responsavel: q.responsavel || undefined }, new Date(), leadsPorCard));
-});
 // mapa de conversão: calendário do mês com o que foi convertido em cada dia (tela Pipeline > Mapa de conversão da V2)
 pipelines.get('/mapa-conversao/dados', (req, res) => {
   const q = req.query as Record<string, string | undefined>;
