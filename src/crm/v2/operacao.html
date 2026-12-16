@@ -518,6 +518,12 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--panel2)}tr.sel td{bac
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 
 .modal{width:min(980px,100%)}
+/* listas (coluna do Pipeline, etapa, pessoa): mais largas, com a coluna Mensagem (pedido de 16/12/2026) */
+.modal:has(.lstw){width:min(1320px,100%)}
+.lstw thead th{font-size:11.5px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);text-align:left;padding:6px 10px;white-space:nowrap}
+.lstw thead th.n{text-align:right}
+.lstw td .note{margin:2px 0 0}
+.lmsg{display:flex;flex-direction:column;gap:2px;min-width:170px}
 .mcols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;align-items:start}
 .bt{font-size:11px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--mut);margin-bottom:8px}
 .kv{display:grid}.kv>div{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:13.5px}.kv span{color:var(--mut)}.kv b{text-align:right}
@@ -1674,10 +1680,17 @@ function act(a){
 /* ================= LISTAS ================= */
 let LIST=null,FROMLIST=false;
 const LORD=[['rec','Mais recentes'],['ant','Mais antigos'],['val','Maior valor']];
+/* última mensagem ENVIADA ao lead (IA ou equipe) e se o paciente respondeu depois dela */
+function ultimaMsg(l){let m=null,resp=false,n=0;
+  for(const e of [...l.events].sort((a,b)=>a.day-b.day)){const k=kindOf(e.txt);if(k==='msg'){m=e;resp=false;n++}else if(k==='resp'&&m)resp=true}
+  if(!m)return null;const num=(m.txt.match(/Msg (\d+)/)||[])[1];const x=num?(l.msgs||[]).filter(y=>String(y.n)===num&&y.day===m.day).pop():null;
+  return{num,day:m.day,hour:x&&x.hour!=null?x.hour:null,by:m.by,resp,n}}
+function msgCel(l){const m=ultimaMsg(l);if(!m)return'<div class="lmsg"><span class="pill p-warn">Sem mensagem</span></div>';
+  return`<div class="lmsg"><span class="pill p-ok">${m.num?'Msg '+m.num+' enviada':'Mensagem enviada'}</span><span class="note">${fD(m.day)}${m.hour!=null?' às '+m.hour+'h':''} · ${esc(short(String(m.by||'')))}${m.n>1?' · '+m.n+' no total':''}</span>${m.resp?'<span class="note"><b>Respondeu</b></span>':''}</div>`}
 function openList(title,leads,ord){cur=null;if(ord===undefined&&/coluna do Pipeline/.test(title))ord='rec';LIST={title,leads,ord};FROMLIST=false;
-  if(ord)leads=[...leads].sort((a,b)=>ord==='val'?b.value-a.value:ord==='ant'?a.d0-b.d0||b.value-a.value:b.d0-a.d0||b.value-a.value);$('#modal').innerHTML=`<div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start"><div><h2 style="font-size:20px">${esc(title)}</h2><p class="note" style="margin:2px 0 0">${fInt(leads.length)} leads · ${fBRL(sum(leads))} · clique num lead para abrir o card</p></div><button class="btn sm" data-close aria-label="Fechar">✕</button></div>
+  if(ord)leads=[...leads].sort((a,b)=>ord==='val'?b.value-a.value:ord==='ant'?a.d0-b.d0||b.value-a.value:b.d0-a.d0||b.value-a.value);$('#modal').innerHTML=`<div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start"><div><h2 style="font-size:20px">${esc(title)}</h2><p class="note" style="margin:2px 0 0">${fInt(leads.length)} leads · ${fBRL(sum(leads))} · ${((c)=>`<b>${fInt(c)}</b> já receberam mensagem · <b>${fInt(leads.length-c)}</b> sem mensagem`)(leads.filter(l=>ultimaMsg(l)).length)} · clique num lead para abrir o card</p></div><button class="btn sm" data-close aria-label="Fechar">✕</button></div>
   <div class="filters" style="margin:12px 0"><button class="btn pri" data-topipe ${leads.length?'':'disabled'}>Ver esses leads no Pipeline →</button>${ord?`<div class="seg" role="group" aria-label="Ordenar" style="margin-left:auto">${LORD.map(([v,t])=>`<button data-lord="${v}" class="${ord===v?'on':''}" aria-pressed="${ord===v}">${t}</button>`).join('')}</div>`:''}</div>
-  <div class="scroll"><table><tbody>${leads.slice(0,200).map(l=>{const s=nextStep(l);return`<tr class="click" data-lead="${l.id}"><td><b>${esc(l.name)}</b><div class="note">${esc(l.exams[0])} · ${l.unit.replace('CLINEX ','')}${ord?' · orçamento de '+fD(l.d0):''}</div></td><td>${l._c&&/coluna do Pipeline/.test(title)?`<span class="pill p-mut">${esc(l._c.col)}</span>`:stagePill(l.stage)}</td><td class="n">${fBRL(l.value)}</td><td>${s?esc(s.label):''}${s&&s.due<0?` <span class="pill p-bad">${-s.due} d</span>`:''}</td><td class="note">${esc(l.resp?short(l.resp):'sem responsável')}</td></tr>`}).join('')||'<tr><td class="note">Nenhum lead nesta etapa agora.</td></tr>'}</tbody></table></div>${leads.length>200?'<p class="note">Mostrando 200 · veja todos no Pipeline.</p>':''}`;$('#ov').classList.remove('hidden')}
+  <div class="scroll lstw"><table><thead><tr><th>Paciente</th><th>Coluna</th><th class="n">Valor</th><th>Mensagem</th><th>Próximo passo</th><th>Responsável</th></tr></thead><tbody>${leads.slice(0,200).map(l=>{const s=nextStep(l);return`<tr class="click" data-lead="${l.id}"><td><b>${esc(l.name)}</b><div class="note">${esc(l.exams[0])} · ${l.unit.replace('CLINEX ','')}${ord?' · orçamento de '+fD(l.d0):''}</div></td><td>${l._c&&/coluna do Pipeline/.test(title)?`<span class="pill p-mut">${esc(l._c.col)}</span>`:stagePill(l.stage)}</td><td class="n">${fBRL(l.value)}</td><td>${msgCel(l)}</td><td>${s?esc(s.label):''}${s&&s.due<0?` <span class="pill p-bad">${-s.due} d</span>`:''}</td><td class="note">${esc(l.resp?short(l.resp):'sem responsável')}</td></tr>`}).join('')||'<tr><td class="note">Nenhum lead nesta etapa agora.</td></tr>'}</tbody></table></div>${leads.length>200?'<p class="note">Mostrando 200 · veja todos no Pipeline.</p>':''}`;$('#ov').classList.remove('hidden')}
 function listFor(k){const sn=snap();const act=sn.active.concat(base(null).filter(l=>l.stage==='Descarte')).map(l=>({l,s:nextStep(l)})).filter(x=>x.s&&!x.s.auto);
   const by={noshow:['No-shows e comparecimentos',sn.active.filter(l=>nextStep(l)?.prio===1)],esfria:['Orçamentos com passo nas próximas 48 h',sn.pipe.filter(l=>{const s=nextStep(l);return s&&s.due>=0&&s.due<=2&&l.value>=300})],prazo:['Acima do prazo da etapa',sn.pipe.filter(overLimit)],late:['Passos atrasados',sn.late],semresp:['Leads ativos sem responsável',sn.active.filter(l=>!l.resp)],caros:['Orçamentos de R$ 1.000+ parados há 3 dias ou mais',sn.pipe.filter(l=>l.value>=1000&&daysInStage(l)>=3)],
    esf:['Podem esfriar nas próximas 48 h',sn.pipe.filter(l=>{const s=nextStep(l);return s&&s.due>=0&&s.due<=2&&LIMIT[l.stage]!=null&&daysInStage(l)>=LIMIT[l.stage]-2})],
