@@ -478,6 +478,23 @@ export function automatizar(lead: Lead, agora: Date, cfg: CfgAuto = CFG_PADRAO):
   return mudou;
 }
 
+/**
+ * No-show na cadência de Sem retorno (pedido de 16/12/2026). O card foi para Sem retorno (sozinho, 1 dia sem resposta ao convite, ou
+ * arrastado pela equipe) e o lead entra na cadência do guia, contada do dia da falta (D0 do lead de no-show): nova tentativa (msg 2) no
+ * D3 às 11:30 e encerramento (msg 4) no D7 às 16:00; no D8 sem resposta o motor descarta (motivo "Sem retorno") e o card vai para
+ * Perdido. O desconto (msg 3) é só do fluxo de Lead. Quem entra depois do D3 vai direto ao encerramento (a retomada fez a vez da nova
+ * tentativa); depois do D7, o encerramento vence no dia. Só sai de Em negociação (o lead de no-show fica nela depois do convite).
+ */
+export function noShowEmSemRetorno(lead: Lead, agora: Date, porque: string): boolean {
+  if (lead.status !== 'negociacao') return false;
+  const hoje = hojeDe(agora);
+  const pulados = somaDias(lead.d0, 3) < hoje ? ['tentativa', 'desconto'] : ['desconto'];
+  entrar(lead, 'sem_retorno', hoje, { pulados });
+  const enc = fmtDia(maxDia(somaDias(lead.d0, 7), hoje));
+  evento(lead, agora, { tipo: 'automacao', auto: true, texto: `${porque} Entrou na cadência de Sem retorno do no-show: ${pulados.includes('tentativa') ? `encerramento (msg 4) em ${enc} às 16:00` : `nova tentativa (msg 2) em ${fmtDia(somaDias(lead.d0, 3))} às 11:30 e encerramento (msg 4) em ${enc} às 16:00`}; sem resposta, no dia seguinte vai para Perdido.` });
+  return true;
+}
+
 // ------------------------------------------------------------------------------------------------ ações das automações criadas pela equipe
 
 export type AcaoAuto =
@@ -638,11 +655,11 @@ export function acompanharCardTrabalho(lead: Lead, item: string, agora: Date, et
   return true;
 }
 
-export function acompanharCard(lead: Lead, alvo: Status, agora: Date, etapa: string, por?: string): boolean {
+export function acompanharCard(lead: Lead, alvo: Status, agora: Date, etapa: string, por?: string, funil = 'Orçamentos'): boolean {
   if (lead.status === alvo) return false;
   const hoje = hojeDe(agora);
   const de = lead.status;
-  const nota = `Acompanhou o funil de Orçamentos: o card foi para "${etapa}".`;
+  const nota = `Acompanhou o funil de ${funil}: o card foi para "${etapa}".`;
   entrar(lead, alvo, hoje);
   if (alvo === 'agendado') lead.agendamento = { data: hoje, exame: lead.exame || undefined };
   if (alvo === 'descarte') lead.descarte = { motivo: /sem retorno/i.test(etapa) ? 'Sem retorno' : 'Outro', quando: hoje, de, auto: true };
