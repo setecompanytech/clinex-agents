@@ -134,6 +134,7 @@ const css = `
 .fn-sit.crm{color:#4338ca;background:color-mix(in srgb,#6366f1 12%,transparent)}.fn-sit.crm::before{background:var(--cor,currentColor)}
 [data-theme="dark"] .fn-sit.crm{color:#a5b4fc}
 .fn-cons{gap:4px}
+.fn-p-cad{font:600 11px ui-monospace,Consolas,monospace;color:#6366f1;white-space:nowrap}
 .fn-ag-item{display:flex;flex-direction:column;gap:1px;padding-left:2px}
 .fn-ag-item b{font-weight:650}
 .fn-ag-item small{font-size:12px;color:var(--ink2)}
@@ -840,6 +841,10 @@ function blocoAgendou(l) {
   })).concat([h('small', { class: 'fn-p-mut', text: quem + (l.agendadoEm ? ' em ' + qDiaHora(l.agendadoEm) + (l.agendadoEmAprox ? ' (aprox.)' : '') : '') })]));
 }
 /* Consulta: Atendido e/ou No-show (faltou no Clinilink), com a coluna do paciente no funil No-show do CRM (pedido de 15/12/2026) */
+// o agendamento foi achado pelo NOME do paciente: o cadastro no Clinilink tem outro telefone (caso Jackson, 15/12/2026)
+function telCadastro(l) {
+  return l.telCadastro ? h('small', { class: 'fn-p-cad', title: 'O cadastro do paciente no Clinilink tem outro telefone. O agendamento foi achado pelo nome do paciente na confirmação e o dia da consulta.', text: 'Clinilink: ' + l.telCadastro }) : null;
+}
 function blocoConsulta(l) {
   var partes = [];
   if (l.atendido) partes.push(etiquetaSit(true, 'Atendido' + (l.atendidoEm ? ' ' + qDia(l.atendidoEm) : '')), l.agendamento && l.agendamento.profissional ? h('small', { class: 'fn-p-mut', text: nomeCurto(l.agendamento.profissional) }) : null);
@@ -859,7 +864,7 @@ function tabelaPessoas(leads) {
     h('thead', null, h('tr', null, [['Pessoa'], ['Anúncio'], ['Agendamento'], ['Valor', 'dir'], ['Pagamento'], ['Consulta']].map(function (x) { return h('th', { scope: 'col', class: x[1] || null, text: x[0] }); }))),
     h('tbody', null, leads.map(function (l) {
       return h('tr', null, [
-        h('td', null, h('div', { class: 'fn-p' }, [h('b', { class: 'fn-p-nome', text: l.contato || '—' }), h('span', { class: 'fn-p-tel', text: l.telefone }), h('small', { class: 'fn-p-mut', text: 'chegou ' + qDiaHora(l.quando) })])),
+        h('td', null, h('div', { class: 'fn-p' }, [h('b', { class: 'fn-p-nome', text: l.contato || '—' }), h('span', { class: 'fn-p-tel', text: l.telefone }), telCadastro(l), h('small', { class: 'fn-p-mut', text: 'chegou ' + qDiaHora(l.quando) })])),
         h('td', null, h('div', { class: 'fn-p' }, [h('span', { text: l.titulo }), h('small', { class: 'fn-p-mut' }, canal(l.origem))])),
         h('td', null, blocoAgendou(l)),
         h('td', { class: 'num dir' }, l.valorAgendado ? h('b', { text: reais(l.valorAgendado) }) : h('span', { class: 'fn-p-mut', text: '—' })),
@@ -909,7 +914,7 @@ function tabelaNaoAgendou(leads) {
     h('thead', null, h('tr', null, ['Pessoa', 'Anúncio', 'Motivo', 'Última mensagem'].map(function (x) { return h('th', { scope: 'col', text: x }); }))),
     h('tbody', null, leads.map(function (l) {
       var tr = h('tr', { 'data-cat': categoriaMotivo(l.motivo) }, [
-        h('td', null, h('div', { class: 'fn-p' }, [h('b', { class: 'fn-p-nome', text: l.contato || '—' }), h('span', { class: 'fn-p-tel', text: l.telefone }), h('small', { class: 'fn-p-mut', text: 'chegou ' + qDiaHora(l.quando) })])),
+        h('td', null, h('div', { class: 'fn-p' }, [h('b', { class: 'fn-p-nome', text: l.contato || '—' }), h('span', { class: 'fn-p-tel', text: l.telefone }), telCadastro(l), h('small', { class: 'fn-p-mut', text: 'chegou ' + qDiaHora(l.quando) })])),
         h('td', null, h('div', { class: 'fn-p' }, [h('span', { text: l.titulo }), h('small', { class: 'fn-p-mut' }, canal(l.origem))])),
         h('td', null, h('div', { class: 'fn-p' }, [etiquetaSit(false, 'Não agendou'), h('span', { text: l.motivo || '—' })])),
         h('td', null, blocoUltima(l.ultima))

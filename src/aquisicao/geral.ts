@@ -1,4 +1,4 @@
-import { funilPorTelefonesEmLotes, listAgendamentosPeriodo, listClinicas, type AgendamentoFunil } from '../integrations/clinilink.js';
+import { funilPorTelefonesEmLotes, listAgendamentosPeriodo, listClinicas, type AgendamentoFunil, type AgendamentoLista } from '../integrations/clinilink.js';
 import { ehReacao, getHistory, usuarioDaIntegracao, type InovstarMessage } from '../integrations/inovstar.js';
 import { sbAtualizar, sbLerEmOrdem, supabaseConfigurado } from '../lib/supabase.js';
 import { cacheGravarVarios, cacheLerVarios, travaCurta } from '../lib/estado.js';
@@ -231,6 +231,8 @@ export type LeadGeral = {
   quitadoNaoConfirmado?: boolean;
   /** agendamentos desta conversa em que o paciente faltou (status "faltou" no Clinilink); `crm`: o card no funil No-show do CRM, se houver */
   faltas?: { id?: string; data: string; servico: string; valor: number; crm?: NoShowCrm | null }[];
+  /** o agendamento foi achado pelo nome do paciente: o telefone do cadastro no Clinilink (mascarado), diferente do da conversa */
+  telCadastro?: string;
   /** em quais métricas do período escolhido esta pessoa entra */
   noPeriodo: { mensagem: boolean; agendou: boolean; naoAgendou: boolean; pagou: boolean; atendido: boolean };
 };
@@ -251,7 +253,9 @@ const semAc = (t: string) => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g
 const diaMes = (iso: string) => diaBelem(iso).slice(5).split('-').reverse().join('/');
 export type AgNorm = { telefone: string; /** agendamentoId do Clinilink (o card do No-show no CRM tem esse id) */ id?: string; quando: string; criadoEm?: string; status: string; valor: number; servico: string; profissional?: string; especialidade?: string | null; unidade?: string | null; pago: number; pagoEm?: string | null; operadora?: string | null; temOsPaga: boolean;
   /** só pela lista da agenda: status quitado/check-in/atendido, mas sem O.S. paga confirmada (não soma receita) */
-  quitadoSemConfirmacao?: boolean };
+  quitadoSemConfirmacao?: boolean;
+  /** nome do paciente no Clinilink (só pela consulta completa) */ paciente?: string;
+  /** achado pelo NOME do paciente: o telefone do cadastro no Clinilink, diferente do da conversa (caso Jackson, 15/12/2026) */ telCadastro?: string };
 let cache: { chave: string; em: number; dados: FunilGeral } | null = null;
 
 // ------------------------------------------------------------------------------------------------ o mesmo telefone em mais de uma conversa
@@ -369,7 +373,7 @@ function atualizarTelsEmSegundoPlano(chaves: string[], desde: string) {
 const doFunil =(a: AgendamentoFunil): AgNorm => {
   const pagas = (a.os ?? []).filter((o) => o.status === 'paga' || o.valorPago > 0);
   const pagoEm = pagas.map((o) => o.pagaEm).filter(Boolean).sort()[0] ?? null;
-  return { telefone: chaveTel(a.telefone), id: a.agendamentoId, quando: a.dataHora, criadoEm: a.criadoEm, status: a.status, valor: Number(a.valor) || 0, servico: (a.procedimentos ?? []).join(' + '), profissional: a.profissional?.nome, especialidade: a.profissional?.especialidade, unidade: a.unidade, pago: pagas.reduce((s, o) => s + (Number(o.valorPago) || 0), 0), pagoEm, operadora: pagas[0]?.operadora ?? null, temOsPaga: pagas.length > 0 };
+  return { telefone: chaveTel(a.telefone), id: a.agendamentoId, quando: a.dataHora, criadoEm: a.criadoEm, status: a.status, valor: Number(a.valor) || 0, servico: (a.procedimentos ?? []).join(' + '), profissional: a.profissional?.nome, especialidade: a.profissional?.especialidade, unidade: a.unidade, pago: pagas.reduce((s, o) => s + (Number(o.valorPago) || 0), 0), pagoEm, operadora: pagas[0]?.operadora ?? null, temOsPaga: pagas.length > 0, paciente: a.paciente?.nome || undefined };
 };
 /**
  * Agendamentos do Clinilink pela lista das unidades (sem O.S. e sem pagamento), só para os telefones que a consulta completa não trouxe.
@@ -430,6 +434,145 @@ export async function agendamentosDoClinilink(telefones: string[], desde: string
   }
 }
 
+// ------------------------------------------------------------------------------------------------ o paciente com outro telefone no Clinilink
+/*
+ * Caso Jackson (15/12/2026): a confirmação saiu pelo WhatsApp da conversa (98506-3306), mas o cadastro dele no Clinilink tem outro
+ * telefone. Pelo telefone o funil não achava o agendamento e a linha ficava sem Atendido, Pago e No-show (ele faltou no dia 14/12).
+ * Agora: confirmação sem agendamento no mesmo dia pelo telefone da conversa -> procura na agenda daquele dia (todas as unidades) o
+ * paciente com o mesmo nome; achou UM telefone, os agendamentos DESTE paciente nesse telefone entram na conversa (com pagamento e O.S.,
+ * pela consulta completa). A busca na agenda roda em segundo plano, na mesma fila da atualização dos telefones (o banco do Clinilink não
+ * aguenta consultas simultâneas), e fica guardada: a tela mostra na atualização seguinte.
+ */
+const CONECTIVOS = new Set(['de', 'da', 'do', 'das', 'dos', 'e']);
+export const tokensNome = (n?: string | null) => semAc(n ?? '').replace(/[^a-z\s]/g, ' ').split(/\s+/).filter((w) => w && !CONECTIVOS.has(w));
+/**
+ * Mesmo paciente pelo nome: o nome inteiro igual; ou (com 2 palavras ou mais nos dois) o mesmo primeiro nome e o mesmo último, ou
+ * todas as palavras do nome mais curto no mais longo ("Jackson Rodrigues" e "Jackson Rodrigues Ferreira"). Sem acento, sem "de/da/dos".
+ */
+export function mesmoNome(a?: string | null, b?: string | null): boolean {
+  const x = tokensNome(a), y = tokensNome(b);
+  if (!x.length || !y.length) return false;
+  if (x.join(' ') === y.join(' ')) return true;
+  if (x.length < 2 || y.length < 2 || x[0] !== y[0]) return false;
+  if (x[x.length - 1] === y[y.length - 1]) return true;
+  const [curto, longo] = x.length <= y.length ? [x, y] : [y, x];
+  return curto.every((w) => longo.includes(w));
+}
+/** Dia (AAAA-MM-DD) da consulta na confirmação: "dd/mm/aaaa"; sem o ano, o primeiro dd/mm a partir do dia em que a mensagem saiu. */
+export function diaDaConfirmacao(c: Pick<Confirmacao, 'data' | 'em'>): string | undefined {
+  const m = String(c.data ?? '').match(/^(\d{2})\/(\d{2})(?:\/(\d{4}))?$/);
+  if (!m) return undefined;
+  if (m[3]) return `${m[3]}-${m[2]}-${m[1]}`;
+  if (!Date.parse(c.em)) return undefined;
+  const base = diaBelem(c.em), ano = Number(base.slice(0, 4)), d = `${ano}-${m[2]}-${m[1]}`;
+  return d >= somaDias(base, -2) ? d : `${ano + 1}-${m[2]}-${m[1]}`;
+}
+export type AchadoPeloNome = { tel: string; paciente: string };
+/**
+ * O paciente da confirmação na agenda do dia: mesmo dia, mesmo nome, com telefone. Mais de um telefone (homônimos no mesmo dia): fica o
+ * do serviço da confirmação; se ainda sobrar mais de um, não arrisca (null).
+ */
+export function pacienteNaAgenda(nome: string, dia: string, servico: string, itens: Pick<AgendamentoLista, 'dataHora' | 'paciente' | 'procedimentos'>[]): AchadoPeloNome | null {
+  const cands = itens.filter((a) => a.dataHora && Date.parse(a.dataHora) && diaBelem(a.dataHora) === dia && mesmoNome(a.paciente?.nome, nome) && chaveTel(a.paciente?.telefone).length >= 10);
+  const tels = (l: typeof cands) => [...new Set(l.map((a) => chaveTel(a.paciente?.telefone)))];
+  let ts = tels(cands);
+  if (ts.length > 1) {
+    const r = radicais(servico);
+    const doServico = tels(cands.filter((a) => emComum(r, radicais((a.procedimentos ?? []).map((p) => p.nome).join(' '))) > 0));
+    if (doServico.length === 1) ts = doServico;
+  }
+  if (ts.length !== 1) return null;
+  return { tel: ts[0], paciente: cands.find((a) => chaveTel(a.paciente?.telefone) === ts[0])?.paciente?.nome ?? nome };
+}
+const RD_NOME = 'funil:nome:v1:';
+const memNome = new Map<string, { em: number; v: AchadoPeloNome | null }>();
+async function lerNomes(chaves: string[]): Promise<Map<string, AchadoPeloNome | null>> {
+  const out = new Map<string, AchadoPeloNome | null>(), ir: string[] = [];
+  for (const k of chaves) { const m = memNome.get(k); if (m && Date.now() - m.em < FRESCO_MS) out.set(k, m.v); else ir.push(k); }
+  const brutos = ir.length ? await cacheLerVarios(ir.map((k) => RD_NOME + k)) : [];
+  ir.forEach((k, i) => {
+    if (brutos[i] == null) return;
+    try { const v = JSON.parse(brutos[i]!) as AchadoPeloNome | null; memNome.set(k, { em: Date.now(), v }); out.set(k, v); } catch { /* procura de novo */ }
+  });
+  return out;
+}
+type PendenteNome = { chave: string; telLead: string; nome: string; dia: string; servico: string };
+let procurandoNomes = false;
+/** Procura na agenda os pacientes das confirmações pendentes e já guarda a consulta completa dos telefones achados. Uma por vez. */
+function procurarNomesEmSegundoPlano(pend: PendenteNome[], desdeConsulta: string) {
+  if (procurandoNomes || !pend.length) return;
+  procurandoNomes = true;
+  waitUntil((async () => {
+    if (!(await travaCurta('funil:clinilink:atualizando', 100_000))) return;
+    const t0 = Date.now();
+    // a agenda vai por janelas de até 7 dias seguidos (dias soltos viram janelas de 1 dia)
+    const janelas: [string, string][] = [];
+    for (const d of [...new Set(pend.map((p) => p.dia))].sort()) { const j = janelas[janelas.length - 1]; if (j && d <= somaDias(j[0], 6)) j[1] = d; else janelas.push([d, d]); }
+    const unidades = await listClinicas();
+    const itens: AgendamentoLista[] = [], lidos = new Set<string>();
+    for (const [ini, fim] of janelas) {
+      if (Date.now() - t0 > 45_000) break;
+      try { for (const u of unidades) itens.push(...(await listAgendamentosPeriodo(u.id, ini, fim))); }
+      catch { continue; } // dia que não foi lido inteiro não vira "não achou"
+      for (let d = ini; d <= fim; d = somaDias(d, 1)) lidos.add(d);
+    }
+    const achados = pend.filter((p) => lidos.has(p.dia)).map((p): [string, AchadoPeloNome | null] => [p.chave, ((r) => (r && r.tel !== p.telLead ? r : null))(pacienteNaAgenda(p.nome, p.dia, p.servico, itens))]);
+    for (const [k, v] of achados) memNome.set(k, { em: Date.now(), v });
+    // achou: guarda 60 dias (o cadastro não muda); não achou: tenta de novo amanhã (o nome pode ter sido corrigido no cadastro)
+    await cacheGravarVarios(achados.filter(([, v]) => v).map(([k, v]) => [RD_NOME + k, JSON.stringify(v)]), 60 * 86_400);
+    await cacheGravarVarios(achados.filter(([, v]) => !v).map(([k]) => [RD_NOME + k, 'null']), 20 * 3600);
+    const tels = [...new Set(achados.map(([, v]) => v?.tel).filter((t): t is string => Boolean(t)))];
+    evt('aquisicao', { busca: 'pelo_nome', pendentes: pend.length, lidos: lidos.size, achados: tels.length, ms: Date.now() - t0 });
+    if (tels.length) await funilPorTelefonesEmLotes(tels, desdeConsulta, 25_000, (lote, ags) => guardarTels(lote.map(chaveTel), desdeConsulta, ags.map(doFunil)));
+  })().catch(() => { /* tenta de novo na próxima montagem */ }).finally(() => { procurandoNomes = false; }));
+}
+/**
+ * Agendamentos achados pelo nome do paciente, já com o telefone da CONVERSA (entram na conta dela como os outros). Só as confirmações
+ * sem nenhum agendamento no mesmo dia pelo telefone da conversa; o telefone achado que também é de outra conversa de anúncio fica com
+ * ela (não conta duas vezes).
+ */
+async function agendamentosPeloNome(leads: EventoAq[], porTel: Map<string, AgNorm[]>, desde: string): Promise<AgNorm[]> {
+  const hoje = diaBelem(new Date().toISOString());
+  const desdeConsulta = ((r) => (desde < r ? desde : r))(somaDias(hoje, -RECUO_DIAS));
+  const telsLeads = new Set(leads.map((l) => chaveTel(l.telefone)).filter(Boolean));
+  const pend = new Map<string, PendenteNome>();
+  for (const l of leads) {
+    const k = chaveTel(l.telefone);
+    if (k.length < 10) continue;
+    const d = l.dados as { confirmacao?: Confirmacao; confirmacoes?: Confirmacao[] };
+    for (const c of d.confirmacoes?.length ? d.confirmacoes : d.confirmacao ? [d.confirmacao] : []) {
+      if (!c.paciente || tokensNome(c.paciente).length < 2) continue;
+      const dia = diaDaConfirmacao(c);
+      if (!dia || dia < desdeConsulta || dia > somaDias(hoje, 120) || agendamentoDaConfirmacao(c, porTel.get(k) ?? [])) continue;
+      const chave = `${k}|${tokensNome(c.paciente).join(' ')}|${dia}`;
+      pend.set(chave, { chave, telLead: k, nome: c.paciente, dia, servico: c.servico });
+    }
+  }
+  if (!pend.size) return [];
+  const achados = await lerNomes([...pend.keys()]);
+  procurarNomesEmSegundoPlano([...pend.values()].filter((p) => !achados.has(p.chave)), desdeConsulta);
+  const alvos = [...pend.values()].flatMap((p) => { const v = achados.get(p.chave); return v && !telsLeads.has(v.tel) ? [{ p, v }] : []; });
+  if (!alvos.length) return [];
+  const guard = await lerTels([...new Set(alvos.map((a) => a.v.tel))]);
+  const out: AgNorm[] = [], vistos = new Set<string>(), atualizar = new Set<string>();
+  for (const { p, v } of alvos) {
+    const g = memTel.get(v.tel) ?? guard.get(v.tel);
+    if (!g || g.desde > desde) { atualizar.add(v.tel); continue; }
+    if (Date.now() - g.em >= FRESCO_MS) atualizar.add(v.tel);
+    for (const a of g.ags) {
+      if (a.criadoEm && diaBelem(a.criadoEm) < desde) continue;
+      // só os agendamentos DESTE paciente (o telefone pode ser da família); guardado sem o nome: só o do dia da confirmação
+      if (a.paciente ? !mesmoNome(a.paciente, v.paciente) : diaBelem(a.quando) !== p.dia) continue;
+      const id = a.id ?? `${a.telefone}|${a.quando}|${a.servico}`;
+      if (vistos.has(id)) continue;
+      vistos.add(id);
+      out.push({ ...a, telefone: p.telLead, telCadastro: v.tel });
+    }
+  }
+  if (atualizar.size && Date.now() - rotaFunilFalhouEm >= 10 * 60_000) atualizarTelsEmSegundoPlano([...atualizar], desdeConsulta);
+  return out;
+}
+
 /** Tempos da última montagem (cabeçalho Server-Timing do geral.json). */
 export const temposFunil: Record<string, number> = {};
 const montando = new Map<string, Promise<FunilGeral>>();
@@ -476,6 +619,9 @@ async function calcularFunilGeral(desde: string, ate: string): Promise<FunilGera
   const { ags, fonte, aviso } = await agendamentosDoClinilink([...new Set([...leads].sort((x, y) => y.t.localeCompare(x.t)).map((l) => l.telefone!).filter(Boolean))], primeiroDia, ate) /* mais recentes primeiro: se o prazo acabar, quem fica sem confirmação é lead antigo */.finally(() => { temposFunil.clinilink = Date.now() - t0; });
   const porTel = new Map<string, AgNorm[]>();
   for (const a of ags) porTel.set(a.telefone, [...(porTel.get(a.telefone) ?? []), a]);
+  // confirmação sem agendamento pelo telefone da conversa: o paciente pelo nome na agenda do dia (caso Jackson, 15/12/2026)
+  for (const a of await agendamentosPeloNome(leads, porTel, primeiroDia).catch(() => [] as AgNorm[])) porTel.set(a.telefone, [...(porTel.get(a.telefone) ?? []), a]);
+  temposFunil.peloNome = Date.now() - t0;
   type DadosLead = { titulo?: string; origem?: string; etiqueta?: string; confirmacao?: Confirmacao; confirmacoes?: Confirmacao[]; ultima?: Ultima };
   const confsDe = (d: DadosLead) => (d.confirmacoes?.length ? d.confirmacoes : d.confirmacao ? [d.confirmacao] : []);
   // o mesmo telefone em mais de uma conversa de anúncio: cada agendamento do Clinilink fica com UMA conversa (repartirAgendamentos)
@@ -516,6 +662,7 @@ async function calcularFunilGeral(desde: string, ate: string): Promise<FunilGera
       valorAgendado: agendou ? (confs.some((c) => c.valor) ? confs.reduce((s2, c) => s2 + (c.valor ?? 0), 0) : validos.reduce((s2, a) => s2 + a.valor, 0) || d.confirmacao?.valor || 0) : 0,
       pagou: pagos.length > 0, pagoEm, quitadoNaoConfirmado: !pagos.length && meus.some((a) => a.quitadoSemConfirmacao) ? true : undefined, atendido: Boolean(atendido), atendidoEm: atendido?.quando, valorPago: pagos.reduce((s, a) => s + a.pago, 0), operadora: pagos[0]?.operadora ?? null,
       faltas: ((f) => (f.length ? f : undefined))(meus.filter((a) => a.status === 'faltou').map((a) => ({ id: a.id, data: a.quando, servico: a.servico, valor: a.valor }))),
+      telCadastro: ((t) => (t ? mascarar(t) : undefined))(meus.find((a) => a.telCadastro)?.telCadastro),
       motivo: agendou ? undefined : motivoNaoAgendou(l.atendimento ? convs.get(l.atendimento) : undefined, d.ultima),
       ultima: d.ultima,
       noPeriodo: { mensagem: noPer(l.t), agendou: agendou && noPer(agendadoEm), naoAgendou: noPer(l.t) && !agendou, pagou: noPer(pagoEm), atendido: noPer(atendido?.quando) },
