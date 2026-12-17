@@ -2,7 +2,7 @@
  * Testa as regras dos funis do documento "pipelines-crm-tecnico" (src/crm/pipeline). Rodar: npx tsx scripts/teste-funis-crm.ts
  */
 import assert from 'node:assert/strict';
-import { cardsSemServicos, funilDestino, ingerir, reporServicos, janelaDoPedido, janelaPadrao, snapDeAgendamento, snapDeOrcamento, snapsDeAgendamentos } from '../src/crm/pipeline/ingestao.js';
+import { cardsSemServicos, funilDestino, ingerir, reporServicos, janelaDoPedido, janelaOrcamentos, janelaPadrao, semHoje, snapDeAgendamento, snapDeOrcamento, snapsDeAgendamentos } from '../src/crm/pipeline/ingestao.js';
 import { painelExecutivo, relatorio } from '../src/crm/pipeline/metricas.js';
 import { aplicarAutomacoes, atrasado, classeDaEtapa, diaBRT, estrelas, funisPadrao, moverCard, recortar, validarAutomacoes, validarConfig, valorExibido } from '../src/crm/pipeline/regras.js';
 import { FunilError, type CardSnap, type EstadoFunis } from '../src/crm/pipeline/tipos.js';
@@ -62,6 +62,10 @@ teste('card no topo acompanha o dado vivo', () => {
 });
 teste('janela: padrão é anteontem + ontem, nunca hoje; manual aceita dia ou de/ate até 60 dias', () => {
   assert.deepEqual(janelaPadrao(AGORA), { de: '2026-10-31', ate: '2026-11-01' });
+  // orçamento de hoje nunca entra no Pipeline (pedido de 17/12): a janela dos orçamentos para em ontem, inclusive no pedido manual
+  assert.deepEqual(janelaOrcamentos(AGORA), { de: '2026-10-31', ate: '2026-11-01' });
+  assert.deepEqual(semHoje({ de: '2026-10-30', ate: '2026-11-02' }, AGORA), { de: '2026-10-30', ate: '2026-11-01' });
+  assert.equal(semHoje({ de: '2026-11-02', ate: '2026-11-02' }, AGORA), null);
   assert.deepEqual(janelaDoPedido(AGORA, { dia: '2026-10-10' }), { de: '2026-10-10', ate: '2026-10-10' });
   assert.deepEqual(janelaDoPedido(AGORA, { de: '2026-09-03', ate: '2026-11-01' }), { de: '2026-09-03', ate: '2026-11-01' });
   assert.equal(erroDe(() => janelaDoPedido(AGORA, { de: '2026-08-01', ate: '2026-11-01' })), 'janela');
