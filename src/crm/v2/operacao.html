@@ -438,6 +438,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--panel2)}tr.sel td{bac
 .seg100{display:flex;height:10px;border-radius:99px;overflow:hidden;gap:2px;margin-bottom:12px}.seg100 i{display:block;height:100%}
 .prows{display:grid;gap:4px}
 .seg.pq{margin:0 0 12px;flex-wrap:wrap}
+.ptot{flex-wrap:wrap}.ptot b{white-space:nowrap}
 .pqh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:12px 0 2px;padding:10px 8px 0;border-top:1px solid var(--line)}
 .pill.pq-fim{background:color-mix(in srgb,var(--mut) 14%,transparent);color:var(--mut);font-size:10.5px;padding:1px 7px;margin-left:4px}
 .prow:disabled{opacity:.55;cursor:default}
@@ -1008,13 +1009,13 @@ V.hoje=()=>{
   const pqN=sum(pqL,x=>x.n),pqV=sum(pqL,x=>x.v),pqFN=sum(pqL,x=>x.fn),pqFV=sum(pqL,x=>x.fv),pqPer=S.gp==='hoje'?'hoje':'no período';
   const pqRows=x=>{const mx=Math.max(1,...x.cols.map(c=>c.v));return x.cols.map(c=>`<button class="prow" data-pcol="${x.f.id}|${c.id}" type="button"${c.n?'':' disabled'}><div class="ptop"><span><i class="dot" style="background:${c.cor}"></i> <b>${esc(c.label)}</b>${c.fech?' <span class="pill pq-fim">final</span>':''}</span><span><b>${fInt(c.n)}</b> · <b>${fK(c.v)}</b>${c.fech?'':` <span class="note">${fPct(c.v,x.v)}</span>`}</span></div>
      <div class="bar"><i style="width:${c.v/mx*100}%;background:${c.cor};border-radius:7px"></i></div>
-     <div class="note">${c.topo||c.fech?`cards que entraram na coluna ${pqPer}`:'fila de trabalho: todos os cards da coluna'}</div></button>`).join('')};
+     ${c.topo||c.fech?`<div class="note">cards que entraram na coluna ${pqPer}</div>`:''}</button>`).join('')};
   const pipe=`<div class="card"><div class="bh"><div><h2><span class="num">2</span>Pipeline por etapa ${info('pipe')}</h2><p class="note">As colunas do Kanban: quantos cards e quanto valor em cada uma. Clique para abrir a lista.</p></div></div>
    ${FUNIS.length?`<div class="seg pq" role="group" aria-label="Qual pipeline">${FUNIS.map(f=>`<button data-pipq="${f.id}" class="${pqS===f.id?'on':''}" type="button" aria-pressed="${pqS===f.id}">${esc(f.nome)}</button>`).join('')}${FUNIS.length>1?`<button data-pipq="todos" class="${pqS==='todos'?'on':''}" type="button" aria-pressed="${pqS==='todos'}">Todos</button>`:''}</div>`:''}
    <div class="ptot"><b>${fK(pqV)}</b><span class="note">em ${fInt(pqN)} cards em andamento${pqFN?` · ${fInt(pqFN)} em colunas finais ${pqPer} (${fK(pqFV)})`:''}</span></div>
    <div class="seg100" aria-hidden="true">${pqL.flatMap(x=>x.cols.filter(c=>!c.fech&&c.v)).map(c=>`<i style="width:${pqV?c.v/pqV*100:0}%;background:${c.cor}" title="${esc(c.label)}"></i>`).join('')}</div>
    ${pqL.map(x=>`${pqL.length>1?`<div class="pqh"><b>${esc(x.f.nome)}</b><span class="note">${fInt(x.n)} em andamento · ${fK(x.v)}</span></div>`:''}<div class="prows">${pqRows(x)}</div>`).join('')}
-   ${FUNIS.length?'':'<p class="note">Os pipelines ainda não carregaram.</p>'}</div>`;
+   <p class="note mt">${FUNIS.length?`Colunas de trabalho: todos os cards, em qualquer período. Coluna de entrada e colunas finais: os cards que entraram nelas ${pqPer}, como no filtro de período do Kanban.`:'Os pipelines ainda não carregaram.'}</p></div>`;
   /* 4. Placar do time */
   const pl=placar(w);const pmx=Math.max(1,...pl.team.map(r=>r.tot));const T=k=>sum(pl.team,r=>r[k]);
   const placarH=`<div class="card mt"><div class="bh"><div><h2><span class="num">3</span>Placar do time · movimentações ${suf} ${info('mov')}</h2><p class="note">Cada mensagem, ligação, agendamento, conversão e descarte registrado conta 1 ponto para quem fez. A IA de disparo fica fora do placar.</p></div></div>
@@ -1923,7 +1924,7 @@ async function carregar(fresco){const pm=recarregarMgr();
   for(const k of Object.keys(META))delete META[k];Object.assign(META,D.meta);
   troca(SYSTEM,['IA CRM','Sistema','Clinilink']);
   if(D.usuario){USERS.atendente=USERS.gestao=USERS.admin=D.usuario.nome;if(!carregar.feito)S.role=D.usuario.perfil==='admin'?'admin':'gestao'}
-  LEADS=D.leads;protegerLocais();rawRows=LEADS.length;merged=0;ENTRADAS=D.entradas||[];CARDS_SL=D.cardsSemLead||[];FUNIS=D.funis||[];
+  LEADS=D.leads;protegerLocais();rawRows=LEADS.length;merged=0;ENTRADAS=D.entradas||[];CARDS_SL=D.cardsSemLead||[];FUNIS=(D.funis||[]).slice().sort((a,b)=>(a.dim==='orcamento'?0:1)-(b.dim==='orcamento'?0:1));
   if(!carregar.feito){S.team=new Set(TEAM);S.ex.m=HOJE0[1]}else for(const t of TEAM)if(!S.team.has(t))S.team.add(t);
   await pm;carregar.feito=true;CARREGADO_EM=new Date();
 }
