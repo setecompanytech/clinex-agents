@@ -437,6 +437,10 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--panel2)}tr.sel td{bac
 .ptot{display:flex;align-items:baseline;gap:8px;margin-bottom:8px}.ptot b{font-size:26px;letter-spacing:-.03em}
 .seg100{display:flex;height:10px;border-radius:99px;overflow:hidden;gap:2px;margin-bottom:12px}.seg100 i{display:block;height:100%}
 .prows{display:grid;gap:4px}
+.seg.pq{margin:0 0 12px;flex-wrap:wrap}
+.pqh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:12px 0 2px;padding:10px 8px 0;border-top:1px solid var(--line)}
+.pill.pq-fim{background:color-mix(in srgb,var(--mut) 14%,transparent);color:var(--mut);font-size:10.5px;padding:1px 7px;margin-left:4px}
+.prow:disabled{opacity:.55;cursor:default}
 .prow{display:grid;gap:5px;text-align:left;border:0;background:none;padding:8px;border-radius:11px;width:100%}.prow:hover{background:var(--panel2)}
 .ptop{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:13.5px}.ptop span{display:inline-flex;align-items:center;gap:4px}
 .prow .bar{height:12px}.prow .bar i{border-radius:0}
@@ -840,7 +844,7 @@ const DICT=[
  {id:'receita',nome:'Receita convertida',como:'Valor pago pelos convertidos',regra:'Sempre ativo, orgânico e total'},
  {id:'ticket',nome:'Ticket médio',como:'Receita convertida ÷ convertidos',regra:'Mesmo recorte da receita'},
  {id:'ciclo',nome:'Ciclo até converter',como:'Mediana de dias do D0 até comparecer e pagar',regra:'Só convertidos ativos'},
- {id:'pipe',nome:'Pipeline em aberto',como:'Em aberto + Sem retorno + Em negociação + Agendado',regra:'Foto de agora'},
+ {id:'pipe',nome:'Pipeline por etapa',como:'As colunas de cada pipeline do Kanban, com os mesmos cards e valores. Em andamento = as colunas que não são finais (convertido, recuperado, descarte, perdido, sem retorno)',regra:'Coluna de entrada e colunas finais: cards que entraram nelas no período escolhido (como o filtro de período do Kanban). Colunas de trabalho: todos os cards, em qualquer período'},
  {id:'noshow',nome:'No-show',como:'Agendado que não compareceu',regra:'Recuperado = reagendou e veio'},
  {id:'atraso',nome:'Passo atrasado',como:'Próximo passo com data anterior a hoje',regra:'Passos automáticos não contam'},
  {id:'prazo',nome:'Acima do prazo da etapa',como:'Dias na etapa maiores que o limite (Em aberto 1, Sem retorno 10, Em negociação 15)',regra:''},
@@ -997,17 +1001,20 @@ V.hoje=()=>{
      <div class="tmeta">Fazer agora: <b>${s?esc(s.label):'—'}</b>${s&&s.msg?' (Msg '+s.msg+')':''}${late?` <span class="pill p-bad">atrasado ${-s.due} d</span>`:''}</div></div>
      <div class="rv">${fBRL(l.value)}</div><button class="btn ${i<3?'pri':'ghost'}" data-lead="${l.id}">Recuperar</button></div>`}).join('')||(S.mine?`<p class="note">Você (${esc(USERS.atendente)}) não é responsável por nenhum lead desta lista. Clique em <b>Time</b> para ver todos.</p>`:'<p class="note">Nada para recuperar neste recorte.</p>')}</div>
    <div class="filters mt">${rl.length>10?`<button class="btn sm" data-list="recup">Ver os ${fInt(rl.length)} leads</button>`:''}${S.role!=='atendente'&&semR.length?`<span class="note">${fInt(semR.length)} desta lista sem responsável (${fK(sum(semR))})</span><button class="btn sm" data-distribute>Distribuir pela menor carteira</button>`:''}</div></div>`;
-  /* 3. Pipeline por etapa */
-  const sn=snap('');const st=ACTIVE.map(s=>{const L=sn.active.filter(l=>l.stage===s);const o=L.filter(l=>l.tipo==='orcamento'),a=L.filter(l=>l.tipo==='agendamento');
-    return{s,n:L.length,v:sum(L),vo:sum(o),va:sum(a),no:o.length,na:a.length,over:L.filter(overLimit).length}});
-  const PT=sum(st,x=>x.v),PN=sum(st,x=>x.n),mx=Math.max(1,...st.map(x=>x.v));
-  const pipe=`<div class="card"><div class="bh"><div><h2><span class="num">2</span>Pipeline por etapa ${info('pipe')}</h2><p class="note">Valor parado em cada etapa agora. Clique para abrir a lista.</p></div></div>
-   <div class="ptot"><b>${fK(PT)}</b><span class="note">em ${fInt(PN)} leads ativos</span></div>
-   <div class="seg100" aria-hidden="true">${st.map(x=>`<i style="width:${PT?x.v/PT*100:0}%;background:${SCOL[x.s]}" title="${esc(x.s)}"></i>`).join('')}</div>
-   <div class="prows">${st.map(x=>`<button class="prow" data-flow="stage:${x.s}"><div class="ptop"><span><i class="dot" style="background:${SCOL[x.s]}"></i> <b>${x.s}</b></span><span><b>${fInt(x.n)}</b> · <b>${fK(x.v)}</b> <span class="note">${fPct(x.v,PT)}</span></span></div>
-     <div class="bar"><i style="width:${x.vo/mx*100}%;background:var(--orc);border-radius:7px 0 0 7px"></i><i style="width:${x.va/mx*100}%;background:var(--agd);border-radius:0 7px 7px 0"></i></div>
-     <div class="note">${fInt(x.no)} orç. ${fK(x.vo)} · ${fInt(x.na)} agend. ${fK(x.va)}${LIMIT[x.s]?` · limite ${LIMIT[x.s]} d`:''}${x.over?` · <span class="dn">${fInt(x.over)} acima do prazo</span>`:''}</div></button>`).join('')}</div>
-   ${legend([['var(--orc)','Orçamentos'],['var(--agd)','Agendamentos']])}</div>`;
+  /* 3. Pipeline por etapa (pedido de 17/12): as colunas REAIS de cada pipeline, com os mesmos cards e valores do Kanban, e o filtro de qual
+     pipeline. Coluna de entrada e colunas finais: os cards que entraram nela no período escolhido (a regra do filtro de período do Kanban);
+     colunas de trabalho: todos os cards, seja qual for o período (a fila da equipe). Antes contava leads pela situação do lead e não batia. */
+  const pqS=pqSel(),pqL=(pqS==='todos'?FUNIS:FUNIS.filter(f=>f.id===pqS)).map(f=>pqFunil(f,w));
+  const pqN=sum(pqL,x=>x.n),pqV=sum(pqL,x=>x.v),pqFN=sum(pqL,x=>x.fn),pqFV=sum(pqL,x=>x.fv),pqPer=S.gp==='hoje'?'hoje':'no período';
+  const pqRows=x=>{const mx=Math.max(1,...x.cols.map(c=>c.v));return x.cols.map(c=>`<button class="prow" data-pcol="${x.f.id}|${c.id}" type="button"${c.n?'':' disabled'}><div class="ptop"><span><i class="dot" style="background:${c.cor}"></i> <b>${esc(c.label)}</b>${c.fech?' <span class="pill pq-fim">final</span>':''}</span><span><b>${fInt(c.n)}</b> · <b>${fK(c.v)}</b>${c.fech?'':` <span class="note">${fPct(c.v,x.v)}</span>`}</span></div>
+     <div class="bar"><i style="width:${c.v/mx*100}%;background:${c.cor};border-radius:7px"></i></div>
+     <div class="note">${c.topo||c.fech?`cards que entraram na coluna ${pqPer}`:'fila de trabalho: todos os cards da coluna'}</div></button>`).join('')};
+  const pipe=`<div class="card"><div class="bh"><div><h2><span class="num">2</span>Pipeline por etapa ${info('pipe')}</h2><p class="note">As colunas do Kanban: quantos cards e quanto valor em cada uma. Clique para abrir a lista.</p></div></div>
+   ${FUNIS.length?`<div class="seg pq" role="group" aria-label="Qual pipeline">${FUNIS.map(f=>`<button data-pipq="${f.id}" class="${pqS===f.id?'on':''}" type="button" aria-pressed="${pqS===f.id}">${esc(f.nome)}</button>`).join('')}${FUNIS.length>1?`<button data-pipq="todos" class="${pqS==='todos'?'on':''}" type="button" aria-pressed="${pqS==='todos'}">Todos</button>`:''}</div>`:''}
+   <div class="ptot"><b>${fK(pqV)}</b><span class="note">em ${fInt(pqN)} cards em andamento${pqFN?` · ${fInt(pqFN)} em colunas finais ${pqPer} (${fK(pqFV)})`:''}</span></div>
+   <div class="seg100" aria-hidden="true">${pqL.flatMap(x=>x.cols.filter(c=>!c.fech&&c.v)).map(c=>`<i style="width:${pqV?c.v/pqV*100:0}%;background:${c.cor}" title="${esc(c.label)}"></i>`).join('')}</div>
+   ${pqL.map(x=>`${pqL.length>1?`<div class="pqh"><b>${esc(x.f.nome)}</b><span class="note">${fInt(x.n)} em andamento · ${fK(x.v)}</span></div>`:''}<div class="prows">${pqRows(x)}</div>`).join('')}
+   ${FUNIS.length?'':'<p class="note">Os pipelines ainda não carregaram.</p>'}</div>`;
   /* 4. Placar do time */
   const pl=placar(w);const pmx=Math.max(1,...pl.team.map(r=>r.tot));const T=k=>sum(pl.team,r=>r[k]);
   const placarH=`<div class="card mt"><div class="bh"><div><h2><span class="num">3</span>Placar do time · movimentações ${suf} ${info('mov')}</h2><p class="note">Cada mensagem, ligação, agendamento, conversão e descarte registrado conta 1 ponto para quem fez. A IA de disparo fica fora do placar.</p></div></div>
@@ -1286,6 +1293,13 @@ function journeySVG(c){
 
 /* Jornada do paciente (aba Leads) = colunas do pipeline de Orçamentos (mesmos cards e números do Kanban). [funil, coluna (sem acento, maiúscula), título]. A aba No-show é o Fluxo do No-show da V1 embutido. */
 const FCOL={aberto:['orcamento',/^EM ABERTO/,'Em aberto'],primeiro:['orcamento',/^PRIMEIRO CONTATO/,'Primeiro contato'],nova:['orcamento',/^NOVA TENTATIVA/,'Nova tentativa'],desc:['orcamento',/^DESCONTO/,'Desconto'],retorno:['orcamento',/^RETORNO PERSONALIZADO/,'Retorno personalizado'],neg:['orcamento',/^EM NEGOCIACAO/,'Em negociação'],agend:['orcamento',/^AGENDADO/,'Agendado'],conv:['orcamento',/^CONVERTIDO ATIVO/,'Convertido ativo'],org:['orcamento',/ORGANICO/,'Convertido orgânico'],descarte:['orcamento',/^DESCART/,'Descarte'],enc:['orcamento',/^SEM RETORNO/,'Sem retorno']};
+/* quadro "Pipeline por etapa" do Painel geral: cards de um funil (e coluna) como o Kanban mostra no período w */
+const PQ_FECH=c=>c.classe==='ganho_ativo'||c.classe==='ganho_organico'||c.classe==='recuperado'||c.classe==='perda';
+const PQ_COR=c=>c.topo?'var(--s1)':c.classe==='agendado'?'var(--s4)':c.classe==='ganho_ativo'?'var(--s6)':c.classe==='ganho_organico'||c.classe==='recuperado'?'var(--ok)':c.classe==='perda'?'var(--s7)':'var(--s3)';
+function pqSel(){const ids=FUNIS.map(f=>f.id);if(S.pipQ===undefined){try{S.pipQ=localStorage.getItem('clx-pipq')||''}catch(_){S.pipQ=''}}if((S.pipQ==='todos'&&ids.length>1)||ids.includes(S.pipQ))return S.pipQ;const o=FUNIS.find(f=>f.dim==='orcamento');return o?o.id:(ids[0]||'todos')}
+function pqCards(fid,sid,w){return LEADS.concat(CARDS_SL).filter(l=>l._c&&l._c.fid===fid&&(!sid||l._c.sid===sid)&&(S.includeTests||!l.isTest)&&(!S.unit||l._c.u===S.unit)&&(l._c.dp==null||(l._c.dp>=w[0]&&l._c.dp<=w[1])))}
+function pqFunil(f,w){const C=pqCards(f.id,null,w);const cols=f.cols.map(c=>{const L=C.filter(l=>l._c.sid===c.id);return{...c,n:L.length,v:sum(L,l=>l._c.v||0),fech:PQ_FECH(c),cor:PQ_COR(c)}});const A=cols.filter(c=>!c.fech),Z=cols.filter(c=>c.fech);
+  return{f,cols,n:sum(A,c=>c.n),v:sum(A,c=>c.v),fn:sum(Z,c=>c.n),fv:sum(Z,c=>c.v)}}
 function fluxoCards(k){const[f,re]=FCOL[k];return LEADS.concat(CARDS_SL).filter(l=>l._c&&l._c.f===f&&(!S.unit||l._c.u===S.unit)&&re.test(normNome(l._c.col)))}
 V.fluxo=()=>{
   const abasF=`<div class="tabs"><button data-ft="leads" class="${S.fluxoTab==='leads'?'on':''}">Leads</button><button data-ft="noshow" class="${S.fluxoTab==='noshow'?'on':''}">No-show</button></div>`;
@@ -1773,6 +1787,9 @@ document.addEventListener('click',e=>{
   if(d.period){S.period=d.period;return render()}
   if(d.hoje){S.hojeTab=d.hoje;return render()}
   if(d.gp){S.gp=d.gp;return render()}
+  if(d.pipq){S.pipQ=d.pipq;try{localStorage.setItem('clx-pipq',d.pipq)}catch(_){}return render()}
+  if(d.pcol){const[fid,sid]=d.pcol.split('|');const f=FUNIS.find(x=>x.id===fid),c=f&&f.cols.find(x=>x.id===sid);if(!c)return;
+    return openList(c.label+' · '+f.nome+' · coluna do Pipeline',pqCards(fid,sid,win(S.gp)).map(l=>l._c.v!=null&&l._c.v!==l.value?{...l,value:l._c.v}:l))}
   if(d.anby){S.anBy=d.anby;return render()}
   if(d.dk){S.dispK=d.dk;return render()}
   if(d.plead!==undefined){const w=win(S.period);const ls=base(null,'').filter(l=>l.resp===d.plead||l.events.some(e=>e.by===d.plead&&e.day>=w[0]&&e.day<=w[1]));return openList(short(d.plead)+' · leads da carteira e movimentados no período',[...ls].sort((a,b)=>b.value-a.value))}
@@ -1906,11 +1923,11 @@ async function carregar(fresco){const pm=recarregarMgr();
   for(const k of Object.keys(META))delete META[k];Object.assign(META,D.meta);
   troca(SYSTEM,['IA CRM','Sistema','Clinilink']);
   if(D.usuario){USERS.atendente=USERS.gestao=USERS.admin=D.usuario.nome;if(!carregar.feito)S.role=D.usuario.perfil==='admin'?'admin':'gestao'}
-  LEADS=D.leads;protegerLocais();rawRows=LEADS.length;merged=0;ENTRADAS=D.entradas||[];CARDS_SL=D.cardsSemLead||[];
+  LEADS=D.leads;protegerLocais();rawRows=LEADS.length;merged=0;ENTRADAS=D.entradas||[];CARDS_SL=D.cardsSemLead||[];FUNIS=D.funis||[];
   if(!carregar.feito){S.team=new Set(TEAM);S.ex.m=HOJE0[1]}else for(const t of TEAM)if(!S.team.has(t))S.team.add(t);
   await pm;carregar.feito=true;CARREGADO_EM=new Date();
 }
-let CARREGADO_EM=null;let CARDS_SL=[];
+let CARREGADO_EM=null;let CARDS_SL=[];let FUNIS=[];
 const normNome=t=>String(t||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().replace(/\s+/g,' ').trim();
 function meuLead(l){const a=normNome(l.resp),b=normNome(USERS.atendente);if(!a||!b)return false;return a===b||a.startsWith(b+' ')||b.startsWith(a+' ')}let ENTRADAS=[];
 renderTopbar();
