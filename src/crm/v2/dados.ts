@@ -11,7 +11,10 @@ import type { Estado } from '../banco.js';
 import { diffDias, ehConversaoAtiva, ehEspelho, hojeDe, vistaDoLead, type Lead } from '../motor.js';
 import { MENSAGENS, MOTIVOS_DESCARTE, PASSOS } from '../modelo.js';
 import { responsaveis } from '../../lib/usuarios.js';
-import { classeDaEtapa, diaDoPeriodo, etapaDe, valorExibido, visiveis } from '../pipeline/regras.js';
+import { classeDaEtapa, diaDoPeriodo, estrelas, etapaDe, valorExibido, visiveis } from '../pipeline/regras.js';
+import type { Atribuicao } from '../pipeline/tipos.js';
+/** dia em que o card entrou no pipeline (1º registro do histórico), relativo a hoje: "Leads" do Painel geral e a lista que o número abre */
+const entradaDoCard = (a: Atribuicao, hoje: string) => { const em = a.historico[0]?.em ?? a.enteredAt; return em ? diffDias(hoje, hojeDe(new Date(em))) : null; };
 
 type MsgV2 = { n: number; day: number; by: string; hour: number; resp: boolean; kind: string };
 type EvV2 = { day: number; txt: string; by: string };
@@ -35,7 +38,8 @@ export type LeadV2 = {
   /** A coluna em que o card do lead está AGORA no Pipelines (f = dimensão do funil, u = unidade do card). É o que a Jornada do paciente
    *  conta, para os números baterem com o Kanban. null = o lead não tem card visível. */
   /** o card no Pipelines: dimensão, coluna, unidade e valor; fid/sid = funil e coluna; dp = dia que o filtro de período do kanban olha (null = coluna de trabalho, aparece sempre) */
-  _c?: { f: string; col: string; u: string; v: number; fid: string; sid: string; dp: number | null } | null;
+  /** e0 = dia em que o card entrou no pipeline; st = estrelas do card (pelo valor, como no Kanban) */
+  _c?: { f: string; col: string; u: string; v: number; fid: string; sid: string; dp: number | null; e0?: number | null; st?: number } | null;
   /** Card do Pipelines que não tem lead (ex.: cards do funil No-show): só entra na Jornada e nas listas dela. */
   _card?: boolean;
 };
@@ -139,7 +143,8 @@ export function umLeadV2(estado: Estado, l: Lead, agora: Date): LeadV2 {
       const e = etapaDe(f, a.stageId);
       if (!e) continue;
       const dp = diaDoPeriodo(a, f);
-      v._c = { f: f.dimensao, col: e.label, u: a.ultimoSnapshot.unidade || 'Sem unidade', v: valorExibido(a, estado.pipelines.extras[a.cardId]), fid: f.id, sid: e.id, dp: dp === null ? null : diffDias(hojeDe(agora), dp) };
+      v._c = { f: f.dimensao, col: e.label, u: a.ultimoSnapshot.unidade || 'Sem unidade', v: valorExibido(a, estado.pipelines.extras[a.cardId]), fid: f.id, sid: e.id, dp: dp === null ? null : diffDias(hojeDe(agora), dp),
+        e0: entradaDoCard(a, hojeDe(agora)), st: estrelas(valorExibido(a, estado.pipelines.extras[a.cardId]), f.valorEstrela) };
       return v;
     }
   }
@@ -173,7 +178,7 @@ export function dadosV2(estado: Estado, agora: Date, usuario: { nome: string; pe
       const x = estado.pipelines.extras[a.cardId];
       const valor = valorExibido(a, x);
       const dp = diaDoPeriodo(a, f);
-      const c = { f: f.dimensao, col: e.label, u: s.unidade || 'Sem unidade', v: valor, fid: f.id, sid: e.id, dp: dp === null ? null : diffDias(hoje, dp) };
+      const c = { f: f.dimensao, col: e.label, u: s.unidade || 'Sem unidade', v: valor, fid: f.id, sid: e.id, dp: dp === null ? null : diffDias(hoje, dp), e0: entradaDoCard(a, hoje), st: estrelas(valor, f.valorEstrela) };
       const v = porCard.get(a.cardId);
       if (v) { if (!v._c) v._c = c; else cardsSemLead.push({ ...v, _c: c }); continue; } // o mesmo lead em dois funis conta nos dois
       const classe = classeDaEtapa(e.label);
