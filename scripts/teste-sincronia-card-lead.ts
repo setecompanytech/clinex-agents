@@ -101,6 +101,20 @@ teste('encerramento leva o card para "Sem retorno" e o lead NÃO é descartado a
   assert.equal(d.lead().status, 'descarte');
 });
 
+teste('prazo de Em aberto com o card arrastado antes para Primeiro contato: o card vai atrás do lead, sem vaivém (17/12/2026)', () => {
+  const c = cenario();
+  const l = c.lead();
+  moverCard(c.card(), c.f, c.etapa(/primeiro contato/), T0, { por: 'Vanuza' });
+  alinharCardsELeads(c.e, T0);
+  const dia = new Date('2026-11-12T14:00:00Z'); // D0 06/11: passou do D2 sem o 1º contato ter saído
+  automatizar(l, dia); assert.equal(l.status, 'sem_retorno');
+  alinharCardsELeads(c.e, dia); assert.equal(l.status, 'sem_retorno', 'o card não puxa o lead de volta');
+  assert.equal(c.card().stageId, c.etapa(/nova tentativa/), 'o card acompanha o lead');
+  const n = l.eventos.length, depois = new Date('2026-11-12T14:10:00Z');
+  automatizar(l, depois); alinharCardsELeads(c.e, depois);
+  assert.equal(l.status, 'sem_retorno'); assert.equal(l.eventos.length, n, 'nada repete na rodada seguinte');
+});
+
 teste('lead sem card, ou card removido, ficam como estão', () => {
   const c = cenario();
   c.lead().cardId = undefined; assert.deepEqual(alinharCardsELeads(c.e, T1), { leads: 0, cards: 0 });

@@ -423,7 +423,9 @@ export function automatizar(lead: Lead, agora: Date, cfg: CfgAuto = CFG_PADRAO):
     const quando = ultimo ? maxDia(somaDias(lead.d0, cfg.semResposta.dia), somaDias(ultimo, 1)) : somaDias(lead.d0, cfg.semResposta.dia);
     if (hoje >= quando) {
       entrar(lead, 'sem_retorno', ultimo ? quando : hoje);
-      evento(lead, agora, { tipo: 'automacao', auto: true, texto: ultimo
+      // evento de etapa (conta como movimento do lead): o card vai atrás do lead. Como automação, o card arrastado antes pela equipe
+      // para Primeiro contato puxava o lead de volta a cada 10 min (17/12/2026, 38 leads indo e voltando)
+      evento(lead, agora, { tipo: 'etapa', auto: true, texto: ultimo
         ? `Sem resposta ao primeiro contato até o D${cfg.semResposta.dia}: foi para Sem retorno (nova tentativa no D${passoPorId('tentativa').dia}, às ${passoPorId('tentativa').hora}).`
         : `Prazo de Em aberto (${LIMITES.aberto} dia): chegou ao D${diffDias(lead.d0, hoje)} sem o primeiro contato ter saído. Seguiu para Sem retorno.` });
       mudou++;
@@ -469,7 +471,7 @@ export function automatizar(lead: Lead, agora: Date, cfg: CfgAuto = CFG_PADRAO):
     const falando = lead.eventos.some((e) => e.tipo === 'resposta' && diffDias(diaDoInstante(e.quando), hoje) <= 1);
     if (diffDias(base, hoje) >= LIMITES.negociacao && !falando && h >= 8 && h < 17) {
       entrar(lead, 'sem_retorno', hoje, { pulados: ['tentativa', 'desconto'] });
-      evento(lead, agora, { tipo: 'automacao', auto: true, texto: `Prazo de Em negociação (${LIMITES.negociacao} dias): ${diffDias(base, hoje)} dias na etapa desde ${fmtDia(base)}. Seguiu para Sem retorno: o encerramento (msg 4) sai hoje.` });
+      evento(lead, agora, { tipo: 'etapa', auto: true, texto: `Prazo de Em negociação (${LIMITES.negociacao} dias): ${diffDias(base, hoje)} dias na etapa desde ${fmtDia(base)}. Seguiu para Sem retorno: o encerramento (msg 4) sai hoje.` });
       return mudou + 1;
     }
   }
