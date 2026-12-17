@@ -10,6 +10,7 @@ import { contatosDoLead, mensagemDoLead, proximoDoCard } from '../src/crm/pipeli
 import { estado as estadoCrm } from '../src/crm/banco.js';
 import { aplicar, criarLead, vistaDoLead, type Acao } from '../src/crm/motor.js';
 import { alinharCardsELeads } from '../src/crm/sincroniaCardLead.js';
+import { tirarOrcamentosDeHoje } from '../src/crm/orcamentosDeHoje.js';
 import { alinharCardsAoFluxo, conferir, itemDaEtapa } from '../src/crm/conferencia.js';
 import { leadsDosNoShow } from '../src/crm/leadsNoShow.js';
 import { acoesNosCards, movimentosDeCards, movimentosPelaIA, resumoPorPessoa } from '../src/crm/pipeline/atividade.js';
@@ -71,6 +72,24 @@ teste('janela: padrão é anteontem + ontem, nunca hoje; manual aceita dia ou de
   assert.equal(erroDe(() => janelaDoPedido(AGORA, { de: '2026-08-01', ate: '2026-11-01' })), 'janela');
   assert.equal(erroDe(() => janelaDoPedido(AGORA, { dia: 'ontem' })), 'janela');
   assert.equal(erroDe(() => janelaDoPedido(AGORA, { de: '2026-11-02', ate: '2026-11-01' })), 'janela');
+});
+teste('orçamento de hoje que entrou antes da regra sai do Pipeline (card e lead) e volta na rotina da madrugada; o trabalhado fica', () => {
+  const T = em('2026-11-02', '18:00'), hojeIso = '2026-11-02T12:00:00-03:00';
+  const est = novoEstado(); const f = funilDestino(est, 'orcamento', T);
+  ingerir(est, f, [snap('h1', hojeIso), snap('h2', hojeIso), snap('h3', hojeIso), snap('h4', hojeIso), snap('o1', '2026-11-01T12:00:00-03:00')], em('2026-11-02', '13:00'));
+  const lead = (id: string) => { const l = criarLead({ nome: `P ${id}`, telefone: '91981628017', valor: 500, d0: '2026-11-02' }, em('2026-11-02', '13:00')); l.id = `ck${id}`; l.cardId = id; l.fonte = 'clinilink'; return l; };
+  const l1 = lead('h1'), l2 = lead('h2'), l3 = lead('h3'), lo = lead('o1');
+  l2.etiquetas = ['Respondeu'];                                                          // lead já trabalhado
+  est.extras.h3 = { observacoesCrm: 'ligar amanhã' };                                   // card com anotação
+  moverCard(est.atribuicoes.find((a) => a.cardId === 'h4')!, f, f.stages[1].id, em('2026-11-02', '15:00'), { por: 'Vanuza', manual: true }); // card movido
+  const estado = { pipelines: est, leads: [l1, l2, l3, lo] } as never as Parameters<typeof tirarOrcamentosDeHoje>[0];
+  assert.deepEqual(tirarOrcamentosDeHoje(estado, T), { cards: 1, leads: 1 }, 'só h1: h2 tem etiqueta, h3 anotação, h4 foi movido, o1 é de ontem');
+  assert.deepEqual(est.atribuicoes.map((a) => a.cardId).sort(), ['h2', 'h3', 'h4', 'o1']); assert.deepEqual(estado.leads.map((l) => l.id).sort(), ['ckh2', 'ckh3', 'cko1']);
+  assert.deepEqual(tirarOrcamentosDeHoje(estado, T), { cards: 0, leads: 0 }, 'idempotente');
+  // na madrugada seguinte a rotina recria o card (mesmo id) no Em aberto do dia
+  const madrugada = em('2026-11-03', '03:00'); ingerir(est, f, [snap('h1', hojeIso)], madrugada);
+  const a1 = est.atribuicoes.find((a) => a.cardId === 'h1')!; assert.equal(a1.stageId, f.stages[0].id); assert.equal(diaBRT(a1.enteredAt), '2026-11-03');
+  assert.deepEqual(tirarOrcamentosDeHoje(estado, madrugada), { cards: 0, leads: 0 }, 'o de ontem que entrou na madrugada fica');
 });
 teste('mapeamento do Clinilink para o card omite CPF e usa valor líquido', () => {
   const s = snapDeOrcamento({ orcamentoId: 'o1', codigo: 'C1', status: 'aberto', criadoEm: '2026-11-01T10:00:00Z', unidade: { id: 'u', nome: 'CLINEX GUAMÁ' }, paciente: { id: 'p', nome: 'Maria', telefone: '91999990000', cpf: '12345678900' }, valorBruto: 100, valorLiquido: 80, itens: [{ nome: 'RX' }, { nome: 'US' }, { nome: 'TC' }] });

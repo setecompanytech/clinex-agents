@@ -10,6 +10,7 @@ import { lancarConversao } from './lancar-conversao.js';
 import { aplicarAjuste, planejarAjuste } from './ajustar-conversao.js';
 import { reescritaPermitida } from '../persistencia.js';
 import { leadsDosOrcamentos } from '../leadsOrcamento.js';
+import { tirarOrcamentosDeHoje } from '../orcamentosDeHoje.js';
 import { leadsDosNoShow } from '../leadsNoShow.js';
 import { alinharCardsELeads, atribuirResponsaveis } from '../sincroniaCardLead.js';
 import { aplicar, hojeDe, type Lead } from '../motor.js';
@@ -41,7 +42,10 @@ export async function rodarSincronizacao(pedido?: unknown) {
   if (sincronizando) throw new FunilError('ocupado', 'Já existe uma sincronização em andamento.');
   sincronizando = true;
   try {
-    const agora = new Date(); const r = await sincronizar(P(), agora, pedido); leadsDosOrcamentos(estado, agora); leadsDosNoShow(estado, agora);
+    const agora = new Date();
+    const tirados = tirarOrcamentosDeHoje(estado, agora); // pedido de 17/12: orçamento de hoje só entra na rotina da madrugada
+    if (tirados.cards) console.log(`[crm] orçamentos de hoje fora do Pipeline até a rotina da madrugada: ${tirados.cards} card(s), ${tirados.leads} lead(s)`);
+    const r = await sincronizar(P(), agora, pedido); leadsDosOrcamentos(estado, agora); leadsDosNoShow(estado, agora);
     r.convertidos = await convertidosNaRotina(r);
     alinharCardsELeads(estado, agora); salvar(); return r;
   } finally { sincronizando = false; }
