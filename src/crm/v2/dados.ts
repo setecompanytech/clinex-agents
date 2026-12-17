@@ -27,7 +27,8 @@ export type LeadV2 = {
   /** Versão do lead (quantos eventos ele tem): a tela não troca a cópia que acabou de salvar por uma mais velha vinda de outra instância */
   _ver?: number;
   /** REGRAS DO MOTOR (Rubens): o passo atual da cadência (o contato registrado na V2 vai preso a ele, como na V1) e se pode contatar agora (2 por dia, janela de horário...) */
-  _v: { passo: { id: string; rotulo: string; msg?: number; canais: string[] } | null; contato: { ok: boolean; motivo?: string } };
+  /** prox = o próximo passo da cadência do motor, mesmo futuro (mini-mapa "para onde eles vão" das listas): rótulo, msg, dia (0 = hoje), hora e se é decisão da equipe */
+  _v: { passo: { id: string; rotulo: string; msg?: number; canais: string[] } | null; contato: { ok: boolean; motivo?: string }; prox?: { r: string; m: number | null; d: number; h: string | null; dec: boolean } | null };
   /** A coluna em que o card do lead está AGORA no Pipelines (f = dimensão do funil, u = unidade do card). É o que a Jornada do paciente
    *  conta, para os números baterem com o Kanban. null = o lead não tem card visível. */
   /** o card no Pipelines: dimensão, coluna, unidade e valor; fid/sid = funil e coluna; dp = dia que o filtro de período do kanban olha (null = coluna de trabalho, aparece sempre) */
@@ -145,7 +146,9 @@ export function umLeadV2(estado: Estado, l: Lead, agora: Date): LeadV2 {
 function passoV2(l: Lead, agora: Date): LeadV2['_v'] {
   const v = vistaDoLead(l, agora);
   const px = v.proximo && !v.proximo.passo.decisao && v.proximo.situacao !== 'futura' ? v.proximo : null;
-  return { passo: px ? { id: px.passo.id, rotulo: px.passo.rotulo, msg: px.msg ?? px.passo.msg, canais: px.passo.canais } : null, contato: v.contato };
+  const p = v.proximo;
+  const prox = p ? { r: p.passo.rotulo, m: p.msg ?? p.passo.msg ?? null, d: diffDias(hojeDe(agora), p.vence), h: p.passo.hora ?? null, dec: Boolean(p.passo.decisao) } : null;
+  return { passo: px ? { id: px.passo.id, rotulo: px.passo.rotulo, msg: px.msg ?? px.passo.msg, canais: px.passo.canais } : null, contato: v.contato, prox };
 }
 
 /** Tudo o que a tela nova precisa: leads no formato do protótipo + cadastros reais (equipe, unidades, mensagens do guia). */
