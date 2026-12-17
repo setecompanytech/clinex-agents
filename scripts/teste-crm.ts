@@ -78,14 +78,16 @@ teste('orçamento de R$ 500 ou menos: basta um contato', () => {
   contato(l, dia(1), 'primeiro');
   assert.equal(prox(l, dia(1)), null);
 });
-teste('sem resposta ao primeiro contato, no D3 vai para Sem retorno com Nova tentativa (11:30)', () => {
+teste('sem resposta ao primeiro contato, no D2 vai para Sem retorno; a Nova tentativa continua no D3 (11:30)', () => {
   const l = novo();
   contato(l, dia(1), 'primeiro');
-  assert.equal(roda(l, dia(1)), 0);
-  assert.equal(roda(l, dia(2)), 0, 'no D2 ainda aguarda');
+  assert.equal(roda(l, dia(1)), 0, 'no D1 (dia do 1º contato) ainda aguarda');
   assert.equal(l.status, 'aberto');
-  assert.equal(roda(l, dia(3)), 1);
+  assert.equal(roda(l, dia(2)), 1, 'enxugamento v4: Em aberto esvazia todo dia');
   assert.equal(l.status, 'sem_retorno');
+  assert.equal(prox(l, dia(2))!.passo.id, 'tentativa');
+  assert.equal(prox(l, dia(2))!.vence, dia(3));
+  assert.equal(roda(l, dia(3)), 0);
   const p = prox(l, dia(3))!;
   assert.equal(p.passo.id, 'tentativa');
   assert.equal(p.passo.hora, '11:30');

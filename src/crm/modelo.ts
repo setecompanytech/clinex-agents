@@ -14,9 +14,11 @@ export const MOTIVOS_DESCARTE = ['Preço', 'Outro lugar', 'Desistiu', 'Plano', '
 
 /** Regras de ouro e limites numéricos (página 2). */
 export const LIMITES = {
-  aberto: 1, // dias
-  sem_retorno: 10,
-  negociacao: 15,
+  // prazos das etapas, em dias (enxugamento v4, 17/12/2026: Sem retorno 10 -> 6 e Em negociação 15 -> 10). Agora o motor também
+  // cumpre: estourou, o lead sai sozinho (Em aberto -> Sem retorno, Em negociação -> Sem retorno, Sem retorno -> Descarte)
+  aberto: 1,
+  sem_retorno: 6,
+  negociacao: 10,
   tentativasPorDia: 2,
   janelaInicioH: 8,
   janelaFimH: 19,

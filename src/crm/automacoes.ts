@@ -29,8 +29,9 @@ export type LogAuto = { id: string; quando: string; regraId: string; regraNome: 
 export const ID_SEM_RESPOSTA = 'builtin-sem-resposta';
 export const ID_D8 = 'builtin-d8';
 
-/** 2 = guia de 6 páginas: a nova tentativa passou do D2 para o D3 (11:30). */
-export const GUIA_VERSAO = 2;
+/** 2 = guia de 6 páginas: a nova tentativa passou do D2 para o D3 (11:30). 3 = enxugamento v4 (17/12/2026): Em aberto esvazia todo dia,
+ *  o sem resposta volta para o D2 (a nova tentativa continua no D3, às 11:30). */
+export const GUIA_VERSAO = 3;
 
 /**
  * Regras do guia salvas antes da versão 2 guardam o prazo antigo (D2). Passam para o novo (D3), uma vez só.
@@ -39,7 +40,8 @@ export const GUIA_VERSAO = 2;
 export function migrarGuia(regras: Regra[]): void {
   for (const r of regras) {
     if (!r.builtin || r.id !== ID_SEM_RESPOSTA || (r.guia ?? 1) >= GUIA_VERSAO) continue;
-    if (r.gatilho.tipo === 'builtin_sem_resposta' && r.gatilho.dia === 2) r.gatilho = { tipo: 'builtin_sem_resposta', dia: 3 };
+    // versão 3: o prazo de Em aberto é de 1 dia para todos (pedido dos diretores); quem tinha D3 ou mais passa para o D2
+    if (r.gatilho.tipo === 'builtin_sem_resposta' && r.gatilho.dia > 2) r.gatilho = { tipo: 'builtin_sem_resposta', dia: 2 };
     r.guia = GUIA_VERSAO;
   }
 }
@@ -47,7 +49,7 @@ export function migrarGuia(regras: Regra[]): void {
 export function regrasPadrao(agora: Date): Regra[] {
   const t = agora.toISOString();
   return [
-    { id: ID_SEM_RESPOSTA, nome: 'Sem resposta ao 1º contato → Sem retorno', descricao: 'Do guia. Contatou em Em aberto e o paciente não respondeu: o lead segue para Sem retorno, com a nova tentativa no dia escolhido.', ativa: true, builtin: true, gatilho: { tipo: 'builtin_sem_resposta', dia: CFG_PADRAO.semResposta.dia }, filtros: {}, acoes: [{ tipo: 'mover', para: 'sem_retorno' }], criadaEm: t, execucoes: 0, guia: GUIA_VERSAO },
+    { id: ID_SEM_RESPOSTA, nome: 'Sem resposta ao 1º contato → Sem retorno', descricao: 'Do guia. Em aberto esvazia todo dia: quem não respondeu ao 1º contato (ou ficou sem ele) segue para Sem retorno no dia escolhido (padrão D2); a nova tentativa sai no D3, às 11:30.', ativa: true, builtin: true, gatilho: { tipo: 'builtin_sem_resposta', dia: CFG_PADRAO.semResposta.dia }, filtros: {}, acoes: [{ tipo: 'mover', para: 'sem_retorno' }], criadaEm: t, execucoes: 0, guia: GUIA_VERSAO },
     { id: ID_D8, nome: 'Encerramento sem resposta → Descarte', descricao: 'Do guia. Depois do aviso de encerramento (D7) sem resposta, o lead é descartado com o motivo "Sem retorno".', ativa: true, builtin: true, gatilho: { tipo: 'builtin_descarte', dias: CFG_PADRAO.descarteD8.dias }, filtros: {}, acoes: [{ tipo: 'descartar', motivo: 'Sem retorno' }], criadaEm: t, execucoes: 0 },
   ];
 }

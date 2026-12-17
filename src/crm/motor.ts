@@ -402,7 +402,8 @@ export function aplicar(lead: Lead, a: Acao, agora: Date): void {
 /** Aplica o que o guia faz sozinho com o passar dos dias. Idempotente. Devolve quantas mudanças fez. */
 /** Parâmetros das duas automações do próprio guia (editáveis na tela de automações). Padrão = o guia. */
 export type CfgAuto = { semResposta: { ativa: boolean; dia: number }; descarteD8: { ativa: boolean; dias: number }; cadenciaParada?: { ativa: boolean; dias: number }; negociacaoParada?: { ativa: boolean; dias: number } };
-export const CFG_PADRAO: CfgAuto = { semResposta: { ativa: true, dia: 3 }, descarteD8: { ativa: true, dias: 1 }, cadenciaParada: { ativa: true, dias: 3 }, negociacaoParada: { ativa: true, dias: 5 } };
+/** Enxugamento v4 (17/12/2026): Em aberto esvazia todo dia, então o sem resposta é no D2 (o 1º contato sai no D1 às 08:30). */
+export const CFG_PADRAO: CfgAuto = { semResposta: { ativa: true, dia: 2 }, descarteD8: { ativa: true, dias: 1 }, cadenciaParada: { ativa: true, dias: 3 }, negociacaoParada: { ativa: true, dias: 5 } };
 /** Ordem dos passos da fase Sem retorno (colunas Nova tentativa, Desconto e Sem retorno do funil de Orçamentos). */
 const ORDEM_SR = ['tentativa', 'desconto', 'encerramento'] as const;
 const fmtDia = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
@@ -410,15 +411,21 @@ const fmtDia = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
 export function automatizar(lead: Lead, agora: Date, cfg: CfgAuto = CFG_PADRAO): number {
   const hoje = hojeDe(agora);
   let mudou = 0;
-  // Em aberto: contatou e não respondeu até o D3 -> segue para Sem retorno (nova tentativa no D3, às 11:30)
+  // Em aberto: contatou e não respondeu até o D2 -> segue para Sem retorno (a nova tentativa continua no D3, às 11:30)
   // acima de R$ 500 a ligação segue como tarefa da equipe, mas não segura a cadência: o WhatsApp do primeiro contato basta (01/12)
+  // Enxugamento v4 (17/12/2026): "Em aberto esvazia todo dia". Quem chegou ao D2 sem o primeiro contato ter saído (IA barrada, base
+  // antiga, sem WhatsApp) também segue para Sem retorno, entrando hoje: a cadência de Sem retorno faz a tentativa dela (ou a cadência
+  // parada leva ao encerramento) e o prazo de 6 dias da etapa garante a saída. Retorno combinado de hoje em diante espera.
   const primeiro = passoPorId('primeiro');
-  if (cfg.semResposta.ativa && lead.status === 'aberto' && (passoFeito(lead, primeiro) || (exigeLigacao(lead, primeiro) && contatosDoPasso(lead, 'primeiro').some((e) => e.canal === 'whatsapp')))) {
-    const ultimo = contatosDoPasso(lead, 'primeiro').map((e) => diaDoInstante(e.quando)).sort().pop()!;
-    const quando = maxDia(somaDias(lead.d0, cfg.semResposta.dia), somaDias(ultimo, 1));
+  if (cfg.semResposta.ativa && lead.status === 'aberto' && !(lead.retornoData && lead.retornoData >= hoje)) {
+    const contatou = passoFeito(lead, primeiro) || (exigeLigacao(lead, primeiro) && contatosDoPasso(lead, 'primeiro').some((e) => e.canal === 'whatsapp'));
+    const ultimo = contatou ? contatosDoPasso(lead, 'primeiro').map((e) => diaDoInstante(e.quando)).sort().pop()! : null;
+    const quando = ultimo ? maxDia(somaDias(lead.d0, cfg.semResposta.dia), somaDias(ultimo, 1)) : somaDias(lead.d0, cfg.semResposta.dia);
     if (hoje >= quando) {
-      entrar(lead, 'sem_retorno', quando);
-      evento(lead, agora, { tipo: 'automacao', auto: true, texto: `Sem resposta ao primeiro contato: foi para Sem retorno (nova tentativa no D${cfg.semResposta.dia}).` });
+      entrar(lead, 'sem_retorno', ultimo ? quando : hoje);
+      evento(lead, agora, { tipo: 'automacao', auto: true, texto: ultimo
+        ? `Sem resposta ao primeiro contato até o D${cfg.semResposta.dia}: foi para Sem retorno (nova tentativa no D${passoPorId('tentativa').dia}, às ${passoPorId('tentativa').hora}).`
+        : `Prazo de Em aberto (${LIMITES.aberto} dia): chegou ao D${diffDias(lead.d0, hoje)} sem o primeiro contato ter saído. Seguiu para Sem retorno.` });
       mudou++;
     }
   }
@@ -453,6 +460,19 @@ export function automatizar(lead: Lead, agora: Date, cfg: CfgAuto = CFG_PADRAO):
   // manda; sem resposta, o D8 descarta no dia seguinte. Se o encerramento também ficou N dias vencido sem sair (base antiga, IA
   // barrada), descarta com o motivo "Sem retorno", sem mensagem. A mensagem atrasada (nova tentativa, desconto) nunca é enviada.
   // Só das 8h às 17h: assim o encerramento vence num horário em que a IA ainda envia no mesmo dia.
+  // Prazo de Em negociação (enxugamento v4, 17/12/2026): no máximo LIMITES.negociacao (10) dias na etapa, contados da entrada ou do
+  // retorno combinado (o mesmo prazo que a tela mostra). Estourou -> Sem retorno no encerramento, como a negociação parada (msg 4 às
+  // 16h do mesmo dia). Espera só quem respondeu hoje ou ontem: o encerramento ("para não te incomodar") não vai para quem está
+  // conversando. Só orçamentos e só das 8h às 17h, como a negociação parada.
+  if (np.ativa && lead.status === 'negociacao' && !lead.noShow && lead.fonte !== 'noshow') {
+    const base = lead.retornoData && lead.retornoData > lead.statusDesde ? lead.retornoData : lead.statusDesde, h = horaDe(agora).h;
+    const falando = lead.eventos.some((e) => e.tipo === 'resposta' && diffDias(diaDoInstante(e.quando), hoje) <= 1);
+    if (diffDias(base, hoje) >= LIMITES.negociacao && !falando && h >= 8 && h < 17) {
+      entrar(lead, 'sem_retorno', hoje, { pulados: ['tentativa', 'desconto'] });
+      evento(lead, agora, { tipo: 'automacao', auto: true, texto: `Prazo de Em negociação (${LIMITES.negociacao} dias): ${diffDias(base, hoje)} dias na etapa desde ${fmtDia(base)}. Seguiu para Sem retorno: o encerramento (msg 4) sai hoje.` });
+      return mudou + 1;
+    }
+  }
   const cp = cfg.cadenciaParada ?? CFG_PADRAO.cadenciaParada!;
   if (cp.ativa && lead.status === 'sem_retorno') {
     const px = proximoPasso(lead, hoje), h = horaDe(agora).h;
@@ -474,6 +494,19 @@ export function automatizar(lead: Lead, agora: Date, cfg: CfgAuto = CFG_PADRAO):
         mudou++;
       }
     }
+  }
+  // Prazo de Sem retorno (enxugamento v4, 17/12/2026): no máximo LIMITES.sem_retorno (6) dias na etapa (pela régua, D2 a D8). O D8 e a
+  // cadência parada acima já descartam depois do encerramento; isto pega quem ficou sem ele (IA barrada, WhatsApp recusou, base antiga):
+  // descarta com o motivo "Sem retorno", sem mensagem. Vem depois da cadência parada: se ela acabou de levar ao encerramento (a msg 4
+  // sai hoje), o prazo conta de novo e o D8 descarta amanhã. Espera quem respondeu desde que entrou em Sem retorno (fica com a equipe)
+  // e quem tem retorno combinado de hoje em diante. No-show fora: o funil dele é outro.
+  if (cfg.descarteD8.ativa && lead.status === 'sem_retorno' && !lead.noShow && lead.fonte !== 'noshow' && !(lead.retornoData && lead.retornoData >= hoje)
+    && diffDias(lead.statusDesde, hoje) >= LIMITES.sem_retorno && !lead.eventos.some((e) => e.tipo === 'resposta' && diaDoInstante(e.quando) >= lead.statusDesde)) {
+    const de = lead.status, desde = lead.statusDesde;
+    entrar(lead, 'descarte', hoje);
+    lead.descarte = { motivo: 'Sem retorno', quando: hoje, auto: true, de };
+    evento(lead, agora, { tipo: 'descarte', auto: true, texto: `Prazo de Sem retorno (${LIMITES.sem_retorno} dias): na etapa desde ${fmtDia(desde)}, sem resposta. Descartado automaticamente. Motivo: Sem retorno.` });
+    mudou++;
   }
   return mudou;
 }

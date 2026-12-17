@@ -60,7 +60,7 @@ teste('encerramento que não saiu (base antiga, IA barrada) e venceu há 3 dias:
 
 teste('quem respondeu a última mensagem não anda sozinho (fica com a equipe)', () => {
   const l = leadNaNovaTentativa();
-  aplicar(l, { tipo: 'resposta', texto: 'vou ver e te falo', soRegistrar: true }, em('2026-12-02'));
+  aplicar(l, { tipo: 'resposta', texto: 'vou ver e te falo', soRegistrar: true }, em('2026-12-05'));
   if (l.status !== 'sem_retorno') return; // a resposta já tirou da cadência: também fica com a equipe
   automatizar(l, em('2026-12-10'));
   assert.equal(l.status, 'sem_retorno');
@@ -86,10 +86,10 @@ teste('só das 8h às 17h (para a mensagem 4 sair no mesmo dia)', () => {
   assert.equal(proximoPasso(l, '2026-12-08')?.passo.id, 'encerramento');
 });
 
-teste('desligada na configuração: não mexe', () => {
+teste('desligada na configuração: não mexe (antes do prazo de 6 dias da etapa)', () => {
   const l = leadNaNovaTentativa();
-  automatizar(l, em('2026-12-10'), { semResposta: { ativa: true, dia: 3 }, descarteD8: { ativa: true, dias: 1 }, cadenciaParada: { ativa: false, dias: 3 } });
-  assert.equal(proximoPasso(l, '2026-12-10')?.passo.id, 'tentativa');
+  automatizar(l, em('2026-12-08'), { semResposta: { ativa: true, dia: 3 }, descarteD8: { ativa: true, dias: 1 }, cadenciaParada: { ativa: false, dias: 3 } });
+  assert.equal(proximoPasso(l, '2026-12-08')?.passo.id, 'tentativa');
 });
 
 teste('arrastar o card parado na Nova tentativa para Sem retorno leva a cadência: o encerramento vence hoje', () => {
@@ -223,6 +223,51 @@ teste('negociação parada: o paciente responde depois de ir para Sem retorno e 
   assert.equal(l.status, 'negociacao');
   automatizar(l, em('2026-12-14'));
   assert.equal(l.status, 'negociacao');
+});
+
+// ---------------------------------------------------------------- prazos das etapas (enxugamento v4, 17/12/2026)
+teste('prazo de Sem retorno (6 dias): quem ficou sem o encerramento é descartado no 6º dia, sem mensagem', () => {
+  const l = leadNaNovaTentativa(); // em Sem retorno desde 03/12; a equipe liga de 2 em 2 dias, então a cadência parada não age
+  aplicar(l, { tipo: 'contato', canal: 'ligacao', naoFoiRecepcao: true, texto: 'liguei, não atendeu' }, em('2026-12-05'));
+  aplicar(l, { tipo: 'contato', canal: 'ligacao', naoFoiRecepcao: true, texto: 'liguei, não atendeu' }, em('2026-12-07'));
+  automatizar(l, em('2026-12-08'));
+  assert.equal(l.status, 'sem_retorno');
+  automatizar(l, em('2026-12-09'));
+  assert.equal(l.status, 'descarte');
+  assert.equal(l.descarte?.motivo, 'Sem retorno');
+  assert.ok(l.eventos.some((e) => /Prazo de Sem retorno \(6 dias\): na etapa desde 03\/12/.test(e.texto)));
+});
+teste('prazo de Sem retorno: quem respondeu desde que entrou, retorno combinado e no-show esperam', () => {
+  const l = leadNaNovaTentativa();
+  aplicar(l, { tipo: 'resposta', texto: 'vou ver e te falo', soRegistrar: true }, em('2026-12-05'));
+  if (l.status === 'sem_retorno') { automatizar(l, em('2026-12-12')); assert.equal(l.status, 'sem_retorno'); }
+  const m = leadNaNovaTentativa(); m.noShow = true;
+  automatizar(m, em('2026-12-09', '18:00')); assert.equal(m.status, 'sem_retorno');
+  const n = leadNaNovaTentativa(); n.retornoData = '2026-12-12';
+  automatizar(n, em('2026-12-09', '18:00')); assert.equal(n.status, 'sem_retorno');
+});
+teste('prazo de Em negociação (10 dias): mesmo com movimento, no 10º dia vai para Sem retorno com o encerramento hoje', () => {
+  const l = leadNaNegociacao(); // entrou em 05/12; a equipe fala a cada 3 dias, então a negociação parada (5 dias) não age
+  for (const d of ['2026-12-08', '2026-12-11', '2026-12-14']) aplicar(l, { tipo: 'contato', canal: 'whatsapp', naoFoiRecepcao: true, texto: 'mandei os horários' }, em(d, '09:00'));
+  automatizar(l, em('2026-12-14'));
+  assert.equal(l.status, 'negociacao');
+  automatizar(l, em('2026-12-15'));
+  assert.equal(l.status, 'sem_retorno');
+  assert.equal(proximoPasso(l, '2026-12-15')?.passo.id, 'encerramento');
+  assert.equal(proximoPasso(l, '2026-12-15')?.situacao, 'hoje');
+  assert.ok(l.eventos.some((e) => /Prazo de Em negociação \(10 dias\): 10 dias na etapa desde 05\/12/.test(e.texto)));
+});
+teste('prazo de Em negociação: quem respondeu hoje ou ontem espera (o encerramento não vai para quem está conversando); no-show fora', () => {
+  const l = leadNaNegociacao();
+  for (const d of ['2026-12-08', '2026-12-11']) aplicar(l, { tipo: 'contato', canal: 'whatsapp', naoFoiRecepcao: true, texto: 'mandei os horários' }, em(d, '09:00'));
+  aplicar(l, { tipo: 'resposta', texto: 'vou ver a data' }, em('2026-12-14', '09:00'));
+  automatizar(l, em('2026-12-15'));
+  assert.equal(l.status, 'negociacao');
+  automatizar(l, em('2026-12-16'));
+  assert.equal(l.status, 'sem_retorno');
+  const m = leadNaNegociacao(); m.fonte = 'noshow';
+  for (const d of ['2026-12-08', '2026-12-11', '2026-12-14']) aplicar(m, { tipo: 'contato', canal: 'whatsapp', naoFoiRecepcao: true, texto: 'oi' }, em(d, '09:00'));
+  automatizar(m, em('2026-12-16')); assert.equal(m.status, 'negociacao');
 });
 
 console.log(process.exitCode ? 'Houve falhas.' : `${ok} testes ok`);

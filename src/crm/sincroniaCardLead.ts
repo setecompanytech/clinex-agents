@@ -99,7 +99,10 @@ export function alinharCardsELeads(estado: Estado, agora: Date): { leads: number
     if (!f || !etapa) continue;
     const doCard = statusDaEtapa(etapa);
     if (doCard !== l.status) {
-    const tCard = quandoDoCard(a), tLead = quandoDoLead(l);
+    // card que só foi para a coluna acompanhando o lead ("CRM (lead)") não manda no lead: o encerramento leva o card para "Sem retorno"
+    // (coluna de perda) e o lead era descartado 10 min depois, antes da msg 4 sair (17/12/2026: só 17 de 611 descartes tinham a msg 4)
+    const ecoDoLead = a.historico[a.historico.length - 1]?.por === 'CRM (lead)';
+    const tCard = ecoDoLead ? 0 : quandoDoCard(a), tLead = quandoDoLead(l);
     if (tCard > 0 && tCard >= tLead) {
       const por = a.historico[a.historico.length - 1]?.por;
       if (doCard && acompanharCard(l, doCard, agora, etapa.label, ehPessoa(por) ? por : undefined)) leads++;

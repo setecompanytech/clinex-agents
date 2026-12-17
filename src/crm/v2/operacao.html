@@ -806,7 +806,8 @@ const MSGS={1:['Primeiro contato','Em aberto · D1 às 08:30',8,'Olá, [Nome]! A
 11:['Reativação','30 a 60 dias após o descarte',10,'[Nome], tudo bem? Ainda precisa do [exame]? Temos horários esta semana.']};
 const STAGES=['Em aberto','Sem retorno','Em negociação','Agendado','No-show','Convertido ativo','Convertido orgânico','Descarte'];
 const SCOL={'Em aberto':'var(--s1)','Sem retorno':'var(--s2)','Em negociação':'var(--s3)','Agendado':'var(--s4)','No-show':'var(--s5)','Convertido ativo':'var(--s6)','Convertido orgânico':'var(--ok)','Descarte':'var(--s7)'};
-const LIMIT={'Em aberto':1,'Sem retorno':10,'Em negociação':15,'Agendado':null,'No-show':3};
+/* prazos das etapas (enxugamento v4, 17/12/2026: Sem retorno 10 -> 6, Em negociação 15 -> 10); o motor move sozinho quem estoura */
+const LIMIT={'Em aberto':1,'Sem retorno':6,'Em negociação':10,'Agendado':null,'No-show':3};
 const AG_RE=/^(Consulta|Ultrassom|TC |PCCU)/;
 const TIPO={orcamento:['Orçamento','Orçamentos','var(--orc)'],agendamento:['Agendamento','Agendamentos','var(--agd)']};
 const ACTIVE=['Em aberto','Sem retorno','Em negociação','Agendado','No-show'];
@@ -831,7 +832,7 @@ function nextStep(l){
     case 'No-show':return last&&last.n===10?{label:'Nova tentativa no-show',msg:2,due:last.day+2,prio:1}:{label:'Recuperar no-show',msg:10,due:l.noShowDay+1,prio:1};
     case 'Descarte':{const b=l.discardDay;return -b>=30&&-b<=60&&!l.msgs.some(m=>m.n===11)?{label:'Reativação',msg:11,due:b+30,prio:4}:null}
     default:return null}}
-const stageEntry=l=>({'Em aberto':l.d0,'Sem retorno':l.d0+3,'Em negociação':l.respondDay,'Agendado':l.bookDay,'No-show':l.noShowDay,'Convertido ativo':l.convDay,'Convertido orgânico':l.convDay,'Descarte':l.discardDay}[l.stage]??l.d0);
+const stageEntry=l=>({'Em aberto':l.sd??l.d0,'Sem retorno':l.sd??l.d0+3,'Em negociação':l.sd??l.respondDay,'Agendado':l.bookDay,'No-show':l.noShowDay,'Convertido ativo':l.convDay,'Convertido orgânico':l.convDay,'Descarte':l.discardDay}[l.stage]??l.d0);
 const daysInStage=l=>-Math.min(0,stageEntry(l));
 const overLimit=l=>LIMIT[l.stage]!=null&&daysInStage(l)>LIMIT[l.stage];
 const lastMove=l=>Math.max(l.d0,...l.events.map(e=>e.day));
@@ -1578,13 +1579,17 @@ V.config=()=>{
   }else if(tab==='prazos'){
    const w=win(S.period);const al=base(null);
    const autoDesc=al.filter(l=>l.motivo==='Sem retorno'&&l.discardDay>=w[0]&&l.discardDay<=w[1]).length;
-   const toSR=al.filter(l=>l.contactDay!=null&&l.d0+3>=w[0]&&l.d0+3<=w[1]&&(l.respondDay==null||l.respondDay>l.d0+3)).length;
+   const toSR=al.filter(l=>l.d0+2>=w[0]&&l.d0+2<=w[1]&&(l.respondDay==null||l.respondDay>l.d0+2)&&l.stage!=='Em aberto'&&l.tipo==='orcamento').length;
    const conf=al.filter(l=>l.bookDay!=null&&l.bookDay>=w[0]&&l.bookDay<=w[1]).length;const iaMsgs=sentIn(w).filter(x=>x.by==='IA CRM').length;
-   body=`<div class="card"><div class="bh"><div><h2>Prazos por etapa</h2><p class="note">Acima do limite o lead entra em “Acima do prazo” no Funil e no Painel.</p></div></div><div class="grid g3">${['Em aberto','Sem retorno','Em negociação'].map(k=>`<label class="form"><span>${k} · dias</span><input type="number" min="1" max="60" value="${LIMIT[k]}" disabled title="Regra do guia (Rubens): muda no código do CRM" data-limit="${k}"></label>`).join('')}</div></div>
-   <div class="card mt"><div class="bh"><div><h2>O que o sistema fez sozinho</h2><p class="note">${periodLabel()}</p></div>${periodSeg()}</div><div class="grid g4">${kpi('Mensagens da IA de disparo',fInt(iaMsgs),'Msg 1 a 4, das 8h às 19h')}${kpi('Movidos para Sem retorno',fInt(toSR),'no D3, sem resposta')}${kpi('Descartes automáticos',fInt(autoDesc),'no D8, motivo Sem retorno')}${kpi('Agendamentos registrados',fInt(conf),'confirmação automática')}</div></div>
+   /* enxugamento v4 (17/12/2026): prazos novos e o motor cumprindo (estourou, o lead sai sozinho); No-show a definir com o Armando */
+   const PZ=[['Em aberto','Respondeu: Em negociação. Não respondeu até o D2 (ou o 1º contato não saiu): Sem retorno.'],['Em negociação','Sem retorno, com o encerramento (Msg 4) no mesmo dia. Espera quem respondeu hoje ou ontem.'],['Sem retorno','Descarte, motivo “Sem retorno”, sem mensagem.']];
+   body=`<div class="card"><div class="bh"><div><h2>Prazos por etapa</h2><p class="note">Desde 17/12/2026 o sistema cumpre os prazos: o lead que passa do limite sai sozinho da etapa (verificação a cada 10 minutos, das 8h às 19h50).</p></div></div><div class="grid g3">${PZ.map(([k,d])=>`<label class="form"><span>${k} · até ${LIMIT[k]} ${LIMIT[k]===1?'dia':'dias'}</span><input type="number" min="1" max="60" value="${LIMIT[k]}" disabled title="Prazo definido pelos diretores (enxugamento v4): muda no código do CRM" data-limit="${k}"><span class="note" style="font-weight:500">Vai para: ${d}</span></label>`).join('')}</div>
+   <p class="note" style="margin-top:10px">No-show: ${LIMIT['No-show']} dias, segue o funil próprio (Retomada, Sem retorno, Perdido). A saída automática por prazo será definida com o Armando.</p></div>
+   <div class="card mt"><div class="bh"><div><h2>O que o sistema fez sozinho</h2><p class="note">${periodLabel()}</p></div>${periodSeg()}</div><div class="grid g4">${kpi('Mensagens da IA de disparo',fInt(iaMsgs),'Msg 1 a 4, das 8h às 19h')}${kpi('Movidos para Sem retorno',fInt(toSR),'no D2, sem resposta')}${kpi('Descartes automáticos',fInt(autoDesc),'no D8 ou no prazo da etapa, motivo Sem retorno')}${kpi('Agendamentos registrados',fInt(conf),'confirmação automática')}</div></div>
    <div class="card mt"><div class="bh"><h2>Automações</h2></div><ul class="insights">
     <li>A IA de disparo envia sozinha as Msg 1 a 4 nos horários da régua (D1 08:30, D3 11:30, D4 16:00, D7 16:00), entre 8h e 19h, quando o passo não foi feito pela equipe.</li>
-    <li>No D3, quem não respondeu ao primeiro contato vai para Sem retorno. No D8, quem não respondeu ao encerramento é descartado com o motivo “Sem retorno”.</li>
+    <li>No D2, quem não respondeu ao primeiro contato (ou ficou sem ele) vai para Sem retorno; a nova tentativa sai no D3, às 11:30. No D8, quem não respondeu ao encerramento é descartado com o motivo “Sem retorno”.</li>
+    <li>Em negociação: 5 dias sem conversa, ou 10 dias na etapa, leva para Sem retorno com o encerramento (Msg 4) no mesmo dia. Em Sem retorno: no 6º dia na etapa sem resposta, o lead é descartado com o motivo “Sem retorno”.</li>
     <li>Os passos viram tarefas em Hoje no dia certo, na ordem de prioridade: 1º no-show, 2º leads novos em aberto.</li>
     <li>A confirmação do agendamento é registrada automaticamente. Passou a data sem resultado: o lead sobe para a 1ª prioridade para conferir comparecimento.</li>
     <li>Entre 30 e 60 dias depois do descarte, o lead entra na reativação (Msg 11).</li></ul></div>`;

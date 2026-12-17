@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { regrasPadrao } from '../src/crm/automacoes.js';
 import { leadsDosOrcamentos } from '../src/crm/leadsOrcamento.js';
-import { aplicar, tarefasDoDia } from '../src/crm/motor.js';
+import { aplicar, automatizar, tarefasDoDia } from '../src/crm/motor.js';
 import { funilDestino, ingerir } from '../src/crm/pipeline/ingestao.js';
 import { funisPadrao, moverCard } from '../src/crm/pipeline/regras.js';
 import { alinharCardsELeads, atribuirResponsaveis, ehPessoa, primeiroResponsavel } from '../src/crm/sincroniaCardLead.js';
@@ -83,6 +83,22 @@ teste('card "Sem retorno" vira lead descartado com esse motivo, sem o card pular
   assert.equal(c.lead().status, 'descarte'); assert.equal(c.lead().descarte?.motivo, 'Sem retorno');
   assert.deepEqual(alinharCardsELeads(c.e, T2), { leads: 0, cards: 0 });
   assert.equal(c.card().stageId, c.etapa(/^sem retorno/), 'continua em Sem retorno');
+});
+
+teste('encerramento leva o card para "Sem retorno" e o lead NÃO é descartado antes da msg 4 (17/12/2026)', () => {
+  const c = cenario();
+  const l = c.lead();
+  Object.assign(l, { status: 'negociacao', statusDesde: '2026-11-02', negD0: '2026-11-02', seqFase: 2, faseId: 'negociacao:2026-11-02:2', pulados: [] });
+  const t1 = new Date('2026-11-09T14:00:00Z'), t2 = new Date('2026-11-09T14:10:00Z'), t3 = new Date('2026-11-13T19:30:00Z'); // D7 do orçamento (D0 06/11)
+  automatizar(l, t1); assert.equal(l.status, 'sem_retorno'); // negociação parada: encerramento hoje
+  alinharCardsELeads(c.e, t1); assert.equal(c.card().stageId, c.etapa(/^sem retorno/), 'o card acompanha o lead');
+  alinharCardsELeads(c.e, t2); assert.equal(l.status, 'sem_retorno', 'o card que só acompanhou o lead não descarta o lead');
+  aplicar(l, { tipo: 'contato', canal: 'whatsapp', naoFoiRecepcao: true, passo: 'encerramento', msg: 4, auto: true }, t3);
+  alinharCardsELeads(c.e, new Date('2026-11-12T14:00:00Z')); assert.equal(l.status, 'sem_retorno', 'dias depois, segue esperando a msg 4');
+  automatizar(l, new Date('2026-11-14T12:00:00Z')); assert.equal(l.status, 'descarte'); assert.equal(l.descarte?.motivo, 'Sem retorno');
+  // e a equipe arrastando o card para "Sem retorno" continua descartando o lead
+  const d = cenario(); moverCard(d.card(), d.f, d.etapa(/^sem retorno/), T1, { por: 'Vanuza' }); alinharCardsELeads(d.e, T1);
+  assert.equal(d.lead().status, 'descarte');
 });
 
 teste('lead sem card, ou card removido, ficam como estão', () => {

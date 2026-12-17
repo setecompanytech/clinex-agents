@@ -18,6 +18,9 @@ type EvV2 = { day: number; txt: string; by: string };
 export type LeadV2 = {
   id: string; name: string; phone: string; unit: string; exams: string[]; value: number; resp: string | null; origem: string; d0: number;
   stage: string; tipo: 'orcamento' | 'agendamento'; isTest: boolean;
+  /** dia em que entrou na etapa atual (statusDesde; com retorno combinado em Em negociação, o dia combinado), relativo a hoje: o
+   *  "dias na etapa" da tela conta daqui, igual ao prazo que o motor cumpre (enxugamento v4, 17/12/2026) */
+  sd?: number;
   contactDay: number | null; contactBy: string | null; respondDay: number | null; respHour: number | null;
   bookDay: number | null; apptDay: number | null; convDay: number | null; convType: 'ativo' | 'organico' | null;
   noShowDay: number | null; recovered: boolean; discardDay: number | null; motivo: string | null; motivoTxt: string;
@@ -112,6 +115,7 @@ export function leadParaV2(l: Lead, agora: Date, hoje: string, cards: Map<string
     id: l.id, name: l.nome, phone: l.telefone, unit: l.unidade || 'Sem unidade', exams: [l.exame || 'Orçamento'], value: l.valor, resp: l.atendente || null,
     origem: l.origem || (l.fonte === 'noshow' ? 'No-show do Clinilink' : l.fonte === 'site' ? 'Site' : 'Não informada'), d0: diffDias(hoje, l.d0),
     stage, tipo: l.fonte === 'noshow' || AGENDAMENTO.test(l.exame) ? 'agendamento' : 'orcamento', isTest: Boolean(l.demo),
+    sd: diffDias(hoje, l.status === 'negociacao' && l.retornoData && l.retornoData > l.statusDesde ? l.retornoData : l.status === 'aberto' ? l.d0 : l.statusDesde),
     contactDay, contactBy, respondDay, respHour, bookDay, apptDay, convDay: convType ? diffDias(hoje, l.statusDesde) : null, convType,
     noShowDay, recovered: noShowDay !== null && convType === 'ativo', discardDay: l.status === 'descarte' ? diffDias(hoje, l.statusDesde) : null,
     motivo: motivo && (MOTIVOS_DESCARTE as readonly string[]).includes(motivo) ? motivo : motivo ? 'Outro' : null, motivoTxt: motivo && !(MOTIVOS_DESCARTE as readonly string[]).includes(motivo) ? motivo : '',

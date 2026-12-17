@@ -17,20 +17,30 @@ const mk = (b: object): Regra => ({ id: 'r1', criadaEm: AGORA.toISOString(), exe
 const erroDe = (fn: () => void) => { try { fn(); } catch (e) { return e instanceof RegraError ? e.message : `ERRO INESPERADO ${(e as Error).message}`; } return null; };
 const contatou = (l: Lead, d: string) => aplicar(l, { tipo: 'contato', canal: 'whatsapp', naoFoiRecepcao: true, passo: 'primeiro' }, em(d));
 
-teste('guia: sem resposta ao 1º contato vai para Sem retorno no D3 (padrão do guia)', () => {
-  const l = novo('A', dia(2)); contatou(l, dia(1));
-  assert.equal(automatizar(l, AGORA), 0, 'no D2 ainda aguarda'); assert.equal(l.status, 'aberto');
-  const m = novo('B', dia(3)); contatou(m, dia(2));
+teste('guia: sem resposta ao 1º contato vai para Sem retorno no D2 (enxugamento v4: Em aberto esvazia todo dia)', () => {
+  const l = novo('A', dia(1)); contatou(l, dia(0));
+  assert.equal(automatizar(l, AGORA), 0, 'no D1 (dia do 1º contato) ainda aguarda'); assert.equal(l.status, 'aberto');
+  const m = novo('B', dia(2)); contatou(m, dia(1));
   assert.equal(automatizar(m, AGORA), 1); assert.equal(m.status, 'sem_retorno');
+  // a nova tentativa continua no D3, às 11:30
+  assert.ok(m.eventos.some((e) => /nova tentativa no D3, às 11:30/.test(e.texto)));
 });
-teste('guia: regra salva com o prazo antigo (D2) passa para D3 uma vez; a escolha de outro dia e a regra já migrada ficam como estão', () => {
-  const velha = regrasPadrao(AGORA); delete velha[0].guia; (velha[0].gatilho as { dia: number }).dia = 2;
-  migrarGuia(velha); assert.equal((velha[0].gatilho as { dia: number }).dia, 3); assert.equal(velha[0].guia, GUIA_VERSAO);
-  const escolheu = regrasPadrao(AGORA); delete escolheu[0].guia; (escolheu[0].gatilho as { dia: number }).dia = 4;
-  migrarGuia(escolheu); assert.equal((escolheu[0].gatilho as { dia: number }).dia, 4);
-  const jaMigrada = regrasPadrao(AGORA); (jaMigrada[0].gatilho as { dia: number }).dia = 2; // guia: GUIA_VERSAO, ou seja, escolha dela
-  migrarGuia(jaMigrada); assert.equal((jaMigrada[0].gatilho as { dia: number }).dia, 2);
-  assert.equal((cfgDeRegras(regrasPadrao(AGORA)).semResposta.dia), 3);
+teste('guia: no D2 sem o 1º contato ter saído também segue para Sem retorno, entrando hoje', () => {
+  const l = novo('A', dia(2));
+  assert.equal(automatizar(l, AGORA), 1); assert.equal(l.status, 'sem_retorno'); assert.equal(l.statusDesde, HOJE);
+  assert.ok(l.eventos.some((e) => /Prazo de Em aberto \(1 dia\): chegou ao D2 sem o primeiro contato/.test(e.texto)));
+  const m = novo('B', dia(1)); assert.equal(automatizar(m, AGORA), 0); assert.equal(m.status, 'aberto');
+});
+teste('guia: regra salva com D3 ou mais passa para D2 uma vez (versão 3); a regra já migrada fica como está', () => {
+  const velha = regrasPadrao(AGORA); delete velha[0].guia; (velha[0].gatilho as { dia: number }).dia = 3;
+  migrarGuia(velha); assert.equal((velha[0].gatilho as { dia: number }).dia, 2); assert.equal(velha[0].guia, GUIA_VERSAO);
+  const v2 = regrasPadrao(AGORA); v2[0].guia = 2; (v2[0].gatilho as { dia: number }).dia = 4;
+  migrarGuia(v2); assert.equal((v2[0].gatilho as { dia: number }).dia, 2);
+  const d1 = regrasPadrao(AGORA); delete d1[0].guia; (d1[0].gatilho as { dia: number }).dia = 1;
+  migrarGuia(d1); assert.equal((d1[0].gatilho as { dia: number }).dia, 1);
+  const jaMigrada = regrasPadrao(AGORA); (jaMigrada[0].gatilho as { dia: number }).dia = 4; // guia: GUIA_VERSAO, ou seja, escolha dela
+  migrarGuia(jaMigrada); assert.equal((jaMigrada[0].gatilho as { dia: number }).dia, 4);
+  assert.equal((cfgDeRegras(regrasPadrao(AGORA)).semResposta.dia), 2);
 });
 teste('guia editável: prazo da nova tentativa em 4 dias segura o lead mais um dia', () => {
   const regras = regrasPadrao(AGORA); (regras[0].gatilho as { dia: number }).dia = 4;
