@@ -61,6 +61,17 @@ export async function montarBI(periodo: Periodo, fonte: Fonte, agora = Date.now(
 }
 
 /**
+ * Período escolhido na tela (De/Até da Minha operação geral, enxugamento v4 de 17/12/2026). Só dentro dos últimos 30 dias: o BI de 30 dias
+ * já guarda na memória 60 dias de eventos (o período + o anterior), então o período escolhido e o anterior a ele saem do mesmo histórico,
+ * sem leitura nova no banco.
+ */
+export async function montarBIJanela(desdeMs: number, ateMs: number, rotulo: string, agora = Date.now(), esperaMs?: number) {
+  const janela = Math.max(HORA, ateMs - desdeMs);
+  const r = await eventosReais(agora, janela, desdeMs - janela - 12 * HORA, esperaMs);
+  return analisar(r.todos, { desde: desdeMs, ate: ateMs, rotulo, fonte: { tipo: 'real', origens: r.origens, avisos: r.avisos } });
+}
+
+/**
  * Monitor de conversas: TODAS as conversas do período (até 500, as mais recentes primeiro), só com o resumo de cada uma.
  * Com `id`, devolve a conversa inteira (as mensagens dos dois lados) para o detalhe.
  */

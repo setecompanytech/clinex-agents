@@ -190,7 +190,7 @@ const refresh = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" str
 const main = `
 <main id="main"><div class="tela">
   <header class="tela-h">
-    <div><h1>Funil de aquisição</h1><p>Quem veio dos anúncios até a consulta: mensagem, agendamento, pagamento e atendimento pelo médico. Visão geral de todos os anúncios ou por campanha.</p></div>
+    <div><h1>Funil de aquisição</h1><p>Quem veio dos anúncios até a consulta: mensagem, agendamento, pagamento e atendimento pelo médico. Visão geral de todos os anúncios e a performance de cada um.</p></div>
     <div class="tela-ac">
       <button class="btn" id="btn-atualizar" type="button" aria-label="Atualizar">${refresh}<span>Atualizar</span></button>
       <button class="btn pri" id="btn-nova" type="button">+ Nova campanha</button>
@@ -198,8 +198,6 @@ const main = `
   </header>
   <div class="seg fn-visoes" role="group" aria-label="Visão">
     <button type="button" data-visao="geral" aria-pressed="true">Visão geral (anúncios)</button>
-    <button type="button" data-visao="campanhas" aria-pressed="false">Por campanha</button>
-    <button type="button" data-visao="site" aria-pressed="false">Site clinex.com.br</button>
   </div>
   <div class="fn-periodo" role="group" aria-label="Período analisado">
     <div class="seg" id="per-atalhos">
@@ -235,6 +233,9 @@ var N1 = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
 function reais(v) { return v === null || v === undefined ? '–' : R2.format(v); }
 function inteiro(v) { return v === null || v === undefined ? '–' : N0.format(v); }
 function porc(a, b) { return b > 0 ? N1.format(a / b * 100) + '%' : '–'; }
+/* Enxugamento v4 (17/12/2026): no filtro Hoje aparecia "1 de 0" e conversão de 100%. Cada etapa conta no dia em que aconteceu, então quem
+   pagou ou foi atendido hoje pode ter escrito antes: sem base no período (ou base menor que a etapa), não há taxa. */
+function porcEtapa(a, b) { return b > 0 && a <= b ? porc(a, b) : '–'; }
 function vezes(v) { return v === null || v === undefined ? '–' : N1.format(v) + 'x'; }
 function hojeISO() { return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Belem' }).format(new Date()); }
 var CANAL = { meta: 'Meta (Facebook/Instagram)', google: 'Google', tiktok: 'TikTok', outro: 'Outro' };
@@ -716,8 +717,8 @@ function desenharGeral() {
   app.appendChild(h('div', { class: 'fn-metricas' }, [
     metrica({ tom: 't-azul', rotulo: 'Mandaram mensagem', valor: inteiro(t.pessoas), sub: 'vieram do anúncio', chave: 'mensagem' }),
     // o número grande é o de AGENDAMENTOS (uma conversa pode agendar mais de um paciente); embaixo, as conversas e a conversão
-    metrica({ tom: 't-verde', rotulo: 'Agendaram', valor: inteiro(t.agendamentos || t.agendaram), unidade: (t.agendamentos || t.agendaram) === 1 ? 'agendamento' : 'agendamentos', sub: inteiro(t.agendaram) + ' ' + (t.agendaram === 1 ? 'conversa agendou' : 'conversas agendaram'), sub2: t.pessoas ? porc(t.agendaram, t.pessoas) + ' de conversão (' + inteiro(t.agendaram) + ' de ' + inteiro(t.pessoas) + ')' : '', chave: 'agendou' }),
-    metrica({ tom: 't-verm', rotulo: 'Não agendaram', valor: inteiro(t.naoAgendaram), sub: t.pessoas ? porc(t.naoAgendaram, t.pessoas) + ' das conversas' : 'das conversas do período', chave: 'naoAgendou' }),
+    metrica({ tom: 't-verde', rotulo: 'Agendaram', valor: inteiro(t.agendamentos || t.agendaram), unidade: (t.agendamentos || t.agendaram) === 1 ? 'agendamento' : 'agendamentos', sub: inteiro(t.agendaram) + ' ' + (t.agendaram === 1 ? 'conversa agendou' : 'conversas agendaram'), sub2: t.pessoas && t.agendaram <= t.pessoas ? porc(t.agendaram, t.pessoas) + ' de conversão (' + inteiro(t.agendaram) + ' de ' + inteiro(t.pessoas) + ')' : '', chave: 'agendou' }),
+    metrica({ tom: 't-verm', rotulo: 'Não agendaram', valor: inteiro(t.naoAgendaram), sub: t.pessoas ? porcEtapa(t.naoAgendaram, t.pessoas) + ' das conversas' : 'das conversas do período', chave: 'naoAgendou' }),
     metrica({ tom: 't-roxo', rotulo: 'Pagaram na clínica', valor: inteiro(t.pagaram), sub: 'no dia do pagamento', chave: 'pagou' }),
     metrica({ tom: 't-teal', rotulo: 'Atendidos pelo médico', valor: inteiro(t.atendidos), sub: 'no dia da consulta', chave: 'atendido' })
   ]));
@@ -744,15 +745,15 @@ function desenharGeral() {
   var nAg = t.agendamentos || t.agendaram;
   var passos = [
     ['1. Vieram do anúncio e mandaram mensagem', t.pessoas, 'pessoas'],
-    ['2. Agendamentos (' + inteiro(t.agendaram) + (t.agendaram === 1 ? ' conversa)' : ' conversas)'), nAg, nAg === 1 ? 'agendamento' : 'agendamentos', porc(t.agendaram, t.pessoas), [{ valor: inteiro(t.agendaram), rotulo: t.agendaram === 1 ? 'conversa agendou' : 'conversas agendaram' }, { valor: porc(t.agendaram, t.pessoas), rotulo: 'das conversas agendaram' }]],
-    ['3. Pagaram na clínica', t.pagaram, 'pagaram', (t.agendaram ? porc(t.pagaram, t.agendaram) : ''), [{ valor: porc(t.pagaram, t.agendaram), rotulo: 'das conversas que agendaram' }]],
-    ['4. Atendidos pelo médico', t.atendidos, 'atendidos', (t.pagaram ? porc(t.atendidos, t.pagaram) : ''), [{ valor: porc(t.atendidos, t.pagaram), rotulo: 'de quem pagou' }]]
+    ['2. Agendamentos (' + inteiro(t.agendaram) + (t.agendaram === 1 ? ' conversa)' : ' conversas)'), nAg, nAg === 1 ? 'agendamento' : 'agendamentos', porcEtapa(t.agendaram, t.pessoas), [{ valor: inteiro(t.agendaram), rotulo: t.agendaram === 1 ? 'conversa agendou' : 'conversas agendaram' }, { valor: porcEtapa(t.agendaram, t.pessoas), rotulo: 'das conversas agendaram' }]],
+    ['3. Pagaram na clínica', t.pagaram, 'pagaram', (t.agendaram ? porcEtapa(t.pagaram, t.agendaram) : ''), [{ valor: porcEtapa(t.pagaram, t.agendaram), rotulo: 'das conversas que agendaram' }]],
+    ['4. Atendidos pelo médico', t.atendidos, 'atendidos', (t.pagaram ? porcEtapa(t.atendidos, t.pagaram) : ''), [{ valor: porcEtapa(t.atendidos, t.pagaram), rotulo: 'de quem pagou' }]]
   ];
   var linhasFunil = passos.map(function (p) {
     return { rotulo: p[0], valor: p[1], texto: inteiro(p[1]), extra: p[3] || '', conv: p[4] ? p[4][p[4].length - 1] : null, dica: { titulo: p[0], linhas: [{ valor: inteiro(p[1]), rotulo: p[2] }].concat(p[4] || []), nota: 'Clique para ver quem' } };
   });
   app.appendChild(h('div', { class: 'g12' }, blocoCartao('Funil geral dos anúncios', 'Cada etapa conta no dia em que aconteceu no período escolhido (quem agendou hoje pode ter escrito antes). Não agendaram: ' + inteiro(t.naoAgendaram) + ' das conversas do período.',
-    funilForma(linhasFunil, { taxa: porc(t.atendidos, t.pessoas), texto: inteiro(t.atendidos) + ' de ' + inteiro(t.pessoas) + ' que mandaram mensagem foram atendidos pelo médico' }), 12)));
+    funilForma(linhasFunil, t.pessoas ? { taxa: porcEtapa(t.atendidos, t.pessoas), texto: inteiro(t.atendidos) + ' de ' + inteiro(t.pessoas) + ' que mandaram mensagem foram atendidos pelo médico' } : { taxa: '–', texto: 'nenhuma mensagem nova de anúncio no período; quem agendou, pagou ou foi atendido escreveu antes' }), 12)));
 
   // PERFORMANCE DOS ANÚNCIOS (ui-performance.ts, pedido de 09/12/2026): substitui a tabela "Por anúncio". Visões Funil/Receita/Custo/
   // Qualidade, por anúncio ou por etiqueta, destaques, sinal, comparação com o período anterior, investimento, CSV e os gráficos.
@@ -963,7 +964,7 @@ function abrirAnuncio(a) {
 ${performanceJs}
 /* ------------------------------------------------------------------ troca de visão */
 var VISAO = 'geral';
-try { VISAO = localStorage.getItem('fn-visao') || 'geral'; } catch (e) {}
+/* Enxugamento v4 (17/12/2026): sem as visões Por campanha e Site clinex.com.br; fica só a visão geral dos anúncios */
 function mostrarVisao(v) {
   VISAO = v; try { localStorage.setItem('fn-visao', v); } catch (e) {}
   document.querySelectorAll('[data-visao]').forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-visao') === v ? 'true' : 'false'); });

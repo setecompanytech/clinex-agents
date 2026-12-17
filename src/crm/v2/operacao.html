@@ -146,7 +146,7 @@ body.crm #app{display:block}
 .aqbig{font-size:clamp(54px,7vw,84px);font-weight:800;letter-spacing:-.05em;line-height:1;margin:4px 0}
 .aqtiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.aqtiles .k{border:1px solid var(--line);background:var(--panel);display:grid;align-content:space-between}
 .aqsec{margin-bottom:18px}.h3{margin:0 0 8px;font-size:16px}
-.aqpos{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:10px}
+.aqpos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:10px}
 .pos{border-radius:16px;padding:16px;background:linear-gradient(160deg,color-mix(in srgb,var(--ok) 13%,transparent),transparent),var(--panel2);border:1px solid color-mix(in srgb,var(--ok) 22%,var(--line))}.pos .v{font-size:30px;font-weight:800;letter-spacing:-.03em;color:var(--ok)}.pos .n{font-size:12.5px;color:var(--mut);margin-top:2px}
 .aqatt{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 .att2{border-left:4px solid var(--warn);display:grid;gap:6px;align-content:start}.att2 p{margin:0;color:var(--mut);font-size:13px}.lnk{color:var(--acc);font-weight:700;font-size:13px}
@@ -163,6 +163,7 @@ body.crm #app{display:block}
 .cvt2 td:nth-child(n+3),.cvt2 th:nth-child(n+3){text-align:left}.cvt2 td:nth-child(n+5),.cvt2 th:nth-child(n+5){text-align:right}
 .pill.n{background:color-mix(in srgb,var(--mut) 18%,transparent);color:var(--mut)}.pill.b{background:color-mix(in srgb,var(--rec) 18%,transparent);color:var(--rec)}
 @media(max-width:1180px){.cvtabs{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:620px){.cvtabs{grid-template-columns:repeat(2,minmax(0,1fr))}.cvs{grid-template-columns:110px minmax(0,1fr) 80px}}
+.hper label{font-size:13px;font-weight:600;color:var(--mut);display:flex;gap:6px;align-items:center}.hper input{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:10px;padding:7px 10px;font:inherit}
 .fper{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:12px 16px}.fper label{font-size:13px;font-weight:600;color:var(--mut);display:flex;gap:6px;align-items:center}.fper input{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:10px;padding:8px 10px;font:inherit}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok);margin-right:4px}
 .fgrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:14px}.fk{border-top:3px solid var(--fk);display:grid;gap:4px;align-content:start}.fl{font-size:13px}.fv{font-size:34px;font-weight:800;letter-spacing:-.03em}.fv small{font-size:14px;font-weight:700;letter-spacing:0}.fconv{color:var(--ok);font-weight:700;font-size:13px}.flk{border:0;background:none;color:var(--fk);font-weight:700;text-align:left;padding:4px 0 0;cursor:pointer;font:inherit;font-weight:700}
@@ -237,7 +238,7 @@ body.crm #app{display:block}
 (function(){
   var el=document.getElementById('boot'),nEl=document.getElementById('btN'),bar=document.getElementById('btBar'),txt=document.getElementById('btTxt');
   var B={alvo:4,vis:0,fim:false,espera:[4,18,performance.now(),900]};
-  var h=location.hash.slice(1),espera=!/^(canais|usuarios|trafego)(\/|$)/.test(h);
+  var h=location.hash.slice(1),espera=!/^(canais|usuarios|config|trafego)(\/|$)/.test(h);
   function texto(t){if(t&&txt.textContent!==t)txt.textContent=t}
   function alvo(p){if(p>B.alvo)B.alvo=Math.min(p,100)}
   function fim(){if(B.fim)return;B.fim=true;B.espera=null;alvo(100)}
@@ -883,7 +884,7 @@ const NAV=[
  {sec:'Gestão'},
  {id:'ia',t:'IA Manager',i:'bot',r:GA},
  {sec:'Administração'},
- {id:'config',t:'Configurações',i:'cog',r:['admin']},
+ {id:'config',t:'Configurações',i:'cog',r:['admin'],oculto:1}, /* fora deste menu desde o enxugamento v4: abre por Configurações › Regras do CRM, no menu de fora */
 ];
 const META={1:'Aprovada',2:'Aprovada',3:'Aprovada',4:'Aprovada',9:'Pendente',10:'Aprovada',11:'Pendente'};
 const TABS={
@@ -1814,7 +1815,7 @@ const isDark=()=>document.documentElement.dataset.theme?document.documentElement
 function renderTopbar(){$('#topbar').innerHTML=`<button class="ibtn burger" data-burger aria-label="Abrir menu">${ico('menu')}</button><button class="sbtn" data-search>${ico('search',16)}<span>Buscar lead, telefone ou exame</span><kbd>Ctrl K</kbd></button><div class="sp"></div><button class="btn pri" id="newbtn" data-newlead>${ico('plus',16)}<span>Novo lead</span></button><button class="ibtn" data-theme aria-label="Alternar tema claro e escuro">${ico(isDark()?'sun':'moon')}</button>`}
 function renderNav(){
   const items=[];let pend=null;
-  for(const n of NAV){if(n.sec){pend=n;continue}if(!n.r.includes(S.role))continue;if(pend){items.push(`<div class="navsec"><span>${pend.sec}</span></div>`);pend=null}
+  for(const n of NAV){if(n.sec){pend=n;continue}if(!n.r.includes(S.role)||n.oculto)continue;if(pend){items.push(`<div class="navsec"><span>${pend.sec}</span></div>`);pend=null}
     let badge=0;
     items.push(`<button class="nv ${S.view===n.id?'on':''}" data-v="${n.id}" title="${n.t}">${ico(n.i)}<span>${n.t}</span>${badge?`<span class="badge">${badge}</span>`:''}</button>`)}
   $('#nav').innerHTML=items.join('');
@@ -1982,13 +1983,16 @@ window.addEventListener('hashchange',()=>{if(fromHash()){if(!canSee(S.view))S.vi
 
 
 /* ---- ponte com a tela inicial "Minha operação geral" ---- */
-const _metrics=per=>{const w=win(per),pw=per==='hoje'?win('hoje').map(x=>x-1):[w[0]-(w[1]-w[0]+1),w[0]-1];
+/* per 'c:AAAA-MM-DD:AAAA-MM-DD' = De/Até escolhido na Minha operação geral (enxugamento v4, 17/12/2026); o período anterior tem o mesmo tamanho */
+const _metrics=per=>{const cu=/^c:(\d{4}-\d{2}-\d{2}):(\d{4}-\d{2}-\d{2})$/.exec(per),w=cu?[dayInput(cu[1]),dayInput(cu[2])]:win(per),pw=[w[0]-(w[1]-w[0]+1),w[0]-1];
   const g=G(w),p=G(pw),R=recovery();
   return{per,nome:USERS.atendente,leads:g.t.rec,leadsPrev:p.t.rec,conv:g.t.conv,convPrev:p.t.conv,val:g.t.val,valPrev:p.t.val,taxa:g.t.taxa,taxaPrev:p.t.taxa,
    o:g.o,a:g.a,recN:R.length,recV:sum(R),
    top:R.slice().sort((a,b)=>b.value-a.value).slice(0,3).map(l=>({n:l.name||l.nome||'Lead',v:l.value,s:l.stage}))}};
 window.addEventListener('message',e=>{const d=e.data||{};
   if(d.clinex==='getMetrics'){try{parent.postMessage({clinex:'metrics',per:d.per,m:_metrics(d.per)},'*')}catch(err){parent.postMessage({clinex:'metrics',per:d.per,err:String(err)},'*')}}
+  /* Configurações › Regras do CRM, no menu de fora (enxugamento v4): abre a tela de configurações daqui de dentro */
+  if(d.clinex==='rota'&&deRota(d.h)){if(!canSee(S.view))S.view='hoje';render();rotaParent()}
   if(d.clinex==='theme'){document.documentElement.dataset.theme=d.dark?'dark':'light';renderTopbar();render()}});
 document.addEventListener('click',e=>{if(e.target.closest('[data-home]'))parent.postMessage({clinex:'home'},'*')});
 /* ================= CRM v2: dados reais ================= */
@@ -2039,7 +2043,7 @@ $('#view').innerHTML='<div class="card" style="margin-top:24px"><h2>Carregando o
 cargaAviso('inicio');
 carregar().then(()=>{fromHash();try{const a=parent.CLX_ALVO;if(a&&a.view&&V[a.view])S.view=a.view;if(a&&a.h)deRota(a.h)}catch(_){}if(!canSee(S.view))S.view='hoje';render();try{parent.postMessage({clinex:'ready'},'*')}catch(_){}
   /* mantém a tela em dia: recarrega a cada 2 min quando não há card aberto */
-  setInterval(()=>{if(cur||SALVANDO||document.hidden)return;carregar().then(render).catch(()=>{})},120000)})
+  setInterval(()=>{if(cur||SALVANDO||document.hidden)return;carregar().then(()=>{render();try{parent.postMessage({clinex:'dados'},'*')}catch(_){}}).catch(()=>{})},120000)})
  .catch(e=>{cargaAviso('erro');$('#view').innerHTML=`<div class="card err" style="margin-top:24px"><h2>Não foi possível abrir o CRM</h2><p class="note">${esc(e.message)}</p><button class="btn pri" onclick="location.reload()">Tentar de novo</button></div>`});
 }
 @@/script>
@@ -2078,15 +2082,20 @@ const IC={
  ext:'<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
  menu:'<path d="M4 6h16M4 12h16M4 18h16"/>',
  arr:'<path d="M5 12h14M13 6l6 6-6 6"/>',
+ cog:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>',
  sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'};
 const ico=(k,s=18)=>`<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k]}</svg>`;
 
 /* ---------- estado ---------- */
-const S={view:'home',per:'7',crm:{},ready:false,adSort:'ag',sub:'visao',cf:'all',ft:'geral',fp:'hoje',fmo:null,cmo:null,sim:[],iaTxt:'',iaSaved:true};
+const S={view:'home',per:'7',hp:'7',csub:'usuarios',crm:{},ready:false,adSort:'ag',sub:'visao',cf:'all',ft:'geral',fp:'hoje',fmo:null,cmo:null,sim:[],iaTxt:'',iaSaved:true};
 const PER=[['hoje','Hoje'],['7','7 dias'],['30','30 dias']];
 /* Gestão de Tráfego fora do menu por enquanto (pedido de 15/12/2026); o link direto #trafego continua abrindo. Para voltar: GT_NO_MENU=true */
 const GT_NO_MENU=false;
-const NAVI=[['home','Minha operação geral','home'],['canais','Aquisição de clientes','can'],['trafego','Gestão de Tráfego','gt'],['crm','CRM interno','crm'],['usuarios','Usuários','usr']].filter(x=>x[0]!=='trafego'||GT_NO_MENU);
+const NAVI=[['home','Minha operação geral','home'],['canais','Aquisição de clientes','can'],['trafego','Gestão de Tráfego','gt'],['crm','CRM interno','crm'],['config','Configurações','cog']].filter(x=>x[0]!=='trafego'||GT_NO_MENU);
+/* Configurações (enxugamento v4, 17/12/2026): Usuários; Logs (saiu da Aquisição: é para quem programa) e as regras do CRM (prazos, mensagens,
+   equipe; saíram do menu do CRM interno) só para administrador */
+const CSUBS=[['usuarios','Usuários'],['logs','Logs',1],['crmcfg','Regras do CRM',1]];
+const csubs=()=>CSUBS.filter(x=>!x[2]||S.admin);
 const isDark=()=>document.documentElement.dataset.theme?document.documentElement.dataset.theme==='dark':matchMedia('(prefers-color-scheme: dark)').matches;
 
 /* ---------- dados do Receptivo: REAIS (BI da Amanda, monitor de conversas e funil dos anúncios) ---------- */
@@ -2095,13 +2104,24 @@ const RD={},RG={},RDET={};
 const ymdL=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const somaD=n=>{const d=new Date();d.setDate(d.getDate()+n);return d};
 function janelaPer(per){const n=per==='hoje'?0:per==='7'?6:29;return[ymdL(somaD(-n)),ymdL(new Date())]}
+/* Período da Minha operação geral (enxugamento v4, 17/12/2026): Hoje, 7 dias, 30 dias ou De/Até dentro dos últimos 30 dias, lembrado neste
+   navegador. O De/Até vira a chave 'c:AAAA-MM-DD:AAAA-MM-DD' (BI com ?de&ate, funil com desde/ate e o CRM pelo mesmo código). */
+const PCUST=/^c:(\d{4}-\d{2}-\d{2}):(\d{4}-\d{2}-\d{2})$/;
+const HPER=[['hoje','Hoje'],['7','7 dias'],['30','30 dias'],['c','Período']];
+function hkey(){return S.hp==='c'?'c:'+S.hde+':'+S.hate:S.hp}
+function hSalvar(){try{localStorage.setItem('clx-home-per',JSON.stringify({p:S.hp,de:S.hde,ate:S.hate}))}catch(_){}}
+try{const x=JSON.parse(localStorage.getItem('clx-home-per')||'null');if(x&&HPER.some(p=>p[0]===x.p)){S.hp=x.p;S.hde=x.de;S.hate=x.ate}}catch(_){}
+if(S.hp==='c'&&!(S.hde&&S.hate&&S.hde>=ymdL(somaD(-30))&&S.hde<=S.hate))S.hp='7';
+const dmL=s=>s.slice(8,10)+'/'+s.slice(5,7);
+const plabH=()=>S.hp==='hoje'?'hoje':S.hp==='7'?'nos últimos 7 dias':S.hp==='30'?'nos últimos 30 dias':S.hde===S.hate?'em '+dmL(S.hde):'de '+dmL(S.hde)+' a '+dmL(S.hate);
+const vsH=()=>S.hp==='hoje'?'vs. ontem':S.hp==='7'?'vs. 7 dias anteriores':S.hp==='30'?'vs. 30 dias anteriores':'vs. período anterior';
 function janelaFunil(fp){const h=new Date();if(fp==='mes')return[ymdL(new Date(h.getFullYear(),h.getMonth(),1)),ymdL(h)];if(fp==='passado')return[ymdL(new Date(h.getFullYear(),h.getMonth()-1,1)),ymdL(new Date(h.getFullYear(),h.getMonth(),0))];if(fp==='custom'&&S.fde&&S.fate)return[S.fde,S.fate];return janelaPer(fp==='hoje'?'hoje':fp==='7'?'7':'30')}
 const jget=(u,n=2)=>fetch(u,{credentials:'same-origin',cache:'no-store'}).catch(e=>{if(n>0)return new Promise(ok=>setTimeout(ok,2500)).then(()=>fetch(u,{credentials:'same-origin',cache:'no-store'}).catch(e2=>{if(n>1)return new Promise(ok=>setTimeout(ok,5000)).then(()=>fetch(u,{credentials:'same-origin',cache:'no-store'}));throw e2}));throw e}).catch(()=>{const e=new Error('Sem conexão com o servidor agora (a internet caiu ou o painel está atualizando). Tento de novo sozinho em alguns segundos.');e.rede=true;throw e}).then(r=>{if(r.status===401||r.status===403)throw new Error('sem acesso a '+u.split('?')[0]+' (entre de novo no painel ou peça o módulo)');if(r.status===503||r.status===504)return r.json().catch(()=>({})).then(j=>{const e=new Error(j.mensagem||'Os números ainda estão chegando do banco.');e.carregando=true;throw e});if(!r.ok)throw new Error('erro '+r.status+' em '+u.split('?')[0]);const idade=r.headers.get('X-BI-Idade');return r.json().then(j=>{if(idade!=null&&j&&typeof j==='object')try{Object.defineProperty(j,'__idade',{value:+idade})}catch(_){}return j})});
 function carregarRecep(per,forcar,nIdade){const E=RD[per];if(E&&E.busca)return;if(!forcar&&E&&(E.ok||E.carregando||(E.erro&&Date.now()-E.t<15000)))return;
   const tent=E&&!E.ok?(E.tent||0):0,desde=E&&!E.ok&&E.desde||Date.now();
   if(E&&E.ok)E.busca=true;else RD[per]={carregando:true,busca:true,tent,desde};
-  const[de,ate]=janelaPer(per);
-  Promise.all([jget('/painel/receptivo/bi/dados.json?periodo='+BIPER[per]),jget('/painel/receptivo/funil/geral.json?desde='+de+'&ate='+ate)])
+  const cu=PCUST.exec(per),[de,ate]=cu?[cu[1],cu[2]]:janelaPer(per);
+  Promise.all([jget('/painel/receptivo/bi/dados.json?'+(cu?'de='+de+'&ate='+ate:'periodo='+BIPER[per])),jget('/painel/receptivo/funil/geral.json?desde='+de+'&ate='+ate)])
    .then(([bi,geral])=>{RD[per]={ok:true,bi,geral,em:new Date()};paint();
      if(bi.__idade>90&&(nIdade||0)<4)setTimeout(()=>carregarRecep(per,true,(nIdade||0)+1),12000)})
    .catch(e=>{const V=RD[per];
@@ -2125,20 +2145,21 @@ function recep(per){const X=RD[per];if(!X||!X.ok){carregarRecep(per);return null
 const crm=$('#crm');
 /* o CRM avisa a tela e a aba em que está (#crm/funil-mapa): recarregar volta para lá */
 window.CLX_ROTA=r=>{S.crmRota=r;if(S.view==='crm')try{history.replaceState(null,'','#crm/'+r)}catch(_){}};
-fetch('/painel/eu',{credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(u=>{if(!u)return;S.nome=u.nome;S.admin=!!(u.master||u.perfil==='admin');if(S.view==='usuarios'&&!S.admin)paint();const w=$('.who');if(w){const pf={admin:'Administrador',gestao:'Gestão',atendente:'Atendente',leitura:'Somente leitura'}[u.perfil]||'';w.title=u.nome+(pf?' · '+pf:'')+' · Clinex';w.innerHTML='<span class="who-av" aria-hidden="true">'+esc(iniciais(u.nome))+'</span><span class="who-t"><b>'+esc(u.nome)+'</b>'+esc(pf)+' · Clinex</span>'}}).catch(()=>{});
+fetch('/painel/eu',{credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(u=>{if(!u)return;S.nome=u.nome;S.admin=!!(u.master||u.perfil==='admin');if(S.view==='config'){renderNav();paint()}const w=$('.who');if(w){const pf={admin:'Administrador',gestao:'Gestão',atendente:'Atendente',leitura:'Somente leitura'}[u.perfil]||'';w.title=u.nome+(pf?' · '+pf:'')+' · Clinex';w.innerHTML='<span class="who-av" aria-hidden="true">'+esc(iniciais(u.nome))+'</span><span class="who-t"><b>'+esc(u.nome)+'</b>'+esc(pf)+' · Clinex</span>'}}).catch(()=>{});
 const src=$('#crm-src').textContent.replace(/@@\/script/g,'</script');
 crm.srcdoc=src;
-function ask(){if(!crm.contentWindow)return;crm.contentWindow.postMessage({clinex:'getMetrics',per:'7'},'*');if(S.per!=='7')crm.contentWindow.postMessage({clinex:'getMetrics',per:S.per},'*')}
+function ask(){if(!crm.contentWindow)return;[...new Set(['7',S.per,hkey()])].forEach(per=>crm.contentWindow.postMessage({clinex:'getMetrics',per},'*'))}
 function sendTheme(){if(crm.contentWindow&&document.documentElement.dataset.theme)crm.contentWindow.postMessage({clinex:'theme',dark:isDark()},'*')}
 window.addEventListener('message',e=>{const d=e.data||{};
   if(d.clinex==='ready'){S.ready=true;sendTheme();ask()}
   else if(d.clinex==='metrics'){if(d.m){S.crm[d.per]=d.m;if(d.m.nome&&!S.nome)S.nome=d.m.nome}else S.err=d.err;if(S.view==='home')paint()}
+  else if(d.clinex==='dados'){if(S.view==='home')ask()}
   else if(d.clinex==='home')go('home')
   else if(d.clinex==='theme'){document.documentElement.dataset.theme=d.dark?'dark':'light';renderNav()}});
 
 /* ---------- navegação ---------- */
 function go(v){if(v==='crm'){escondeEmb();S.view='crm';try{history.replaceState(null,'','#crm'+(S.crmRota?'/'+S.crmRota:''))}catch(_){}document.body.classList.add('crm');crm.removeAttribute('tabindex');return pglFora()}
-  S.view=v;document.body.classList.remove('crm');crm.setAttribute('tabindex','-1');try{history.replaceState(null,'','#'+v+(v==='canais'&&S.sub!=='visao'?'/'+S.sub:''))}catch(_){}
+  S.view=v;document.body.classList.remove('crm');crm.setAttribute('tabindex','-1');try{history.replaceState(null,'','#'+v+(v==='canais'&&S.sub!=='visao'?'/'+S.sub:'')+(v==='config'&&S.csub!=='usuarios'?'/'+S.csub:''))}catch(_){}
   $('#side').classList.remove('open');$('#scrim').classList.remove('on');if(S.ready)ask();renderNav();paint();window.scrollTo(0,0);pglFora()}
 /* carregamento entre telas: título e passos de cada tela de fora; no CRM quem diz é o próprio CRM (CLX_PGLNOW, a tela aberta lá) */
 const PGL_TXT={home:['Minha operação geral',['Lendo os números da Amanda','Somando o CRM interno','Montando os indicadores']],
@@ -2147,11 +2168,12 @@ const PGL_TXT={home:['Minha operação geral',['Lendo os números da Amanda','So
  funil:['Funil de aquisição',['Buscando as conversas de anúncio','Cruzando os agendamentos no Clinilink','Calculando pagamentos e receita']],
  logs:['Logs do atendimento',['Lendo os eventos do atendimento']],
  usuarios:['Usuários e acessos',['Lendo os usuários','Conferindo os acessos de cada módulo']],
+ crmcfg:['Regras do CRM',['Abrindo as configurações do CRM']],
  trafego:['Gestão de Tráfego',['Lendo os conectores','Montando os painéis']]};
 function pglFora(){try{if(!window.CLX_PGL)return;if(S.view==='crm'){const w=crm.contentWindow;if(w&&w.CLX_PGLNOW)w.CLX_PGLNOW();return}
-  const k=S.view==='canais'?S.sub:S.view,n=NAVI.find(x=>x[0]===S.view),x=PGL_TXT[k]||[n?n[1]:'a tela',null],p=$('#page');
+  const k=S.view==='canais'?S.sub:S.view==='config'?S.csub:S.view,n=NAVI.find(x=>x[0]===S.view),x=PGL_TXT[k]||[n?n[1]:'a tela',null],p=$('#page');
   CLX_PGL.show({titulo:x[0],passos:x[1],left:p?p.getBoundingClientRect().left:0,pendente:()=>!!document.querySelector('#page .skl,#page .ldc')||Object.keys(EMBF).some(id=>{const f=EMBF[id].f;return f.style.display!=='none'&&!f.dataset.ok})})}catch(_){}}
-function renderNav(){widTema();$('#nav').innerHTML=NAVI.map(([k,t,i])=>`<button class="nv ${S.view===k?'on':''}" data-go="${k}" type="button" title="${t}" ${S.view===k?'aria-current="page"':''}>${ico(i)}<span>${t}</span></button>`+(k==='canais'&&S.view==='canais'?`<div class="subnav">${SUBS.map(([sk,st])=>`<button class="nv sb ${S.sub===sk?'on':''}" data-sub="${sk}" type="button" title="${st}">${st}</button>`).join('')}</div>`:'')).join('')+
+function renderNav(){widTema();$('#nav').innerHTML=NAVI.map(([k,t,i])=>`<button class="nv ${S.view===k?'on':''}" data-go="${k}" type="button" title="${t}" ${S.view===k?'aria-current="page"':''}>${ico(i)}<span>${t}</span></button>`+(k==='canais'&&S.view==='canais'?`<div class="subnav">${SUBS.map(([sk,st])=>`<button class="nv sb ${S.sub===sk?'on':''}" data-sub="${sk}" type="button" title="${st}">${st}</button>`).join('')}</div>`:'')+(k==='config'&&S.view==='config'?`<div class="subnav">${csubs().map(([sk,st])=>`<button class="nv sb ${S.csub===sk?'on':''}" data-csub="${sk}" type="button" title="${st}">${st}</button>`).join('')}</div>`:'')).join('')+
  `<div class="sp"></div><a class="nv" href="${BASE}assistente" target="_blank" rel="noopener" title="Agente Clinex (abre em outra aba)">${ico('bot')}<span>Agente Clinex</span><span class="ext">${ico('ext',14)}</span></a><button class="nv" data-out type="button" title="Sair">${ico('out')}<span>Sair</span></button>`;
  const tb=$('#thBtn'),tt=isDark()?'Tema claro':'Tema escuro';tb.title=tt;tb.innerHTML=`${ico('sun')}<span>${tt}</span>`}
 /* cartão do usuário no rodapé do menu: círculo com as iniciais (é o que aparece com o menu recolhido) e nome/perfil ao lado */
@@ -2205,52 +2227,47 @@ const SKL_K='<div class="k skl" aria-hidden="true"><i></i><i></i><i></i></div>';
 const SKL=`<div class="kp" role="status" aria-label="Carregando">${SKL_K.repeat(4)}</div><div class="blk" aria-hidden="true"><div class="skl ln"></div><div class="skl ln"></div><div class="skl ln"></div></div>`;
 const ATL='<span class="atl" title="Números da última visita; os de agora estão chegando"><i></i>atualizando</span>';
 function viewHome(){
-  const P='7',m=S.crm[P],R=recep(P),c=R?R.cur:null,vs7=' vs. 7 dias anteriores';
+  /* Enxugamento v4 (17/12/2026): período escolhido no topo (Hoje, 7 dias, 30 dias ou De/Até); sem o bloco "Precisa de atenção" (inclusive as
+     falhas registradas) e sem a linha "Conversas atendidas pela IA"; agendamentos com um nome só: "Agendamentos pela Amanda", igual à Aquisição. */
+  const P=hkey(),cust=S.hp==='c',m=S.crm[P],R=recep(P),c=R?R.cur:null;
+  const cmp=(a,b,pp)=>{const d=dv(a,b,pp);return d?d+' '+vsH():'&nbsp;'};
   const hr=new Date().getHours(),sau=hr<12?'Bom dia':hr<18?'Boa tarde':'Boa noite';
-  let A,velhoA=false,alA;
+  let A,velhoA=false;
   if(m){A=`<div class="kp">
-     ${K('Leads novos',fInt(m.leads),dv(m.leads,m.leadsPrev)+vs7)}
-     ${K('Conversões',fInt(m.conv),dv(m.conv,m.convPrev)+vs7)}
-     ${K('Receita convertida',fBRL(m.val),dv(m.val,m.valPrev)+vs7)}
-     ${K('Taxa de conversão',fP(m.taxa),dv(m.taxa,m.taxaPrev,1)+vs7)}</div>
+     ${K('Leads novos',fInt(m.leads),cmp(m.leads,m.leadsPrev))}
+     ${K('Conversões',fInt(m.conv),cmp(m.conv,m.convPrev))}
+     ${K('Receita convertida',fBRL(m.val),cmp(m.val,m.valPrev))}
+     ${K('Taxa de conversão',fP(m.taxa),cmp(m.taxa,m.taxaPrev,1))}</div>
    <div class="blk"><div class="bt">Por tipo de lead</div><div class="lst">
      <div class="li"><span><i class="sw" style="background:var(--orc)"></i>Orçamentos</span><b>${fInt(m.o.rec)} leads · ${fInt(m.o.conv)} conv. · ${fBRL(m.o.val)}</b></div>
      <div class="li"><span><i class="sw" style="background:var(--agd)"></i>Agendamentos</span><b>${fInt(m.a.rec)} leads · ${fInt(m.a.conv)} conv. · ${fBRL(m.a.val)}</b></div></div></div>
    <div class="blk"><div class="bt">Para recuperar agora</div><div class="lst">
      <div class="li"><span>Leads na fila de recuperação</span><b>${fInt(m.recN)}</b></div>
      <div class="li"><span>Valor ainda em jogo</span><b>${fBRL(m.recV)}</b></div></div></div>`;
-    alA=[['a','Leads para recuperar no CRM',`${fInt(m.recN)} leads · ${fBRL(m.recV)} em valor`,'crm','Abrir CRM']];
-    if(m.top&&m.top[0])alA.push(['a','Maior valor parado',`${m.top.map(t=>esc(t.n.toLowerCase().replace(/(^|\s)\S/g,x=>x.toUpperCase()))+' ('+fBRL(t.v)+')').join(' · ')}`,'crm','Abrir CRM']);
-    HC.set('A',A);HC.set('alA',alA)}
-  else{A=HC.get('A');alA=HC.get('alA')||[];velhoA=!!A;if(!A)A=SKL}
-  let B,velhoB=false,alR;const E=RD[P];
+    if(!cust)HC.set('A'+P,A)}
+  else{A=cust?null:HC.get('A'+P);velhoA=!!A;if(!A)A=SKL}
+  let B,velhoB=false;const E=RD[P];
   if(R){const F=R.X.bi.funil;const mx=Math.max(1,(F[0]||{}).chegaram||0);const G=R.X.geral.total;
    const custo=K('Vieram de anúncios',fInt(G.pessoas),'conversas de anúncio (Facebook e Instagram)')+K('Agendaram pelos anúncios',fInt(G.agendaram),(G.agendamentos&&G.agendamentos!==G.agendaram?fInt(G.agendamentos)+' agendamentos · ':'')+fP(G.pessoas?G.agendaram/G.pessoas*100:0)+' das conversas de anúncio');
    B=`<div class="kp">
-     ${K('Conversas iniciadas',fInt(c.conv),R.prev.conv!=null?dv(c.conv,R.prev.conv)+vs7:'atendidas pela Amanda')}
-     ${K('Agendamentos pela IA e equipe',fInt(c.ag),R.prev.ag!=null?dv(c.ag,R.prev.ag)+vs7:fP(c.taxa)+' das conversas')}
+     ${K('Leads no WhatsApp',fInt(c.conv),R.prev.conv?cmp(c.conv,R.prev.conv):'conversas iniciadas')}
+     ${K('Agendamentos pela Amanda',fInt(c.ag),R.prev.ag?cmp(c.ag,R.prev.ag):fP(c.taxa)+' das conversas')}
      ${custo}</div>
    <div class="blk"><div class="bt">Da conversa ao agendamento</div><div class="fun">${F.map(f=>`<div class="fr"><span>${esc(f.etapa)}</span><div class="bar"><i style="width:${f.chegaram/mx*100}%"></i></div><b>${fInt(f.chegaram)}</b></div>`).join('')}</div></div>
    <div class="blk"><div class="bt">Atendimento da Amanda</div><div class="lst">
-     <div class="li"><span>Conversas atendidas pela IA</span><b>${fInt(c.amanda)}</b></div>
-     <div class="li"><span>Passadas para a equipe</span><b>${fInt(c.equipe)} (${fP(c.amanda?c.equipe/c.amanda*100:0)})</b></div>
+     <div class="li"><span>Passadas para a equipe</span><b>${fInt(c.equipe)} (${fP(c.conv?c.equipe/c.conv*100:0)} das conversas)</b></div>
      <div class="li"><span>Anúncios: pagaram na clínica</span><b>${fInt(G.pagaram)} · ${fBRL(G.receita)}</b></div></div></div>`;
-   const B0=R.X.bi;const tc=(B0.transferencias.categorias||[])[0];
-   alR=[['r','Conversas passadas para a equipe',`${fInt(c.equipe)} nos últimos 7 dias${tc?' · motivo mais comum: '+esc(tc.nome)+' ('+fInt(tc.n)+')':''}`,'canais','Ver aquisição']];
-   const ne=(B0.demanda.naoEncontrados||[]).slice(0,3);if(ne.length)alR.push(['r','Buscas que a Amanda não achou',ne.map(x=>esc(x.nome)+' ('+x.n+')').join(' · '),'canais','Ver aquisição']);
-   const fl=(B0.falhas||[]).length;if(fl)alR.push(['r','Falhas registradas no atendimento',`${fInt(fl)} nos últimos 7 dias · a mais recente: ${esc((B0.falhas[0]||{}).mensagem||'')}`,'canais','Ver aquisição']);
-   HC.set('B',B);HC.set('alR',alR)}
-  else{B=HC.get('B');alR=HC.get('alR')||[];velhoB=!!B;
+   if(!cust)HC.set('B'+P,B)}
+  else{B=cust?null:HC.get('B'+P);velhoB=!!B;
    if(!B)B=E&&E.erro?`<div class="k"><div class="l">Não consegui ler os números da Amanda</div><div class="v">—</div><div class="s">${esc(E.erro)}</div></div>`:SKL}
-  const alerts=[...alA,...alR];
-  return headS('Minha operação geral',`${sau}${S.nome?', '+esc(S.nome.split(' ')[0]):''}. Como estão as duas frentes nos últimos 7 dias.`)+
+  const[de,ate]=S.hp==='c'?[S.hde,S.hate]:janelaPer(S.hp),mn=ymdL(somaD(-30)),mxd=ymdL(new Date());
+  const tools=`<div class="tools hper"><div class="seg" role="group" aria-label="Período">${HPER.map(([k,t])=>`<button type="button" data-hp="${k}" class="${S.hp===k?'on':''}" aria-pressed="${S.hp===k}">${t}</button>`).join('')}</div>${S.hp==='c'?`<label>De <input id="hde" type="date" min="${mn}" max="${mxd}" value="${de}"></label><label>Até <input id="hate" type="date" min="${mn}" max="${mxd}" value="${ate}"></label><button class="btn" data-hupd type="button">Aplicar</button>`:''}</div>`;
+  return head('Minha operação geral',`${sau}${S.nome?', '+esc(S.nome.split(' ')[0]):''}. Como estão as duas frentes ${plabH()}.`).replace(/<div class="tools">[\s\S]*$/,tools+'</div>')+
   `<div class="fronts">
     <section class="card front" style="--fc:var(--wa)"><div class="fh"><div><span class="tag"><i></i>Aquisição de clientes</span>${velhoB?ATL:''}<h2>WhatsApp e tráfego</h2><p class="d">O paciente chega pelo anúncio ou pelo WhatsApp e a Amanda atende.</p></div><button class="btn" data-go="canais" data-sub="visao" type="button">Aquisição de clientes ${ico('arr',15)}</button></div>${B}</section>
     <section class="card front" style="--fc:var(--orc)"><div class="fh"><div><span class="tag"><i></i>CRM interno</span>${velhoA?ATL:''}<h2>Leads e recuperação</h2><p class="d">A equipe fecha o que já chegou: orçamentos e faltas.</p></div><button class="btn" data-go="crm" type="button">Abrir CRM ${ico('arr',15)}</button></div>${A}</section>
   </div>
-  <section class="card att"><h3>Precisa de atenção</h3><p class="sub" style="margin:0 0 6px">O que as duas frentes pedem de você agora, do mais valioso ao menos.</p>
-   ${alerts.length?alerts.map(([k,t,n,go,b])=>`<div class="al"><span class="pill ${k}">${k==='a'?'CRM':'Aquisição'}</span><div><div class="t">${t}</div><div class="n">${n}</div></div><button class="btn" data-go="${go}" type="button">${b}</button></div>`).join(''):'<div class="skl ln" aria-hidden="true"></div><div class="skl ln" aria-hidden="true"></div>'}</section>
-  <p class="note">Últimos 7 dias. CRM interno: leads da equipe. Aquisição: conversas da Amanda (BI) e funil dos anúncios (Clinilink): agendou = mensagem de confirmação na conversa ou agendamento no Clinilink pelo telefone.</p>`}
+  <p class="note">Período: ${plabH()}${S.hp==='hoje'||S.hp==='c'?'':' ('+dmL(de)+' a '+dmL(ate)+')'}. CRM interno: leads da equipe; "Para recuperar agora" é a fila de hoje, sem período. Aquisição: conversas da Amanda (BI) e funil dos anúncios (Clinilink): agendou = mensagem de confirmação na conversa ou agendamento no Clinilink pelo telefone.</p>`}
 
 /* ---------- CANAIS DE AQUISIÇÃO · Visão geral aquisição (dados reais) ---------- */
 const STATUS_FIM={abandonada:['Sem resposta do paciente','var(--mut)'],transferida:['Transferida para a equipe','var(--warn)'],agendada:['Agendada','var(--ok)'],finalizada:['Finalizada sem agendar','var(--orc)'],andamento:['Em andamento','var(--rec)']};
@@ -2280,42 +2297,28 @@ function viewVisao(){
   const hs=D.horas.reduce((t,v)=>t+v,0)||1;const fora=D.horas.reduce((t,v,h)=>t+(h<7||h>=17?v:0),0);
   const dur=(B.kpis.atual.duracaoMin||0).toLocaleString('pt-BR',{maximumFractionDigits:1});
   const stN=n=>(B.status.find(x=>x.nome===n)||{n:0}).n;
-  const hero=`<div class="card aqhero"><div class="bt">Agendamentos pelo receptivo</div><div class="aqbig">${fInt(c.ag)}</div><div class="sub">${R.prev.ag!=null?dv(c.ag,R.prev.ag)+' '+vs()+' · ':''}${plab()}</div>${cvs(78,el=>lineC(el,D.spark))}<p class="sub" style="margin:8px 0 0"><b>${fP(c.taxa)}</b> das ${fInt(c.conv)} conversas viraram agendamento. A Amanda fechou <b>${fInt(D.sozinha)}</b> sozinha, sem ninguém da equipe digitar. Dos anúncios, <b>${fInt(G.total.pagaram)}</b> já pagaram na clínica: <b>${fBRL(G.total.receita)}</b>.</p></div>`;
-  const tiles=[['Leads no WhatsApp',fInt(c.conv),R.prev.conv!=null?dv(c.conv,R.prev.conv)+' '+vs():'conversas iniciadas'],['Vieram de anúncios',fInt(D.pago),fP(D.pago/tot*100)+' do total · Facebook e Instagram'],['Taxa de agendamento',fP(c.taxa),R.txP!=null?dv(c.taxa,R.txP,1)+' '+vs():'conversas que viraram agendamento'],['Sem passar para a equipe',fP(B.kpis.atual.autonomia||0),fInt(D.resolvidas)+' conversas · em '+fInt(stN('abandonada'))+' delas o paciente parou de responder'],['Passaram para a equipe',fInt(c.equipe),fP(c.amanda?c.equipe/c.amanda*100:0)+' das conversas'],(()=>{const C=custoInfo();if(!C)return['Custo por agendamento','…','lendo as campanhas'];if(!C.inv)return['Custo por agendamento','—','informe o investido em Funil de aquisição > Por campanha'];return['Custo por agendamento',cR(C.cpa),C.cpa!=null?fm$(C.inv)+' investidos ÷ '+fInt(C.ag)+' que agendaram pelas campanhas (desde o início de cada uma)':fm$(C.inv)+' investidos · nenhum agendamento ligado às campanhas: vincule os anúncios em Por campanha']})()];
-  const pos=[['Resolveu sozinha',fInt(stN('agendada')+stN('finalizada')),fInt(stN('agendada'))+' agendaram e '+fInt(stN('finalizada'))+' terminaram sem precisar da equipe'],['Agendou sozinha',fInt(D.sozinha),'agendamentos feitos pela Amanda'+(D.ticket?' · ticket médio dos anúncios '+fBRL(D.ticket):'')],['Tempo de resposta',B.ia&&B.ia.msP50?(B.ia.msP50/1000).toLocaleString('pt-BR',{maximumFractionDigits:1})+' s':'—','metade das respostas sai em até esse tempo, 24h por dia · cada conversa dura em média '+dur+' min'],['Atendeu fora do horário',fP(fora/hs*100),fInt(fora)+' conversas antes das 7h ou depois das 17h, sem custo extra de equipe']];
-  const ne=D.semresp.slice(0,3).map(x=>x[0].toLowerCase()).join(', ');const tc=(B.transferencias.categorias||[])[0];const ab=D.norm.find(x=>x[0]==='Sem resposta do paciente');
-  const att=[];
-  if(ne)att.push(['Pacientes pedem o que a Amanda não acha','Buscas sem serviço cadastrado: '+ne+'. Cadastrar (ou criar um sinônimo) vira agendamento.','Ver buscas sem resposta']);
-  if(tc)att.push(['Muitas conversas passam para a equipe',`${fInt(c.equipe)} no período. O motivo mais comum é "${tc.nome}" (${fInt(tc.n)}). Vale revisar o roteiro dessas conversas.`,'Ver o funil']);
-  if(ab)att.push([fP(ab[1]*100)+' das conversas ficam sem resposta','O paciente para de responder. Melhorar a primeira resposta traz leads de volta.','Ver o funil']);
-  if(D.worst&&D.best&&D.worst!==D.best)att.push(['Anúncio que menos converte','"'+D.worst.n+'" converte '+fP(D.worst.tx)+'. Compare com "'+D.best.n+'" ('+fP(D.best.tx)+').','Ver anúncios']);
+  const hero=`<div class="card aqhero"><div class="bt">Agendamentos pela Amanda</div><div class="aqbig">${fInt(c.ag)}</div><div class="sub">${R.prev.ag!=null?dv(c.ag,R.prev.ag)+' '+vs()+' · ':''}${plab()}</div>${cvs(78,el=>lineC(el,D.spark))}<p class="sub" style="margin:8px 0 0"><b>${fP(c.taxa)}</b> das ${fInt(c.conv)} conversas viraram agendamento. Dos anúncios, <b>${fInt(G.total.pagaram)}</b> já pagaram na clínica: <b>${fBRL(G.total.receita)}</b>.</p></div>`;
+  /* Enxugamento v4 (17/12/2026): topo só com agendamentos (destaque), leads, anúncios e taxa. Saíram "Custo por agendamento" e os dois de equipe. */
+  const tiles=[['Leads no WhatsApp',fInt(c.conv),R.prev.conv!=null?dv(c.conv,R.prev.conv)+' '+vs():'conversas iniciadas'],['Vieram de anúncios',fInt(D.pago),fP(D.pago/tot*100)+' do total · Facebook e Instagram'],['Taxa de agendamento',fP(c.taxa),R.txP!=null?dv(c.taxa,R.txP,1)+' '+vs():'conversas que viraram agendamento']];
+  const pos=[['Resolveu sozinha',fInt(stN('agendada')+stN('finalizada')),fInt(stN('agendada'))+' agendaram e '+fInt(stN('finalizada'))+' terminaram sem precisar da equipe'],['Tempo de resposta',B.ia&&B.ia.msP50?(B.ia.msP50/1000).toLocaleString('pt-BR',{maximumFractionDigits:1})+' s':'—','metade das respostas sai em até esse tempo, 24h por dia · cada conversa dura em média '+dur+' min'],['Atendeu fora do horário',fP(fora/hs*100),fInt(fora)+' conversas antes das 7h ou depois das 17h, sem custo extra de equipe']];
   const hmx=Math.max(...D.horas);const pk=D.horas.indexOf(hmx);
-  const perda=B.funil.slice(1).reduce((m,f)=>f.perdaPct>m.perdaPct?f:m,{perdaPct:-1,etapa:''});
+  /* Enxugamento v4: 4 blocos (cartões do topo, o que a Amanda faz de positivo, de onde vêm os leads, quando os pacientes chamam).
+     Saíram "O que pede sua atenção", anúncios (já no Funil), buscas, buscas sem resposta, funil de conversão e como as conversas
+     terminam (já em Conversas). */
   return topo+
   `<div class="aqtop">${hero}<div class="aqtiles">${tiles.map(([l,v,sx])=>K(l,v,sx)).join('')}</div></div>
   <section class="card sec aqsec"><h3>O que a Amanda está fazendo de positivo</h3><div class="aqpos">${pos.map(([l,v,t])=>`<div class="pos"><div class="v">${v}</div><b>${l}</b><div class="n">${t}</div></div>`).join('')}</div></section>
-  <section class="aqsec"><h3 class="h3">O que pede sua atenção</h3><div class="aqatt">${att.map(([t,n,b])=>`<div class="card att2"><b>${t}</b><p>${n}</p><span class="lnk">${b} →</span></div>`).join('')}</div></section>
   <div class="g2">
    <section class="card sec"><h3>De onde vêm os leads</h3><p class="sub" style="margin:0 0 10px">Conversas iniciadas no WhatsApp por origem, e quantas viraram agendamento.</p>
     <div class="tw"><table><thead><tr><th>Origem</th><th>Leads</th><th>%</th><th>Agend.</th><th>Taxa</th></tr></thead><tbody>${D.ch.map(x=>`<tr><td><i class="sw" style="background:${x.c}"></i>${x.n}</td><td>${fInt(x.conv)}</td><td>${fP(x.conv/tot*100)}</td><td>${fInt(x.ag)}</td><td>${fP(x.tx)}</td></tr>`).join('')}</tbody></table></div></section>
-   <section class="card sec"><h3>Como as conversas terminam</h3><p class="sub" style="margin:0 0 12px">O resultado final de cada conversa iniciada.</p><div class="dnw">${cvs(200,el=>dnC(el,D.norm,c.conv))}</div>
-    <div class="lst">${D.norm.map(([n,v,col])=>`<div class="li"><span><i class="sw" style="background:${col}"></i>${n}</span><b>${fInt(c.conv*v)} · ${fP(v*100)}</b></div>`).join('')}</div></section>
-  </div>
-  <section class="card sec aqsec"><div class="fh"><div><h3>Anúncios que mais performam</h3><p class="sub" style="margin:0">Cada anúncio, do que mais traz agendamento ao que menos traz.</p></div><div class="seg"><button data-adsort="ag" class="${S.adSort!=='cpa'?'on':''}">Mais agendamentos</button><button data-adsort="cpa" class="${S.adSort==='cpa'?'on':''}">Maior taxa de agendamento</button></div></div>
-   <div class="tw"><table><thead><tr><th>#</th><th>Anúncio</th><th>Conversas</th><th>Agend.</th><th>Taxa</th><th></th></tr></thead><tbody>${rank.map((x,i)=>`<tr><td>${i<3?`<span class="mdl2">${i+1}</span>`:i+1}</td><td><b>${esc(x.n)}</b><div class="sub" style="font-weight:500">${esc(x.canal)}</div></td><td>${fInt(x.conv)}</td><td><b>${fInt(x.ag)}</b></td><td>${fP(x.tx)}</td><td>${x===D.best?'<span class="pill r">Escalar</span>':x===D.worst?'<span class="pill w">Rever</span>':''}</td></tr>`).join('')||'<tr><td colspan="6" class="sub">Nenhuma conversa de anúncio no período.</td></tr>'}</tbody></table></div></section>
-  <div class="g2">
-   <section class="card sec"><h3>O que os pacientes mais buscam</h3><p class="sub" style="margin:0 0 12px">Serviços mais citados nas conversas.</p>${D.buscas.length?cvs(D.buscas.length*32+8,el=>hbar(el,D.buscas,'--rec')):'<p class="sub">Sem buscas no período.</p>'}</section>
-   <section class="card sec"><h3>Buscas que a Amanda não achou</h3><p class="sub" style="margin:0 0 12px">Oportunidade: cadastre estes serviços ou crie um sinônimo para a Amanda encontrar.</p>${D.semresp.length?cvs(D.semresp.length*40+8,el=>hbar(el,D.semresp,'--acc','×')):'<p class="sub">Nenhuma busca sem resposta no período.</p>'}</section>
-  </div>
-  <div class="g2">
-   <section class="card sec"><h3>Funil de conversão</h3><p class="sub" style="margin:0 0 12px">Quantas conversas chegaram a cada etapa do agendamento.${perda.etapa?' Onde mais se perde: <b>'+esc(perda.etapa.toLowerCase())+'</b>.':''}</p>${cvs(D.fun.length*40+8,el=>hbar(el,D.fun,['--rec','--rec','--rec','--rec','--ok']))}</section>
    <section class="card sec"><h3>Quando os pacientes chamam</h3><p class="sub" style="margin:0 0 12px">Conversas por hora do dia. O pico é às ${pk}h: deixe a equipe disponível nesse horário.</p>${cvs(170,el=>vbar(el,D.horas,pk))}</section>
   </div>
-  <p class="note">Fontes: conversas da Amanda (BI do receptivo) e funil dos anúncios (Clinilink). Investimento e custo vêm das campanhas cadastradas em Funil de aquisição > Por campanha (valor investido e anúncios vinculados). Avisos técnicos (integrações, créditos, erros) ficam em Configurações.</p>`}
+  <p class="note">Fontes: conversas da Amanda (BI do receptivo) e funil dos anúncios (Clinilink). Anúncios e campanhas ficam em Funil de aquisição; o resultado de cada conversa, em Conversas.</p>`}
 
 /* ---------- Canais · submenu e Conversas ---------- */
 /* 09/12/2026: 'IA de atendimento' (fluxo) fora do menu por enquanto, a pedido do usuário; o endereço antigo cai na visão geral */
-const SUBS=[['visao','Visão geral aquisição'],['conversas','Conversas'],['funil','Funil de aquisição'],['logs','Logs']];
+/* Enxugamento v4 (17/12/2026): Logs saiu daqui (é para quem programa) e foi para Configurações › Logs, só administrador */
+const SUBS=[['visao','Visão geral aquisição'],['conversas','Conversas'],['funil','Funil de aquisição']];
 const CST={ag:['Agendou','r'],eq:['Foi para a equipe','w'],par:['Parou sem agendar','n'],and:['Em andamento','b']};
 const STMAP={agendada:'ag',transferida:'eq',abandonada:'par',finalizada:'par',andamento:'and'};
 const fone=t=>{const d=String(t||'').replace(/[^0-9]/g,'').replace(/^55(?=[0-9]{10,11}$)/,'');return d.length===11?'('+d.slice(0,2)+') '+d.slice(2,7)+'-'+d.slice(7):d.length===10?'('+d.slice(0,2)+') '+d.slice(2,6)+'-'+d.slice(6):(t||'')};
@@ -2376,8 +2379,8 @@ function posFun(){for(const id in EMBV){const slot=document.getElementById(id);l
   try{f.contentWindow.postMessage({clinexEmbed:'tema',dark:isDark()},location.origin)}catch(_){}}}
 window.addEventListener('resize',()=>posFun());window.addEventListener('scroll',()=>{if(Object.values(EMBF).some(E=>E.f.style.display!=='none'))posFun()},{passive:true});
 const fper=()=>{const[de,ate]=janelaFunil(S.fp);return`<div class="card fper"><div class="seg">${FPER.map(([k,t])=>`<button data-fp="${k}" class="${S.fp===k?'on':''}">${t}</button>`).join('')}</div><label>De <input id="fde" type="date" value="${de}"></label><label>Até <input id="fate" type="date" value="${ate}"></label><button class="btn" data-fupd type="button">Aplicar</button></div>`};
-function viewFunil(){/* Site clinex.com.br foi para dentro da tela da V1 (visão "Site clinex.com.br"), em 05/12 */if(S.ft==='site')S.ft='geral';if(S.ft==='camp')return viewCamp();
-  return`<div class="crumb">Aquisição de clientes <span>/</span> <b>Funil de aquisição</b></div>`+fseg()+'<div id="funSlot" style="height:640px"></div>'}
+function viewFunil(){/* Enxugamento v4 (17/12/2026): sem a aba "Custo por campanha" (o mesmo conteúdo da sub-aba Por campanha, que também saiu); só a tela do funil */S.ft='geral';
+  return`<div class="crumb">Aquisição de clientes <span>/</span> <b>Funil de aquisição</b></div>`+'<div id="funSlot" style="height:640px"></div>'}
 const headS=(t,x)=>head(t,x).replace(/<div class="tools">[\s\S]*$/,'</div>');
 /* ---------- Campanhas reais: custo por etapa do funil (aquisicao_campanhas + /custos.json) ---------- */
 const CUST={};
@@ -2446,7 +2449,8 @@ function carregarLogs(){if(LOGS.carregando)return;LOGS.carregando=true;LOGS.erro
 const lgTxt=v=>v==null?'':typeof v==='string'?v:JSON.stringify(v);
 function lgResumo(e){const r=lgResumo0(e);if(r.trim())return r;return Object.entries(e).filter(([k,v])=>!['t','evt','atendimento','ts','nivel'].includes(k)&&v!=null&&v!=='').slice(0,6).map(([k,v])=>k+': '+lgTxt(v)).join(' · ')}
 function lgResumo0(e){return lgTxt(e.etapa?('['+e.etapa+'] '):'')+lgTxt(e.paciente_disse?('Paciente: '+lgTxt(e.paciente_disse)):e.enviado?('Amanda: '+lgTxt(e.enviado)):e.motivo_transferencia||e.erro||e.mensagem||e.motivo||'')}
-function viewLogs(){const top=`<div class="crumb">Aquisição de clientes <span>/</span> <b>Logs</b></div>`+headS('Logs','Tudo o que a Amanda registrou: mensagens recebidas, respostas, transferências e erros, ao vivo.');
+function viewLogs(){const top=`<div class="crumb">Configurações <span>/</span> <b>Logs</b></div>`+headS('Logs','Tudo o que a Amanda registrou: mensagens recebidas, respostas, transferências e erros, ao vivo.');
+  if(!S.admin)return top+`<section class="card sec"><h3>Só administradores veem os logs</h3><p class="sub" style="margin:0">Os logs são para quem cuida do sistema. Peça a um administrador.</p></section>`;
   if(!LOGS.carregando&&!LOGS.erro&&(!LOGS.ok||LOGS.k!==LOGS.min))carregarLogs();
   const seg=`<div class="seg" style="margin-bottom:12px">${[[60,'Última hora'],[240,'4 horas'],[1440,'24 horas']].map(([m,t])=>`<button type="button" data-lgmin="${m}" class="${LOGS.min===m?'on':''}">${t}</button>`).join('')}<button type="button" data-lgerr class="${LOGS.soErros?'on':''}">Só erros</button></div>`;
   if(!LOGS.ok||LOGS.k!==LOGS.min)return top+seg+carregando(LOGS.erro);
@@ -2459,6 +2463,9 @@ function viewLogs(){const top=`<div class="crumb">Aquisição de clientes <span>
 
 /* ---------- Usuários: a tela da V1 (/painel/usuarios) embutida e igual, pedido de 15/12/2026 ("a gestão da V1 estava certa e a nova não").
    Criar usuário, trocar perfil, liberar módulo, redefinir senha, desativar e excluir, tudo lá dentro. Só administrador (o servidor barra os outros). */
+function viewConfig(){if(S.csub==='crmcfg'){setTimeout(abrirCfgCrm,0);return carregando(null,'Abrindo as regras do CRM…')}return S.csub==='logs'?viewLogs():viewUsuariosReal()}
+/* Configurações › Regras do CRM: a tela de configurações do CRM interno (prazos e limites, mensagens, equipe), aberta lá dentro */
+function abrirCfgCrm(){S.crmRota='config';window.CLX_ALVO={h:'config',lead:null};go('crm');try{if(S.ready)crm.contentWindow.postMessage({clinex:'rota',h:'config'},'*')}catch(_){}}
 function viewUsuariosReal(){
   if(S.admin===false)return headS('Usuários','Quem acessa o painel e com qual perfil.')+`<section class="card sec"><h3>Só administradores gerenciam usuários</h3><p class="sub" style="margin:0">Seu perfil não cria nem altera contas. Peça a um administrador.</p></section>`;
   return '<div id="usrSlot" style="height:640px"></div>'}
@@ -2500,10 +2507,10 @@ function viewGT(){return`<div style="display:flex;gap:12px;align-items:center"><
 function gtMontar(){const el=document.getElementById('gtSlot');if(!el)return;if(window.CLX_GT)return window.CLX_GT.montar(el,{toast});if(gtMontar.s)return;gtMontar.s=1;
   el.innerHTML='<section class="card"><h3>Abrindo a Gestão de Tráfego…</h3></section>';
   const sc=document.createElement('script');sc.src='/painel/gestao-trafego/app.js';sc.onload=gtMontar;sc.onerror=()=>{gtMontar.s=0;const e2=document.getElementById('gtSlot');if(e2)e2.innerHTML='<section class="card"><h3>Não consegui abrir a Gestão de Tráfego</h3><p class="sub">Confira a internet e se o seu usuário tem acesso ao CRM, e tente de novo.</p></section>'};document.head.appendChild(sc)}
-function viewCanais(){return S.sub==='trafego'?viewVisao():S.sub==='conversas'?viewConversas():S.sub==='visao'?viewVisao():S.sub==='funil'?viewFunil():S.sub==='fluxo'?viewVisao():S.sub==='logs'?viewLogs():viewSoon((SUBS.find(x=>x[0]===S.sub)||[0,''])[1])}
+function viewCanais(){return S.sub==='trafego'?viewVisao():S.sub==='conversas'?viewConversas():S.sub==='visao'?viewVisao():S.sub==='funil'?viewFunil():S.sub==='fluxo'?viewVisao():viewSoon((SUBS.find(x=>x[0]===S.sub)||[0,''])[1])}
 
 function paint(){if(S.view==='crm')return;INST.forEach(c=>{try{c.destroy()}catch(_){}});INST=[];CH=[];const p=$('#page');
-  cpGuardar();p.innerHTML=S.view==='home'?viewHome():S.view==='canais'?viewCanais():S.view==='trafego'?viewGT():viewUsuariosReal();posFun();trafMontar();gtMontar();
+  cpGuardar();p.innerHTML=S.view==='home'?viewHome():S.view==='canais'?viewCanais():S.view==='trafego'?viewGT():viewConfig();posFun();trafMontar();gtMontar();
   if(window.Chart)CH.forEach(f=>{try{INST.push(f())}catch(e){console.error(e)}})}
 
 /* ---------- eventos ---------- */
@@ -2531,6 +2538,12 @@ document.addEventListener('click',e=>{if(e.target.classList.contains('fmask')){S
   if(d.cf){S.cf=d.cf;return paint()}
   if(d.adsort){S.adSort=d.adsort;return paint()}
   if(d.per){S.per=d.per;if(S.ready)ask();return paint()}
+  if(d.csub){if(d.csub==='crmcfg')return abrirCfgCrm();S.csub=d.csub;return go('config')}
+  if(d.hp){S.hp=d.hp;if(d.hp==='c'&&!(S.hde&&S.hate))[S.hde,S.hate]=janelaPer('7');hSalvar();if(S.ready)ask();return paint()}
+  if(d.hupd!==undefined){const de=$('#hde'),at=$('#hate'),mn=ymdL(somaD(-30)),mx=ymdL(new Date());
+    if(!de||!at||!de.value||!at.value)return toast('Escolha as duas datas');if(de.value>at.value)return toast('A data De vem depois da data Até');
+    if(de.value<mn||at.value>mx)return toast('Escolha datas dentro dos últimos 30 dias');
+    S.hp='c';S.hde=de.value;S.hate=at.value;hSalvar();if(S.ready)ask();paint();return toast('Período aplicado')}
   if(d.out!==undefined){const ir=()=>{location.href='/painel/login'};return fetch('/painel/sair',{method:'POST',credentials:'same-origin'}).then(ir,ir)}
   if(d.theme!==undefined){document.documentElement.dataset.theme=isDark()?'light':'dark';renderNav();paint();return sendTheme()}
   if(d.burger!==undefined){$('#side').classList.toggle('open');return $('#scrim').classList.toggle('on')}});
@@ -2540,12 +2553,15 @@ const h=location.hash.slice(1);
 /* links antigos da V1 (/painel/crm#pipelines, #iamanager, #leads/lead-ID...) caem no CRM da V2 na tela equivalente */
 const ALVO_V1={pipelines:'funil',funis:'funil',kanban:'funil',leads:'funil',iamanager:'ia',ia:'ia',fluxo:'fluxo',hoje:'hoje'};
 const hc=/^canais\/(\w+)$/.exec(h);const ht=/^trafego(?:\/(\w+))?$/.exec(h);const hcr=/^crm\/([\w-]+)$/.exec(h);
-if(hcr){S.crmRota=hcr[1];window.CLX_ALVO={h:hcr[1],lead:null};renderNav();go('crm')}
+/* Configurações: #config, #config/logs; os endereços antigos #usuarios e #canais/logs caem no lugar novo */
+const hcf=/^(?:config|usuarios)(?:\/(\w+))?$/.exec(h)||(h==='canais/logs'?[h,'logs']:null);
+if(hcf){S.csub=CSUBS.some(x=>x[0]===hcf[1])?hcf[1]:'usuarios';renderNav();go('config')}
+else if(hcr){S.crmRota=hcr[1];window.CLX_ALVO={h:hcr[1],lead:null};renderNav();go('crm')}
 else if(hc&&SUBS.some(x=>x[0]===hc[1])){S.sub=hc[1];renderNav();go('canais')}
 else if(ht){window.CLX_GT_ABA=ht[1]||null;renderNav();go('trafego')}
-else if(h&&!['home','crm','canais','usuarios','trafego'].includes(h)){const p=decodeURIComponent(h).split('/');const lm=/lead-([\w-]+)/.exec(decodeURIComponent(h));
+else if(h&&!['home','crm','canais','trafego'].includes(h)){const p=decodeURIComponent(h).split('/');const lm=/lead-([\w-]+)/.exec(decodeURIComponent(h));
   window.CLX_ALVO={view:lm?'funil':(ALVO_V1[p[0]]||'hoje'),lead:lm?lm[1]:null};renderNav();go('crm')}
-else{renderNav();if(['home','crm','canais','usuarios','trafego'].includes(h))go(h);else paint()}
+else{renderNav();if(['home','crm','canais','trafego'].includes(h))go(h);else paint()}
 })();
 </script>
 <!-- Novidades do CRM (pedido de 15/12/2026): modal no primeiro acesso depois de cada leva de novidades, uma vez por usuário
