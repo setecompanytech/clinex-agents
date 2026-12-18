@@ -955,9 +955,9 @@ const DICT=[
  {id:'atraso',nome:'Passo atrasado',como:'Próximo passo com data anterior a hoje',regra:'Passos automáticos não contam'},
  {id:'prazo',nome:'Acima do prazo da etapa',como:'Dias na etapa maiores que o limite (Em aberto 1, Sem retorno 10, Em negociação 15)',regra:''},
  {id:'lh',nome:'Leads (Painel geral)',como:'Cards que entraram nos pipelines (coluna Em aberto do Orçamentos e do No-show) no período, pelo dia em que entraram',regra:'Orçamentos = pipeline de Orçamentos; Agendamentos = pipeline No-show. Os cards chegam pela rotina do Clinilink (03:00) ou pelo Sincronizar'},
- {id:'cvh',nome:'Conversões (Painel geral)',como:'Leads que compareceram e pagaram no período, pela data da conversão',regra:'Ativos e orgânicos. Orçamento = pagou o orçamento; agendamento = compareceu e pagou'},
- {id:'txh',nome:'Taxa de conversão (Painel geral)',como:'Conversões do período ÷ leads recebidos no período, por tipo',regra:'Teto de 100%. Num dia só oscila muito: olhe também 7 e 30 dias'},
- {id:'vch',nome:'Valor convertido (Painel geral)',como:'Soma do valor pago pelos leads convertidos no período',regra:'Mesmo recorte das conversões'},
+ {id:'cvh',nome:'Conversões (Painel geral)',como:'Leads que converteram no período, pela data da conversão, só do tipo escolhido na chave Conversão ativa / Conversão orgânica',regra:'Ativa = o comercial trabalhou o lead; orgânica = o paciente foi direto à recepção, sem o comercial. Orçamento = pagou o orçamento; agendamento = compareceu e pagou'},
+ {id:'txh',nome:'Taxa de conversão (Painel geral)',como:'Dos leads que ENTRARAM no período, quantos % já tiveram conversão do tipo escolhido (ativa ou orgânica). Ex.: dos 30 orçamentos que entraram hoje, quantos foram convertidos ativos',regra:'Separada em orçamentos e agendamentos. Conta a conversão de quem entrou no período, mesmo que tenha convertido depois; quem converteu no período mas entrou antes não entra nesta taxa'},
+ {id:'vch',nome:'Valor convertido (Painel geral)',como:'Soma do valor dos leads convertidos no período, do tipo escolhido (ativa ou orgânica)',regra:'Mesmo recorte das conversões'},
  {id:'mov',nome:'Placar do time',como:'Um pipeline por vez (Orçamentos em aberto ou No-show). Cada número é um card que entrou naquela coluna do Kanban no período, contado uma vez por pessoa. Conta para quem arrastou o card; quando o card andou porque a pessoa mudou o lead, conta para quem mudou o lead. O que andou sozinho (o paciente respondeu, o Clinilink conferiu) conta para quem trabalha o lead (responsável do card; sem ele, quem fez o contato) quando é resultado (respondeu, agendou); o resto automático fica em "Fora da equipe"',regra:'Converteu/Recuperou = cards que estão hoje na coluna de convertido e entraram nela no período (a mesma data do Mapa de conversão), sempre para quem trabalha o lead, mesmo que outra pessoa tenha arrastado o card. Ordem: valor convertido, depois movimentos. Gestão e integrações ficam fora'},
  {id:'pc',nome:'1º contato',como:'Mediana de dias do D0 até a 1ª mensagem ou ligação',regra:'Quanto antes, mais responde'}];
 const dictOf=id=>DICT.find(d=>d.id===id);
@@ -1131,13 +1131,19 @@ const GPER=[['hoje','Hoje'],['7','7 dias'],['30','30 dias']];
 /* Painel geral (enxugamento v4, 17/12/2026): cada número abre os leads por trás dele (L) e as conversões vêm separadas em ativas
    (o comercial trabalhou) e orgânicas (o paciente foi direto à recepção), a mesma divisão do Placar.
    Leads = cards que ENTRARAM nos pipelines no período, pelo dia do 1º registro do card (_c.e0), a mesma conta de antes, agora lead a lead. */
-function G(w){const P=pool();const inW=d=>d!=null&&d>=w[0]&&d<=w[1];const comC=LEADS.some(l=>l._c);
+/* Visão de conversão ativa x orgânica (pedido de 18/12/2026). ct = o tipo escolhido na chave do Painel geral. Para cada tipo:
+   cv/vv = conversões e valor do tipo no período (pela data da conversão); sf/tx = taxa por SAFRA: dos leads que ENTRARAM no período,
+   quantos já converteram desse tipo ("dos 30 orçamentos que entraram hoje, quantos foram convertidos ativos?"). Card sem lead: pela coluna. */
+function G(w,ct){ct=ct||S.gconv||'ativo';const P=pool();const inW=d=>d!=null&&d>=w[0]&&d<=w[1];const comC=LEADS.some(l=>l._c);
   const ent=comC?LEADS.concat(CARDS_SL).filter(l=>l._c&&inW(l._c.e0)&&(S.includeTests||!l.isTest)&&(!S.unit||l._c.u===S.unit)):P.filter(l=>inW(l.d0));
   const conv=P.filter(l=>l.convType&&inW(l.convDay));
-  const L={rec:ent,conv,ca:conv.filter(l=>l.convType==='ativo'),co:conv.filter(l=>l.convType!=='ativo')};
-  const by=t=>{const re=ent.filter(l=>(l._c?l._c.f:l.tipo)===t),cv=conv.filter(l=>l.tipo===t),ca=cv.filter(l=>l.convType==='ativo'),co=cv.filter(l=>l.convType!=='ativo');
-    return{rec:re.length,conv:cv.length,val:sum(cv),taxa:pctN(cv.length,re.length),ca:ca.length,co:co.length,va:sum(ca),vo:sum(co)}};
-  const o=by('orcamento'),a=by('agendamento'),t={};for(const k of ['rec','conv','val','ca','co','va','vo'])t[k]=o[k]+a[k];t.taxa=pctN(t.conv,t.rec);return{o,a,t,L}}
+  const ehCt=l=>ct==='ativo'?l.convType==='ativo':!!l.convType&&l.convType!=='ativo';
+  const convDe=l=>l._card?(ct==='ativo'?l.stage==='Convertido ativo':l.stage==='Convertido orgânico'):ehCt(l);
+  const L={rec:ent,conv,ca:conv.filter(l=>l.convType==='ativo'),co:conv.filter(l=>l.convType!=='ativo'),cct:conv.filter(ehCt),sf:ent.filter(convDe)};
+  /* orçamento x agendamento pelo pipeline do card (como os leads), não pelo nome do exame: orçamento convertido aparecia em Agendamentos */
+  const by=t=>{const re=ent.filter(l=>(l._c?l._c.f:l.tipo)===t),cv=conv.filter(l=>(l._c?l._c.f:l.tipo)===t),ca=cv.filter(l=>l.convType==='ativo'),co=cv.filter(l=>l.convType!=='ativo'),cc=cv.filter(ehCt),sf=re.filter(convDe);
+    return{rec:re.length,conv:cv.length,val:sum(cv),taxa:pctN(cv.length,re.length),ca:ca.length,co:co.length,va:sum(ca),vo:sum(co),cv:cc.length,vv:sum(cc),sf:sf.length,tx:pctN(sf.length,re.length)}};
+  const o=by('orcamento'),a=by('agendamento'),t={};for(const k of ['rec','conv','val','ca','co','va','vo','cv','vv','sf'])t[k]=o[k]+a[k];t.taxa=pctN(t.conv,t.rec);t.tx=pctN(t.sf,t.rec);return{o,a,t,L,ct}}
 /* variação contra uma base fraca (ex.: +1.606%) não diz nada: acima de 5x e com diferença de 10 ou mais, mostra "sem base para comparar" */
 function dv(cur,prev,kind,lab){if(prev==null)return'';if(kind==='pp'){const d=cur-prev;return`<span class="${d>=0?'up':'dn'}">${d>=0?'▲':'▼'} ${Math.abs(d).toLocaleString('pt-BR',{maximumFractionDigits:1})} p.p.</span> <span class="note">${lab}</span>`}
   if(!prev)return cur?`<span class="note">${lab}: 0</span>`:'';if(cur>prev*5&&cur-prev>=10)return`<span class="note" title="No período anterior: ${prev.toLocaleString('pt-BR',{maximumFractionDigits:0})}">sem base para comparar (${lab})</span>`;const d=(cur-prev)/prev*100;return`<span class="${d>=0?'up':'dn'}">${d>=0?'▲':'▼'} ${Math.abs(d).toLocaleString('pt-BR',{maximumFractionDigits:0})}%</span> <span class="note">${lab}</span>`}
@@ -1160,7 +1166,9 @@ function placar(w){const inW=d=>d>=w[0]&&d<=w[1];const R={};const get=n=>R[n]||(
 
 let G_LAST=null,PF_ALL=null;
 V.hoje=()=>{
+  if(S.gconv===undefined){try{S.gconv=localStorage.getItem('clx-gconv')||'ativo'}catch(_){S.gconv='ativo'}}
   const w=win(S.gp),pw=prevWin(S.gp);const g=G(w),p=pw?G(pw):null;const lab=S.gp==='hoje'?'vs. ontem':'vs. período anterior';
+  const CT=S.gconv==='organico'?'organico':'ativo',ctA=CT==='ativo'?'ativa':'orgânica',ctS=CT==='ativo'?'ativas':'orgânicas',ctO=CT==='ativo'?'ativo':'orgânico';
   const suf=S.gp==='hoje'?'hoje':'· '+GPER.find(x=>x[0]===S.gp)[1];
   const hr=new Date().getHours(),sau=hr<12?'Bom dia':hr<18?'Boa tarde':'Boa noite';const nm=String(USERS.admin||'').split(' ')[0];
   /* 1. KPIs */
@@ -1170,11 +1178,13 @@ V.hoje=()=>{
   G_LAST={g,suf};
   const lk=(k,txt)=>`<button class="lk" data-gk="${k}" type="button" title="Ver os leads">${txt}</button>`;
   const ao=(a,o,f)=>`<div class="aorg"><span><i class="sw" style="background:var(--s6)"></i>Ativas ${lk('ca',f(a))}</span><span><i class="sw" style="background:var(--ok)"></i>Orgânicas ${lk('co',f(o))}</span></div>`;
+  /* taxa por safra: "X de N" em cada tipo, e o X abre os leads */
+  const sfRow=(x,cor,nome)=>`<div class="srow"><span><i class="sw" style="background:${cor}"></i>${nome}</span><b>${fP(x.tx)} <span class="note" style="font-weight:500">(${fInt(x.sf)} de ${fInt(x.rec)})</span></b></div>`;
   const kpis=`<div class="grid g4">
    ${K('Leads '+suf,'lh',lk('rec',fInt(g.t.rec)),dv(g.t.rec,p?.t.rec,'%',lab),split(g.o.rec,g.a.rec,fInt,1))}
-   ${K('Conversões '+suf,'cvh',lk('conv',fInt(g.t.conv)),dv(g.t.conv,p?.t.conv,'%',lab),ao(g.t.ca,g.t.co,fInt)+split(g.o.conv,g.a.conv,fInt,1))}
-   ${K('Taxa de conversão '+suf,'txh',fP(g.t.taxa),dv(g.t.taxa,p?.t.taxa,'pp',lab),split(g.o.taxa,g.a.taxa,fP,0))}
-   ${K('Valor convertido '+suf,'vch',lk('conv',fK(g.t.val)),dv(g.t.val,p?.t.val,'%',lab),ao(g.t.va,g.t.vo,fK)+split(g.o.val,g.a.val,fK,1))}</div>`;
+   ${K(`Conversões ${ctS} `+suf,'cvh',lk('cct',fInt(g.t.cv)),dv(g.t.cv,p?.t.cv,'%',lab),split(g.o.cv,g.a.cv,fInt,1))}
+   ${K(`Taxa de conversão ${ctA} `+suf,'txh',lk('sf',fP(g.t.tx)),dv(g.t.tx,p?.t.tx,'pp',lab),`<div class="split"><div class="note" style="margin-bottom:4px">${fInt(g.t.sf)} de ${fInt(g.t.rec)} leads que entraram ${suf} já tiveram conversão ${ctA}</div>${sfRow(g.o,'var(--orc)','Orçamentos')}${sfRow(g.a,'var(--agd)','Agendamentos')}</div>`)}
+   ${K(`Valor convertido ${ctO} `+suf,'vch',lk('cct',fK(g.t.vv)),dv(g.t.vv,p?.t.vv,'%',lab),split(g.o.vv,g.a.vv,fK,1))}</div>`;
   /* 2. Fila de recuperação */
   let rl=recovery();if(S.mine)rl=rl.filter(l=>meuLead(l));if(S.recTipo)rl=rl.filter(l=>l.tipo===S.recTipo);
   rl.sort((a,b)=>b.value-a.value);const top=rl.slice(0,10);const semR=rl.filter(l=>!l.resp);
@@ -1212,6 +1222,7 @@ V.hoje=()=>{
   /* 4. Placar do time */
   const placarH=rankCard(rkPlacar(w)||movRank(pool(),w),`<h2><span class="num">3</span>Placar do time · movimentações ${suf} ${info('mov')}</h2>`,'Só quem atende, por valor convertido. As colunas do Kanban do pipeline escolhido; a mesma conta do Pipeline › Visão geral de movimentação.','mt');
   return head(`${sau}, ${nm}`,`Painel geral · ${periodLabelOf(S.gp)}. Orçamentos e agendamentos separados em todos os números.`,
+    `<div class="seg" role="group" aria-label="Visão de conversão"><button data-gconv="ativo" class="${CT==='ativo'?'on':''}" aria-pressed="${CT==='ativo'}">Conversão ativa</button><button data-gconv="organico" class="${CT==='organico'?'on':''}" aria-pressed="${CT==='organico'}">Conversão orgânica</button></div>`+
     `<div class="seg" role="group" aria-label="Período">${GPER.map(([k,t])=>`<button data-gp="${k}" class="${S.gp===k?'on':''}">${t}</button>`).join('')}</div>`+unitSel())+
   kpis+`<div class="grid g21 mt" style="align-items:start">${fila}${pipe}</div>`+placarH+limpezaH()};
 /* Limpeza de dados (enxugamento v4, página 6): o que impede os números de baterem. Cada número abre os leads para corrigir;
@@ -2041,7 +2052,8 @@ document.addEventListener('click',e=>{
   if(d.hoje){S.hojeTab=d.hoje;return render()}
   if(d.gp){S.gp=d.gp;return render()}
   if(d.limp){const x=LIMP.find(y=>y[0]===d.limp);return openList('Limpeza de dados · leads '+(x?x[1]:''),limpezaL(d.limp).slice().sort((a,b)=>b.value-a.value))}
-  if(d.gk&&G_LAST){const T={rec:'Leads',conv:'Conversões',ca:'Conversões ativas',co:'Conversões orgânicas'}[d.gk];return openList(T+' '+G_LAST.suf,G_LAST.g.L[d.gk]||[])}
+  if(d.gconv){S.gconv=d.gconv;try{localStorage.setItem('clx-gconv',d.gconv)}catch(_){}return render()}
+  if(d.gk&&G_LAST){const cs=G_LAST.g.ct==='organico'?'orgânicas':'ativas',ca=G_LAST.g.ct==='organico'?'orgânica':'ativa';const T={rec:'Leads',conv:'Conversões',ca:'Conversões ativas',co:'Conversões orgânicas',cct:'Conversões '+cs,sf:'Leads que entraram e tiveram conversão '+ca}[d.gk];return openList(T+' '+G_LAST.suf,G_LAST.g.L[d.gk]||[])}
   if(d.rkf){S.rkF=d.rkf;try{localStorage.setItem('clx-rkf',d.rkf)}catch(_){}return render()}
   if(d.rk&&RK_LAST){const[i,k]=d.rk.split('|');const R=RK_LAST,u=i==='org'?null:i==='f'?R.fora:R.rank[+i];const ids=u?u.S[k]:R.org.ids;if(!ids)return;
     const col=((R.cols||RKCOL).find(c=>c[0]===k)||[,'Conversões'])[1];const vis=new Set();return openList(`${u?(i==='f'?'Fora da equipe':short(u.n)):'Orgânicas'} · ${col}`,LEADS.concat(CARDS_SL).filter(l=>ids.has(l.id)&&!vis.has(l.id)&&vis.add(l.id)))}
