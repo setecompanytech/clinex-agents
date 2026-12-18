@@ -531,6 +531,10 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--panel2)}tr.sel td{bac
 .seg.pq{margin:0 0 12px;flex-wrap:wrap}
 .ptot{flex-wrap:wrap}.ptot b{white-space:nowrap}
 .pqh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:12px 0 2px;padding:10px 8px 0;border-top:1px solid var(--line)}
+.pqsoma{margin:2px 0 10px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--acc) 6%,transparent);font-size:12.5px;line-height:1.7;color:var(--ink)}
+.pqsoma .t{display:block;font-weight:700;font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--mut);margin-bottom:2px}
+.pqsoma .c{white-space:nowrap}.pqsoma .c i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:1px}
+.pqsoma .op{color:var(--mut);margin:0 6px}.pqsoma .fora{display:block;margin-top:6px;color:var(--mut)}
 .pill.pq-fim{background:color-mix(in srgb,var(--mut) 14%,transparent);color:var(--mut);font-size:10.5px;padding:1px 7px;margin-left:4px}
 .prow:disabled{opacity:.55;cursor:default}
 .prow{display:grid;gap:5px;text-align:left;border:0;background:none;padding:8px;border-radius:11px;width:100%}.prow:hover{background:var(--panel2)}
@@ -946,7 +950,7 @@ const DICT=[
  {id:'receita',nome:'Receita convertida',como:'Valor pago pelos convertidos',regra:'Sempre ativo, orgânico e total'},
  {id:'ticket',nome:'Ticket médio',como:'Receita convertida ÷ convertidos',regra:'Mesmo recorte da receita'},
  {id:'ciclo',nome:'Ciclo até converter',como:'Mediana de dias do D0 até comparecer e pagar',regra:'Só convertidos ativos'},
- {id:'pipe',nome:'Pipeline por etapa',como:'As colunas de cada pipeline do Kanban, com os mesmos cards e valores. Em andamento = as colunas que não são finais (convertido, recuperado, descarte, perdido, sem retorno)',regra:'Coluna de entrada e colunas finais: cards que entraram nelas no período escolhido (como o filtro de período do Kanban). Colunas de trabalho: todos os cards, em qualquer período'},
+ {id:'pipe',nome:'Pipeline por etapa',como:'As colunas do pipeline escolhido no Kanban, com os mesmos cards e valores. O valor grande é a SOMA das colunas em andamento (a conta aparece logo abaixo dele, coluna por coluna). As colunas finais (convertido, recuperado, descarte, perdido, sem retorno) ficam fora da soma',regra:'Coluna de entrada e colunas finais: cards que entraram nelas no período escolhido (como o filtro de período do Kanban). Colunas de trabalho: todos os cards, em qualquer período'},
  {id:'noshow',nome:'No-show',como:'Agendado que não compareceu',regra:'Recuperado = reagendou e veio'},
  {id:'atraso',nome:'Passo atrasado',como:'Próximo passo com data anterior a hoje',regra:'Passos automáticos não contam'},
  {id:'prazo',nome:'Acima do prazo da etapa',como:'Dias na etapa maiores que o limite (Em aberto 1, Sem retorno 10, Em negociação 15)',regra:''},
@@ -1190,12 +1194,18 @@ V.hoje=()=>{
      colunas de trabalho: todos os cards, seja qual for o período (a fila da equipe). Antes contava leads pela situação do lead e não batia. */
   const pqS=pqSel(),pqL=(pqS==='todos'?FUNIS:FUNIS.filter(f=>f.id===pqS)).map(f=>pqFunil(f,w));
   const pqN=sum(pqL,x=>x.n),pqV=sum(pqL,x=>x.v),pqFN=sum(pqL,x=>x.fn),pqFV=sum(pqL,x=>x.fv),pqPer=S.gp==='hoje'?'hoje':'no período';
-  const pqRows=x=>{const mx=Math.max(1,...x.cols.map(c=>c.v));return x.cols.map(c=>`<button class="prow" data-pcol="${x.f.id}|${c.id}" type="button"${c.n?'':' disabled'}><div class="ptop"><span><i class="dot" style="background:${c.cor}"></i> <b>${esc(c.label)}</b>${c.fech?' <span class="pill pq-fim">final</span>':''}</span><span><b>${fInt(c.n)}</b> · <b>${fK(c.v)}</b>${c.fech?'':` <span class="note">${fPct(c.v,x.v)}</span>`}</span></div>
+  /* de onde vem o valor grande (pedido de 18/12/2026: "é a soma de quais colunas?"): a conta escrita, coluna por coluna */
+  const pqTc=s=>{const t=String(s).toLowerCase();return t.charAt(0).toUpperCase()+t.slice(1)};
+  const pqAnd=pqL.flatMap(x=>x.cols.filter(c=>!c.fech)),pqFim=pqL.flatMap(x=>x.cols.filter(c=>c.fech));
+  const pqSoma=pqAnd.length?`<div class="pqsoma"><span class="t">Como chega neste valor</span>${pqAnd.map(c=>`<span class="c"><i style="background:${c.cor}"></i>${esc(pqTc(c.label))} <b>${fK(c.v)}</b> <span class="note">(${fInt(c.n)}${c.topo?` que ${c.n===1?'entrou':'entraram'} ${pqPer}`:''})</span></span>`).join('<span class="op">+</span>')}<span class="op">=</span><b>${fK(pqV)}</b>
+     <span class="fora">Fora da soma: ${pqFim.map(c=>esc(pqTc(c.label))).join(', ')} (colunas finais: ${fInt(pqFN)} cards entraram nelas ${pqPer}, ${fK(pqFV)}).</span></div>`:'';
+  const pqRows=x=>{const mx=Math.max(1,...x.cols.map(c=>c.v));return x.cols.map(c=>`<button class="prow" data-pcol="${x.f.id}|${c.id}" type="button"${c.n?'':' disabled'}><div class="ptop"><span><i class="dot" style="background:${c.cor}"></i> <b>${esc(c.label)}</b>${c.fech?' <span class="pill pq-fim">final · fora da soma</span>':''}</span><span><b>${fInt(c.n)}</b> · <b>${fK(c.v)}</b>${c.fech?'':` <span class="note">${fPct(c.v,x.v)}</span>`}</span></div>
      <div class="bar"><i style="width:${c.v/mx*100}%;background:${c.cor};border-radius:7px"></i></div>
      ${c.topo||c.fech?`<div class="note">cards que entraram na coluna ${pqPer}</div>`:''}</button>`).join('')};
   const pipe=`<div class="card"><div class="bh"><div><h2><span class="num">2</span>Pipeline por etapa ${info('pipe')}</h2><p class="note">As colunas do Kanban: quantos cards e quanto valor em cada uma. Clique para abrir a lista.</p></div></div>
    ${FUNIS.length?`<div class="seg pq" role="group" aria-label="Qual pipeline">${FUNIS.map(f=>`<button data-pipq="${f.id}" class="${pqS===f.id?'on':''}" type="button" aria-pressed="${pqS===f.id}">${esc(f.nome)}</button>`).join('')}</div>`:''}
-   <div class="ptot"><b>${fK(pqV)}</b><span class="note">em ${fInt(pqN)} cards em andamento${pqFN?` · ${fInt(pqFN)} em colunas finais ${pqPer} (${fK(pqFV)})`:''}</span></div>
+   <div class="ptot"><b>${fK(pqV)}</b><span class="note">soma das ${fInt(pqAnd.length)} colunas em andamento · ${fInt(pqN)} cards</span></div>
+   ${pqSoma}
    <div class="seg100" aria-hidden="true">${pqL.flatMap(x=>x.cols.filter(c=>!c.fech&&c.v)).map(c=>`<i style="width:${pqV?c.v/pqV*100:0}%;background:${c.cor}" title="${esc(c.label)}"></i>`).join('')}</div>
    ${pqL.map(x=>`${pqL.length>1?`<div class="pqh"><b>${esc(x.f.nome)}</b><span class="note">${fInt(x.n)} em andamento · ${fK(x.v)}</span></div>`:''}<div class="prows">${pqRows(x)}</div>`).join('')}
    <p class="note mt">${FUNIS.length?`Colunas de trabalho: todos os cards, em qualquer período. Coluna de entrada e colunas finais: os cards que entraram nelas ${pqPer}, como no filtro de período do Kanban.`:'Os pipelines ainda não carregaram.'}</p></div>`;
