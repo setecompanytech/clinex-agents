@@ -481,6 +481,11 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--panel2)}tr.sel td{bac
 .btn.ghost{background:var(--panel2)}
 .btn.sm{min-height:34px;padding:5px 11px;font-size:13px}.btn:disabled{opacity:.45;cursor:not-allowed}
 /* gráficos */
+.ctip{position:absolute;z-index:6;pointer-events:none;width:270px;padding:12px 14px;border-radius:14px;background:var(--raise);border:1px solid var(--line);box-shadow:0 14px 34px rgba(10,10,30,.16);font-size:12.5px;color:var(--ink);line-height:1.35}
+.ctip .h{display:flex;justify-content:space-between;gap:10px;font-weight:700;font-size:13.5px;margin-bottom:8px}.ctip .h span{color:var(--mut);font-weight:600}
+.ctip .r{display:flex;justify-content:space-between;gap:12px;padding:2px 0}.ctip .r>span{display:inline-flex;align-items:center;gap:7px;color:var(--mut)}.ctip .r b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.ctip i.sw{width:9px;height:9px;border-radius:3px;display:inline-block}.ctip .sep{border-top:1px solid var(--line);margin:7px 0}.ctip .ft{margin-top:8px;color:var(--mut);font-size:11.5px}
+.cleg{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:10px;font-size:13px;color:var(--mut)}.cleg span{display:inline-flex;align-items:center;gap:7px}.cleg i{width:10px;height:10px;border-radius:3px;display:inline-block}.cleg b{color:var(--ink);font-variant-numeric:tabular-nums}
 .fig{position:relative;min-height:230px}.fig.t{min-height:170px}.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--mut);margin-top:8px}
 .legend span{display:inline-flex;align-items:center;gap:6px}
@@ -1014,6 +1019,51 @@ function combo(cfg){return el=>{
     g+=`<path d="${d}" fill="none" stroke="${s.color}" stroke-width="2.4" ${s.dash?'stroke-dasharray="5 4"':''}/>`;
     if(n<=40)s.values.forEach((v,i)=>{if(v!=null)g+=`<circle cx="${x(i)}" cy="${Y(v)}" r="3" fill="${s.color}">${tipAttr(cfg.labels[i]+' · '+s.name+': '+(s.axis==='r'?fP(v):(cfg.tipFmt||fInt)(v)))}</circle>`})}
   el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(cfg.aria||'gráfico')}">${g}</svg>`}}
+/* Conversões por dia / mês do Painel executivo (pedido de 18/12/2026: "passar o mouse tem que detalhar em quantidade e R$; deixar mais
+   bonito"). Barras empilhadas ativo (embaixo, azul) + orgânico (verde), 2 px de respiro entre os pedaços, topo arredondado, total escrito
+   só nos 3 maiores, faixa no hover e tooltip com quantidade e R$ de cada tipo, ticket médio e quem converteu os ativos. Clique abre os
+   pacientes daquele dia. Desenha de novo quando a tela aparece (iframe escondido = largura 0: tenta de novo, não fica em branco). */
+function convChart(cfg){const draw=el=>{
+  const W=el.clientWidth,H=el.clientHeight;if(!W||!H){if(el.isConnected)setTimeout(()=>{if(el.isConnected)draw(el)},400);return}
+  const n=cfg.labels.length,qv=cfg.metric==='val',mv=L=>qv?sum(L):L.length;
+  const va=cfg.A.map(mv),vo=cfg.O.map(mv),tt=va.map((v,i)=>v+vo[i]);
+  const pl=W<520?40:58,pr=14,pt=24,pb=30,iw=W-pl-pr,ih=H-pt-pb,bw=iw/n,w=Math.max(4,Math.min(30,bw*.64));
+  const max=niceMax(Math.max(1,...tt)),sc=v=>(v/max)*ih,x=i=>pl+bw*i+bw/2,base=pt+ih;
+  const yf=v=>qv?(v>=1000?(v/1000).toLocaleString('pt-BR',{maximumFractionDigits:1})+' mil':fInt(v)):fInt(v);
+  let g=`<rect class="cband" x="0" y="${pt-8}" width="${Math.max(0,bw-2)}" height="${ih+8}" rx="9" fill="var(--panel2)" opacity="0"/>`;
+  for(let k=0;k<=4;k++){const v=max*k/4,yy=base-sc(v);g+=`<line x1="${pl}" x2="${W-pr}" y1="${yy}" y2="${yy}" stroke="var(--line)" ${k?'stroke-dasharray="2 5"':''}/><text x="${pl-10}" y="${yy+4}" font-size="11" text-anchor="end" fill="var(--mut)">${qv&&k?'R$ ':''}${yf(v)}</text>`}
+  const step=bw>=22?1:Math.ceil(n/(W<520?6:16));
+  for(let i=0;i<n;i+=step)g+=`<text x="${x(i)}" y="${H-9}" font-size="11" text-anchor="middle" fill="${cfg.hoje===i?'var(--ink)':'var(--mut)'}"${cfg.hoje===i?' font-weight="700"':''}>${esc(cfg.labels[i])}</text>`;
+  const top3=new Set(tt.map((v,i)=>[v,i]).filter(z=>z[0]>0).sort((a,b)=>b[0]-a[0]).slice(0,3).map(z=>z[1]));
+  const rt=(x0,y0,ww,hh,r)=>{r=Math.max(0,Math.min(r,hh,ww/2));return`M${x0},${y0+hh}V${y0+r}Q${x0},${y0} ${x0+r},${y0}H${x0+ww-r}Q${x0+ww},${y0} ${x0+ww},${y0+r}V${y0+hh}Z`};
+  for(let i=0;i<n;i++){const a=va[i],o=vo[i];if(!a&&!o)continue;const x0=x(i)-w/2;
+    const ha=a?Math.max(2,sc(a)):0,gap=a&&o?2:0,ho=o?Math.max(2,sc(o)-gap):0,top=base-ha-gap-ho;
+    if(a)g+=o?`<rect x="${x0}" y="${base-ha}" width="${w}" height="${ha}" fill="${cfg.cA}"/>`:`<path d="${rt(x0,base-ha,w,ha,4)}" fill="${cfg.cA}"/>`;
+    if(o)g+=`<path d="${rt(x0,top,w,ho,4)}" fill="${cfg.cO}"/>`;
+    if(top3.has(i)&&bw>=14)g+=`<text x="${x(i)}" y="${top-7}" font-size="11.5" font-weight="700" text-anchor="middle" fill="var(--ink)">${qv?fK(tt[i]):fInt(tt[i])}</text>`}
+  const tot=tt.reduce((s,v)=>s+v,0);
+  el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc((cfg.aria||'Conversões')+': '+(qv?fBRL(tot):fInt(tot)+' conversões'))}" style="cursor:default">${g}</svg><div class="ctip" hidden></div>`;
+  const svg=el.querySelector('svg'),band=el.querySelector('.cband'),tip=el.querySelector('.ctip');
+  const idx=e=>{const r=el.getBoundingClientRect(),px=e.clientX-r.left;const i=Math.floor((px-pl)/bw);return i>=0&&i<n?i:-1};
+  const quem=L=>{const R={};for(const l of L){const k=l.resp?short(l.resp):'Sem responsável';const z=R[k]||(R[k]={k,q:0,v:0});z.q++;z.v+=l.value||0}return Object.values(R).sort((a,b)=>b.q-a.q||b.v-a.v)};
+  const row=(cor,t,L)=>`<div class="r"><span>${cor?`<i class="sw" style="background:${cor}"></i>`:''}${t}</span><b>${fInt(L.length)} · ${fBRL(sum(L))}</b></div>`;
+  let last=-1;
+  el.onpointermove=e=>{const i=idx(e);if(i<0){el.onpointerleave();return}
+    const A=cfg.A[i],O=cfg.O[i],T=A.concat(O);svg.style.cursor=T.length?'pointer':'default';
+    band.setAttribute('x',pl+bw*i+1);band.setAttribute('opacity','1');
+    if(i!==last){last=i;const Q=quem(A).slice(0,3),orc=T.filter(l=>gTipo(l)==='orcamento').length;
+      tip.innerHTML=`<div class="h">${esc(cfg.tipL[i])}<span>${T.length?fInt(T.length)+' conv.':'sem conversão'}</span></div>`+(T.length?
+        row(cfg.cA,'Ativo · comercial',A)+row(cfg.cO,'Orgânico · recepção',O)+`<div class="sep"></div>`+row('','<b style="color:var(--ink)">Total</b>',T)+
+        `<div class="r"><span>Ticket médio</span><b>${fBRL(sum(T)/T.length)}</b></div><div class="r"><span>Parte ativa</span><b>${fPct(A.length,T.length)} das conversões · ${fPct(sum(A),sum(T))} do R$</b></div>`+
+        (cfg.dims?`<div class="r"><span>Orçamentos · agendamentos</span><b>${fInt(orc)} · ${fInt(T.length-orc)}</b></div>`:'')+
+        (Q.length?`<div class="sep"></div><div class="note" style="margin-bottom:3px">Quem converteu os ativos</div>${Q.map(z=>`<div class="r"><span>${esc(z.k)}</span><b>${fInt(z.q)} · ${fBRL(z.v)}</b></div>`).join('')}`:'')+
+        `<div class="ft">Clique para ver os pacientes</div>`:'<div class="note">Nenhuma conversão neste '+(cfg.mes?'mês':'dia')+'.</div>');
+      tip.hidden=false}
+    const tw=tip.offsetWidth,th=tip.offsetHeight,cx=pl+bw*i+bw/2;let lf=cx+bw/2+10;if(lf+tw>W)lf=cx-bw/2-10-tw;lf=Math.max(0,lf);
+    const r=el.getBoundingClientRect();let tp=e.clientY-r.top-th/2;tp=Math.max(-10,Math.min(H-th+10,tp));tip.style.left=lf+'px';tip.style.top=tp+'px'};
+  el.onpointerleave=()=>{last=-1;tip.hidden=true;band.setAttribute('opacity','0');svg.style.cursor='default'};
+  el.onclick=e=>{const i=idx(e);if(i<0)return;const T=cfg.A[i].concat(cfg.O[i]);if(T.length)openList('Conversões · '+cfg.tipL[i]+(cfg.nome?' · '+cfg.nome:''),T,'val')}};
+  return draw}
 const legend=items=>`<div class="legend">${items.map(([c,t,line])=>`<span><i class="sw" style="background:${c};${line?'height:3px':''}"></i>${t}</span>`).join('')}</div>`;
 function barRows(rows,o={}){const mx=Math.max(1,...rows.map(r=>r.v));return`<div class="bars">${rows.map(r=>`<div class="row" ${r.click?`data-${r.click[0]}="${esc(r.click[1])}" style="cursor:pointer"`:''}><div>${esc(r.l)}${r.loss?`<div class="loss">${r.loss}</div>`:''}${r.sub?`<div class="note">${r.sub}</div>`:''}</div><div class="bar ${r.cls||o.cls||''}">${r.parts?r.parts.map(p=>`<i style="width:${(p.v/mx*100).toFixed(2)}%;background:${p.c}" title="${esc(p.t||'')}"></i>`).join(''):`<i style="width:${(r.v/mx*100).toFixed(2)}%${r.c?';background:'+r.c:''}"></i>`}</div><div class="val">${r.t??fInt(r.v)}</div></div>`).join('')}</div>`}
 function heat(rows,cols,val,fmt=fInt,color='var(--acc)'){const mx=Math.max(1,...rows.flatMap((r,i)=>cols.map((c,j)=>val(i,j))));
@@ -1437,25 +1487,30 @@ V.funil=()=>{
    <div class="bt" style="margin:18px 0 8px">Mapa de calor · linha = de onde saiu, coluna = para onde foi</div>
    ${heat(STAGES.map(a=>'De '+a),STAGES.map(b=>b.replace('Convertido ','Conv. ')),(i,j)=>mv[STAGES[i]+'|'+STAGES[j]]||0)}</div>`;
   const MES=['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'],MESL=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
-  const ex=S.ex;const cv=all.filter(l=>l.convDay!=null&&l.convType);
+  /* um pipeline por vez (pedido de 18/12/2026: "tenho que saber se estou analisando No-show ou Orçamentos"); a mesma escolha do Placar */
+  const exF=rkFunil(),exFu=FUNIS.find(f=>f.id===exF),exDim=exFu?exFu.dim:'',exNome=exFu?exFu.nome:'';
+  const ex=S.ex;const cv=all.filter(l=>l.convDay!=null&&l.convType&&(!exDim||gTipo(l)===exDim));
   const inM=l=>dt(l.convDay).getMonth()===ex.m;
   const nD=new Date(2026,ex.m+1,0).getDate();
   const labs=ex.mode==='mes'?Array.from({length:nD},(_,k)=>String(k+1)):MES;
-  const ser=t=>{const a=new Array(labs.length).fill(0);for(const l of cv){if(l.convType!==t)continue;const d=dt(l.convDay);if(ex.mode==='mes'&&d.getMonth()!==ex.m)continue;a[ex.mode==='mes'?d.getDate()-1:d.getMonth()]+=ex.metric==='qtd'?1:l.value}return a};
-  const sA=ser('ativo'),sO=ser('organico');const totC=(ex.mode==='mes'?cv.filter(inM):cv);const totN=totC.length,totV=sum(totC);
-  chart('exCh',combo({labels:labs,yFmt:v=>ex.metric==='qtd'?String(Math.round(v)):(v>=1000?(v/1000).toLocaleString('pt-BR')+' mil':String(Math.round(v))),series:[{name:'Convertido ativo',type:'bar',stack:true,values:sA,color:'var(--s6)'},{name:'Convertido orgânico',type:'bar',stack:true,values:sO,color:'var(--ok)'}]}));
+  const bk=t=>{const a=Array.from({length:labs.length},()=>[]);for(const l of cv){if((l.convType==='ativo')!==(t==='ativo'))continue;const d=dt(l.convDay);if(ex.mode==='mes'&&d.getMonth()!==ex.m)continue;a[ex.mode==='mes'?d.getDate()-1:d.getMonth()].push(l)}return a};
+  const bA=bk('ativo'),bO=bk('organico'),tA=bA.flat(),tO=bO.flat();const totC=tA.concat(tO);const totN=totC.length,totV=sum(totC);
+  const DSEM=['dom','seg','ter','qua','qui','sex','sáb'],tipL=labs.map((_,i)=>ex.mode==='mes'?DSEM[new Date(2026,ex.m,i+1).getDay()]+', '+String(i+1).padStart(2,'0')+'/'+String(ex.m+1).padStart(2,'0'):MESL[i]+' de 2026');
+  const hj=dt(0),hojeI=hj.getFullYear()!==2026?-1:ex.mode==='mes'?(hj.getMonth()===ex.m?hj.getDate()-1:-1):hj.getMonth();
+  const ttE=labs.map((_,i)=>bA[i].length+bO[i].length),bI=ttE.indexOf(Math.max(...ttE));
+  chart('exCh',convChart({labels:labs,tipL,A:bA,O:bO,metric:ex.metric==='val'?'val':'qtd',hoje:hojeI,cA:'var(--s1)',cO:'var(--ok)',nome:exNome,mes:ex.mode!=='mes',aria:'Conversões por '+(ex.mode==='mes'?'dia':'mês')+(exNome?' · '+exNome:'')}));
   /* Painel executivo = as colunas de trabalho do Kanban (enxugamento v4, 17/12/2026): os mesmos cards e valores do Kanban e do Pipeline por
      etapa, de todos os pipelines e com a unidade escolhida; cada etapa abre exatamente os cards dela. Antes somava pela situação do lead. */
   const exW=pw||[-100000,100000];
-  const stg=FUNIS.flatMap(f=>pqFunil(f,exW).cols.filter(c=>!c.fech).map(c=>({c:c.label,fn:f.nome,n:c.n,v:c.v,cor:c.cor,k:f.id+'|'+c.id})));const parado=stg.reduce((t,x)=>t+x.v,0);
-  const EXEC=`<div class="hero"><div class="hl">Total parado nas etapas</div><div class="hv">${fBRL(parado)}</div><div class="hs">${fInt(stg.reduce((t,x)=>t+x.n,0))} cards esperando uma ação · ${stg.filter(x=>x.n).length} etapas com cards · as colunas de trabalho do Kanban${FUNIS.length>1?', todos os pipelines':''}</div>
+  const stg=(exFu?[exFu]:FUNIS).flatMap(f=>pqFunil(f,exW).cols.filter(c=>!c.fech).map(c=>({c:c.label,fn:f.nome,n:c.n,v:c.v,cor:c.cor,k:f.id+'|'+c.id})));const parado=stg.reduce((t,x)=>t+x.v,0);
+  const EXEC=`<div class="filters" style="margin:0 0 14px;align-items:center;gap:12px"><span style="font-weight:700">Analisando o pipeline</span>${rkSeg(exF)}<span class="note">Vale para o total parado, as etapas e o gráfico de conversões.</span></div><div class="hero"><div class="hl">Total parado nas etapas${exNome?' · '+esc(exNome):''}</div><div class="hv">${fBRL(parado)}</div><div class="hs">${fInt(stg.reduce((t,x)=>t+x.n,0))} cards esperando uma ação · ${stg.filter(x=>x.n).length} etapas com cards · as colunas de trabalho do Kanban${exNome?' de '+esc(exNome):''}</div>
    <div class="seg100 big" style="margin:16px 0 10px">${stg.filter(x=>x.v).map(x=>`<i title="${esc(x.c)} · ${esc(x.fn)}" style="width:${x.v/Math.max(1,parado)*100}%;background:${x.cor}"></i>`).join('')}</div>
    <div class="hleg">${stg.filter(x=>x.v).map(x=>`<span><i style="background:${x.cor}"></i>${esc(x.c)} <b>${fPct(x.v,parado)}</b></span>`).join('')}</div></div>
    <div class="exg">${stg.map(x=>`<button class="st" style="--c:${x.cor}" data-pcol="${x.k}" data-pw="${exW.join(',')}" type="button"${x.n?'':' disabled'}><span class="stn"><i></i>${esc(x.c)}</span><span class="stv">${fK(x.v)}</span><span class="sts">${fInt(x.n)} cards · ${esc(x.fn)}</span><div class="vbar"><i style="width:${x.v/Math.max(1,parado)*100}%;background:var(--c)"></i></div></button>`).join('')}</div>
-   <div class="card"><div class="bh"><div><h2>Conversões por ${ex.mode==='mes'?'dia':'mês'}</h2><p class="note">${ex.mode==='mes'?MESL[ex.m]+' de 2026':'2026'}: ${fInt(totN)} conversões · ${fBRL(totV)}. Ativo = comercial · orgânico = foi direto à recepção.</p></div>
+   <div class="card"><div class="bh"><div><h2>Conversões por ${ex.mode==='mes'?'dia':'mês'}${exNome?' · '+esc(exNome):''}</h2><p class="note">${ex.mode==='mes'?MESL[ex.m]+' de 2026':'2026'}: ${fInt(totN)} conversões · ${fBRL(totV)}. Ativo = comercial · orgânico = foi direto à recepção. Passe o mouse para ver quantidade e R$; clique para abrir os pacientes.</p></div>
    <div class="filters"><div class="seg"><button data-ex="mode:mes" class="${ex.mode==='mes'?'on':''}">Mensal</button><button data-ex="mode:ano" class="${ex.mode==='ano'?'on':''}">Anual</button></div><div class="seg"><button data-ex="metric:qtd" class="${ex.metric==='qtd'?'on':''}">Quantidade</button><button data-ex="metric:val" class="${ex.metric==='val'?'on':''}">R$</button></div>
    ${ex.mode==='mes'?`<div class="seg"><button data-exm="-1" aria-label="Mês anterior" ${ex.m<=0?'disabled':''}>‹</button><button disabled style="min-width:92px;color:var(--ink)">${MES[ex.m]}/26</button><button data-exm="1" aria-label="Próximo mês" ${ex.m>=11?'disabled':''}>›</button></div>`:''}</div></div>
-   <div class="fig" id="exCh" style="height:300px"></div><div class="legend" style="display:flex;gap:16px;margin-top:8px;font-size:13px"><span><i class="dot" style="display:inline-block;width:9px;height:9px;border-radius:3px;background:var(--s6);margin-right:6px"></i>Convertido ativo</span><span><i class="dot" style="display:inline-block;width:9px;height:9px;border-radius:3px;background:var(--ok);margin-right:6px"></i>Convertido orgânico</span></div></div>`;
+   <div class="fig" id="exCh" style="height:320px"></div><div class="cleg"><span><i style="background:var(--s1)"></i>Convertido ativo <b>${fInt(tA.length)}</b> · ${fBRL(sum(tA))}</span><span><i style="background:var(--ok)"></i>Convertido orgânico <b>${fInt(tO.length)}</b> · ${fBRL(sum(tO))}</span>${ttE[bI]?`<span>Melhor ${ex.mode==='mes'?'dia':'mês'}: <b>${esc(tipL[bI])}</b> · ${fInt(ttE[bI])} conversões</span>`:''}</div></div>`;
   const hide=t=>S.pipTab!=='kanban'?'style="display:none"':'';
   const lbl=t=>`<div class="note" style="font-weight:700;margin:0 0 3px 2px">${t}</div>`;
   const sg=(k,arr)=>`<div class="seg" role="group">${arr.map(([v,t])=>`<button data-pf="${k}:${v}" class="${pf[k]===v?'on':''}">${t}</button>`).join('')}</div>`;
