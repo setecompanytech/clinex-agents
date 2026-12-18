@@ -13,6 +13,7 @@ import { MENSAGENS, MOTIVOS_DESCARTE, PASSOS } from '../modelo.js';
 import { responsaveis } from '../../lib/usuarios.js';
 import { atrasado, classeDaEtapa, diaDoPeriodo, diasNaEtapa, estrelas, etapaDe, valorExibido, visiveis } from '../pipeline/regras.js';
 import type { Atribuicao } from '../pipeline/tipos.js';
+import { TETO_SEM_RETORNO } from '../prazo-coluna.js';
 /** dia em que o card entrou no pipeline (1º registro do histórico), relativo a hoje: "Leads" do Painel geral e a lista que o número abre */
 const entradaDoCard = (a: Atribuicao, hoje: string) => { const em = a.historico[0]?.em ?? a.enteredAt; return em ? diffDias(hoje, hojeDe(new Date(em))) : null; };
 
@@ -226,6 +227,8 @@ export function dadosV2(estado: Estado, agora: Date, usuario: { nome: string; pe
     origens: contar(leads.map((l) => l.origem)).map(([n, q]) => [n, q]),
     msgs, meta, leads, entradas, cardsSemLead,
     funis: estado.pipelines.funis.filter((f) => !f.oculto && (f.dimensao === 'orcamento' || f.dimensao === 'agendamento'))
-      .map((f) => ({ id: f.id, nome: f.nome, dim: f.dimensao, cols: f.stages.map((e) => ({ id: e.id, label: e.label, classe: classeDaEtapa(e.label), topo: e.id === f.stages[0]?.id })) })),
+      .map((f) => ({ id: f.id, nome: f.nome, dim: f.dimensao, cols: f.stages.map((e) => ({ id: e.id, label: e.label, classe: classeDaEtapa(e.label), topo: e.id === f.stages[0]?.id, cad: e.cadenciaDias ?? null })) })),
+    /** prazo da coluna Sem retorno (sai no 8º dia): a Jornada mostra no selo da etapa */
+    tetoSemRetorno: TETO_SEM_RETORNO,
   };
 }

@@ -677,6 +677,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--panel2)}tr.sel td{bac
 .jcard{padding:14px;overflow-x:auto}.jwrap{min-width:1020px}.jsvg{width:100%;height:auto;display:block;--ed:light-dark(#4347b5,#8f93ff)}
 .jsvg .je{fill:none;stroke:var(--ed);stroke-width:2.6}.jsvg .jr{fill:none;stroke:#e11d3f;stroke-width:2.6}.jsvg .ja{fill:var(--ed)}
 .jsvg .jt{font:600 15px Manrope,system-ui,sans-serif}.jsvg .jtt{font:800 18px Manrope,system-ui,sans-serif;letter-spacing:-.01em}.jsvg .jts{font:500 14px Manrope,system-ui,sans-serif}.jsvg .jtb{font:800 14px Manrope,system-ui,sans-serif}
+.jsvg .jpzt{font:800 12.5px Manrope,system-ui,sans-serif;fill:var(--ink)}
 .jsvg .jl{font:600 14px Manrope,system-ui,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--panel);stroke-width:5px}
 .jsvg .jn.clk:hover rect:first-child{filter:brightness(1.12)}.jsvg .jn.clk{outline:none}.jsvg .jn.clk:focus-visible rect:first-child{stroke:var(--acc);stroke-width:4}
 /* 18/12/2026: leads acima do prazo da coluna (o "fora" do Kanban) piscam na Jornada */
@@ -1534,6 +1535,13 @@ V.funil=()=>{
 /* ---------- FLUXO: mapa Leads e No-show ---------- */
 
 /* ---------- JORNADA: diagrama do caminho do lead ---------- */
+/* prazo de cada etapa (pedido de 18/12/2026: "quanto tempo um lead tem que passar aqui desde o dia que entrou"): a cadência da coluna no
+   Kanban de Orçamentos (a mesma que faz o card piscar como "fora" e andar para a próxima etapa); Sem retorno = o teto de 8 dias do servidor */
+function cadCol(k){const fo=FUNIS.find(f=>f.dim==='orcamento');const re=FCOL[k]&&FCOL[k][1];const c=fo&&re?fo.cols.find(x=>re.test(String(x.label).normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase())):null;return c&&c.cad?c.cad:null}
+const PZ_ESP={agend:['Até o dia agendado','Fica em Agendado até o dia marcado; depois o comparecimento é conferido no Clinilink.'],retorno:['Até a data combinada','Fica em Retorno personalizado até a data que o paciente deu; na data, volta para Em negociação com a Msg 9.']};
+function pzTxt(k){const n=k==='enc'?TETO_SR:cadCol(k);return n?`Prazo: ${n} ${n===1?'dia':'dias'}`:(PZ_ESP[k]||[null])[0]}
+function pzTit(k){const n=k==='enc'?TETO_SR:cadCol(k);if(!n)return(PZ_ESP[k]||[])[1]||'';return k==='enc'?`Prazo da coluna Sem retorno: ${n} dias desde que o card entrou nela. No ${n}º dia o card vai para Descarte (motivo Sem retorno).`:`Prazo da coluna: ${n} ${n===1?'dia':'dias'} desde que o card entrou nela. Passou disso, o card pisca como "fora" e o CRM leva para a próxima etapa.`}
+const pzL=k=>{const t=pzTxt(k);return t?' · '+t.charAt(0).toLowerCase()+t.slice(1):''};
 function journeySVG(c){
   const K=(k)=>k?`data-flow="${k}" role="button" tabindex="0" style="cursor:pointer"`:'';
   const tx=(x,y,t,o={})=>`<text x="${x}" y="${y}" text-anchor="middle" class="${o.c||'jt'}" ${o.f?`fill="${o.f}"`:''}>${esc(t)}</text>`;
@@ -1542,6 +1550,9 @@ function journeySVG(c){
     L.forEach(([t,k],i)=>{g+=tx(cx,y0+i*lh,t,{c:k==='t'?'jtt':k==='b'?'jtb':'jts',f:o.tc})});
     if(o.pill)g+=`<rect x="${cx-o.pill[1]/2}" y="${y+h-o.pill[2]-14}" width="${o.pill[1]}" height="${o.pill[2]}" rx="${o.pill[2]/2}" fill="#fff"/>`+o.pill[0].map((t,i)=>tx(cx,y+h-o.pill[2]-14+(o.pill[2]/2)+5-(o.pill[0].length-1)*8+i*16,t,{c:'jtb',f:'#13131a'})).join('');
     if(o.tag)g+=`<rect x="${cx-62}" y="${y+16}" width="124" height="26" rx="13" fill="#e11d3f"/>`+tx(cx,y+34,o.tag,{c:'jtb',f:'#fff'});
+    /* selo do prazo na borda do card (o[pz] = chave da etapa, centro x opcional, 'top' ou 'bottom'), longe das setas */
+    if(o.pz){const t=pzTxt(o.pz[0]);if(t){const bw=Math.round(t.length*7.3+38),bx=(o.pz[1]??cx)-bw/2,by=o.pz[2]==='top'?y-13:y+h-15;
+      g+=`<g class="jpz"><title>${esc(pzTit(o.pz[0]))}</title><rect x="${bx}" y="${by}" width="${bw}" height="26" rx="13" fill="var(--panel)" stroke="#e11d3f" stroke-width="1.6"/><circle cx="${bx+15}" cy="${by+13}" r="6.2" fill="none" stroke="#e11d3f" stroke-width="1.8"/><path d="M${bx+15} ${by+9.4}v3.8l2.6 1.7" stroke="#e11d3f" stroke-width="1.7" fill="none" stroke-linecap="round"/><text x="${bx+27}" y="${by+17.6}" text-anchor="start" class="jpzt">${esc(t)}</text></g>`}}
     if(o.check)g+=`<circle cx="${cx}" cy="${y+44}" r="22" fill="#0f8a5c"/><path d="M${cx-9} ${y+44}l6 7 12-14" stroke="#fff" stroke-width="3.5" fill="none" stroke-linecap="round"/>`;
     if(o.n!=null)g+=`<circle cx="${x+w-8}" cy="${y+2}" r="19" fill="#0fb3c8" filter="url(#gl)"/>`+tx(x+w-8,y+8,fInt(o.n),{c:'jtb',f:'#fff'});
     /* 18/12/2026: círculo vermelho piscando no canto esquerdo = cards acima do prazo da coluna, que não saíram dela (clique abre a lista) */
@@ -1551,7 +1562,7 @@ function journeySVG(c){
   const ar=(d,o={})=>`<path d="${d}" class="${o.red?'jr':'je'}" ${o.red?'stroke-dasharray="7 6"':''} marker-end="url(#${o.red?'mr':'ma'})"/>`;
   const lb=(x,y,t,a)=>`<text x="${x}" y="${y}" text-anchor="${a||'middle'}" class="jl">${esc(t)}</text>`;
   const NAVY='url(#gn)',RED='url(#gr)',DRED='url(#gd)',SLATE='url(#gs)';
-  return `<svg viewBox="0 0 1500 760" class="jsvg" role="img" aria-label="Mapa da jornada do paciente"><defs>
+  return `<svg viewBox="0 0 1500 790" class="jsvg" role="img" aria-label="Mapa da jornada do paciente"><defs>
    <linearGradient id="gn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2c55"/><stop offset="1" stop-color="#171936"/></linearGradient>
    <linearGradient id="gr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff2d55"/><stop offset="1" stop-color="#d11236"/></linearGradient>
    <linearGradient id="gd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b3112f"/><stop offset="1" stop-color="#7d0b21"/></linearGradient>
@@ -1574,21 +1585,21 @@ function journeySVG(c){
    ${ar('M1395 582V650',{red:1})}
    ${ar('M312 668H398',{red:1})}${lb(355,656,'Sim')}
    ${node(20,262,102,98,{fill:'var(--panel)',stroke:'#2a2c55',lines:[['LEAD','t'],['ENTRA','t']],tc:'var(--ink)',r:24})}
-   ${node(170,225,190,172,{fill:NAVY,glow:1,key:'col:aberto',n:c.aberto,tag:'2ª PRIORIDADE',tc:'#fff',dy:6,lines:[['1. EM ABERTO','t'],['Leads novos de','s'],['orçamento em aberto','s'],['Limite: 1 dia','s']]})}
-   ${node(410,225,190,172,{fill:NAVY,glow:1,key:'col:primeiro',n:c.primeiro,tc:'#fff',dy:-24,lines:[['2. PRIMEIRO','t'],['CONTATO','t'],['DIA 01 ÀS 08:30','s'],['Ligação se > R$ 500','s']],pill:[['Msg 1 · Primeiro','contato'],150,44]})}
-   ${node(710,225,240,172,{fill:RED,glow:1,key:'col:neg',n:c.neg,tc:'#fff',dy:-14,lines:[['3. EM NEGOCIAÇÃO','t'],['Respondeu, mas','s'],['ainda não agendou','s']],pill:[['Mensagens 5 a 8'],160,30]})}
-   ${node(1040,225,180,172,{fill:DRED,glow:1,key:'col:agend',n:c.agend,tc:'#fff',lines:[['4. AGENDADO','t'],['Confirmação','s'],['automática','s']]})}
+   ${node(170,225,190,172,{fill:NAVY,glow:1,key:'col:aberto',n:c.aberto,tag:'2ª PRIORIDADE',tc:'#fff',dy:6,lines:[['1. EM ABERTO','t'],['Leads novos de','s'],['orçamento em aberto','s']],pz:['aberto',null,'bottom']})}
+   ${node(410,225,190,172,{fill:NAVY,glow:1,key:'col:primeiro',n:c.primeiro,tc:'#fff',dy:-24,lines:[['2. PRIMEIRO','t'],['CONTATO','t'],['DIA 01 ÀS 08:30','s'],['Ligação se > R$ 500','s']],pill:[['Msg 1 · Primeiro','contato'],150,44],pz:['primeiro',null,'top']})}
+   ${node(710,225,240,172,{fill:RED,glow:1,key:'col:neg',n:c.neg,tc:'#fff',dy:-14,lines:[['3. EM NEGOCIAÇÃO','t'],['Respondeu, mas','s'],['ainda não agendou','s']],pill:[['Mensagens 5 a 8'],160,30],pz:['neg',762,'bottom']})}
+   ${node(1040,225,180,172,{fill:DRED,glow:1,key:'col:agend',n:c.agend,tc:'#fff',lines:[['4. AGENDADO','t'],['Confirmação','s'],['automática','s']],pz:['agend',null,'bottom']})}
    ${node(1300,225,190,172,{fill:'var(--panel)',stroke:'#0f8a5c',glow:1,key:'col:conv',n:c.conv,check:1,tc:'var(--ink)',dy:34,lines:[['CONVERTIDO','t'],['ATIVO','t'],['Compareceu e','s'],['pagou','s']]})}
-   ${node(690,52,280,86,{fill:'#ffe1e6',stroke:'#e11d3f',key:'col:retorno',n:c.retorno,tc:'#13131a',lines:[['RETORNO PERSONALIZADO','t'],['Na data combinada · Msg 9','s']]})}
+   ${node(690,52,280,86,{fill:'#ffe1e6',stroke:'#e11d3f',key:'col:retorno',n:c.retorno,tc:'#13131a',lines:[['RETORNO PERSONALIZADO','t'],['Na data combinada · Msg 9','s']],pz:['retorno',null,'top']})}
    ${node(1020,52,220,90,{fill:'var(--panel)',stroke:'var(--mut)',dash:1,key:'stage:No-show',tc:'var(--ink)',lines:[['FLUXO DO NO-SHOW','t'],['Faltou? Vai para o No-show','s'],['(aba No-show) · Msg 10','s']]})}
-   ${node(410,470,190,112,{fill:SLATE,glow:1,key:'col:nova',n:c.nova,tc:'#fff',dy:-16,lines:[['NOVA TENTATIVA','t'],['Sem retorno · D3','s'],['DIA 03 ÀS 11:30','s']],pill:[['Msg 2 · Nova tentativa'],172,26]})}
-   ${node(710,470,240,112,{fill:SLATE,glow:1,key:'col:desc',n:c.desc,tc:'#fff',dy:-16,lines:[['DESCONTO','t'],['Sem retorno · D4 · 10% ou 5%','s'],['DIA 04 ÀS 16:00','s']],pill:[['Msg 3 · Desconto'],150,26]})}
-   ${node(1050,470,190,112,{fill:SLATE,glow:1,key:'col:enc',n:c.enc,tc:'#fff',dy:-16,lines:[['SEM RETORNO','t'],['Encerramento · D7','s'],['DIA 07 ÀS 16:00','s']],pill:[['Msg 4 · Encerramento'],172,26]})}
+   ${node(410,470,190,112,{fill:SLATE,glow:1,key:'col:nova',n:c.nova,tc:'#fff',dy:-16,lines:[['NOVA TENTATIVA','t'],['Sem retorno · D3','s'],['DIA 03 ÀS 11:30','s']],pill:[['Msg 2 · Nova tentativa'],172,26],pz:['nova',null,'bottom']})}
+   ${node(710,470,240,112,{fill:SLATE,glow:1,key:'col:desc',n:c.desc,tc:'#fff',dy:-16,lines:[['DESCONTO','t'],['Sem retorno · D4 · 10% ou 5%','s'],['DIA 04 ÀS 16:00','s']],pill:[['Msg 3 · Desconto'],150,26],pz:['desc',null,'bottom']})}
+   ${node(1050,470,190,112,{fill:SLATE,glow:1,key:'col:enc',n:c.enc,tc:'#fff',dy:-16,lines:[['SEM RETORNO','t'],['Encerramento · D7','s'],['DIA 07 ÀS 16:00','s']],pill:[['Msg 4 · Encerramento'],172,26],pz:['enc',null,'bottom']})}
    ${node(1300,470,190,112,{fill:'var(--panel)',stroke:'var(--line)',glow:1,key:'col:descarte',n:c.descarte,tc:'var(--ink)',lines:[['DESCARTE','t'],['Sempre com motivo','s']]})}
    ${node(20,622,290,92,{fill:'var(--panel)',stroke:'var(--mut)',dash:1,tc:'var(--ink)',lines:[['ANTES DE CADA CONTATO','t'],['O paciente já foi à recepção?','s']]})}
    ${node(400,622,260,92,{fill:'var(--panel)',stroke:'#e11d3f',glow:1,key:'col:org',n:c.org,tc:'var(--ink)',lines:[['CONVERTIDO ORGÂNICO','t'],['Não entrar em contato','s']]})}
    ${node(1300,652,190,86,{fill:'var(--panel)',stroke:'var(--mut)',dash:1,key:'step:Reativação',n:c.reat,tc:'var(--ink)',lines:[['REATIVAÇÃO','t'],['30 a 60 dias · Msg 11','s']]})}
-   <g><rect x="700" y="622" width="540" height="124" rx="18" fill="var(--panel)" stroke="var(--line)"/><path d="M724 650h54" class="je"/><text x="790" y="655" class="jl" text-anchor="start">avanço no funil</text><path d="M930 650h54" class="jr" stroke-dasharray="7 6"/><text x="996" y="655" class="jl" text-anchor="start">voltou ou exceção</text>
+   <g><rect x="700" y="622" width="540" height="152" rx="18" fill="var(--panel)" stroke="var(--line)"/><circle cx="731" cy="753" r="6.2" fill="none" stroke="#e11d3f" stroke-width="1.8"/><path d="M731 749.4v3.8l2.6 1.7" stroke="#e11d3f" stroke-width="1.7" fill="none" stroke-linecap="round"/><text x="746" y="758" class="jl" text-anchor="start">Prazo = quanto tempo o card pode ficar na etapa desde que entrou</text><path d="M724 650h54" class="je"/><text x="790" y="655" class="jl" text-anchor="start">avanço no funil</text><path d="M930 650h54" class="jr" stroke-dasharray="7 6"/><text x="996" y="655" class="jl" text-anchor="start">voltou ou exceção</text>
    <text x="724" y="686" class="jl" text-anchor="start" style="fill:var(--mut)"><tspan>D0 = dia em que o lead entra · Msg = template Meta do WhatsApp (Régua de contato).</tspan></text><text x="724" y="706" class="jl" text-anchor="start" style="fill:var(--mut)">Clique num número para ver os leads daquela etapa.</text><circle cx="731" cy="725" r="8" fill="#e11d3f"/><text x="746" y="730" class="jl" text-anchor="start">Piscando = passou do prazo da coluna (o “fora” do Kanban)</text></g></svg>`}
 
 /* Jornada do paciente (aba Leads) = colunas do pipeline de Orçamentos (mesmos cards e números do Kanban). [funil, coluna (sem acento, maiúscula), título]. A aba No-show é o Fluxo do No-show da V1 embutido. */
@@ -1614,9 +1625,9 @@ V.fluxo=()=>{
   const node=(t,sub,n,col,key,tag)=>`<button class="fnode" style="--c:${col}" ${key?`data-flow="${esc(key)}"`:'disabled'}><span class="fn">${fInt(n)}</span><b>${t}</b><span class="note">${sub}</span>${tag?`<span class="pill p-warn">${tag}</span>`:''}</button>`;
   const row=(lab,nodes,n=5)=>`${lab?`<div class="flab">${lab}</div>`:''}<div class="frow ${lab==='Fora da régua'?'nolink':''}" style="--n:${n}">${nodes.join('')}</div>`;
   const rows=S.fluxoTab==='leads'?[
-   ['Caminho principal',[node('1. Em aberto','Leads novos de orçamento · limite 1 dia',q('aberto'),SCOL['Em aberto'],'col:aberto','2ª prioridade'),node('2. Primeiro contato','D1 às 08:30 · Msg 1 · ligação se acima de R$ 500',q('primeiro'),SCOL['Em aberto'],'col:primeiro'),node('3. Em negociação','Respondeu, ainda não agendou · Msg 5 a 8 · limite 10 dias',q('neg'),SCOL['Em negociação'],'col:neg'),node('4. Agendado','Confirmação automática',q('agend'),SCOL['Agendado'],'col:agend'),node('Convertido ativo','Compareceu e pagou',q('conv'),SCOL['Convertido ativo'],'col:conv')],5],
-   ['Sem retorno · D3 a D8',[node('Nova tentativa · D3','11:30 · Msg 2',q('nova'),SCOL['Sem retorno'],'col:nova'),node('Desconto · D4','10% ou 5% · 16:00 · Msg 3',q('desc'),SCOL['Sem retorno'],'col:desc'),node('Sem retorno · D7','Encerramento · 16:00 · Msg 4',q('enc'),SCOL['Sem retorno'],'col:enc'),node('Descarte · D8','Sempre com motivo',q('descarte'),SCOL['Descarte'],'col:descarte'),node('Reativação','30 a 60 dias depois do descarte · Msg 11',st('Reativação'),'var(--s3)','step:Reativação')],5],
-   ['Fora da régua',[node('Retorno personalizado','Na data combinada · Msg 9',q('retorno'),'var(--s3)','col:retorno'),node('Convertido orgânico','Foi à recepção sem contato. Não entrar em contato',q('org'),SCOL['Convertido orgânico'],'col:org')],2]
+   ['Caminho principal',[node('1. Em aberto','Leads novos de orçamento'+pzL('aberto'),q('aberto'),SCOL['Em aberto'],'col:aberto','2ª prioridade'),node('2. Primeiro contato','D1 às 08:30 · Msg 1 · ligação se acima de R$ 500'+pzL('primeiro'),q('primeiro'),SCOL['Em aberto'],'col:primeiro'),node('3. Em negociação','Respondeu, ainda não agendou · Msg 5 a 8'+pzL('neg'),q('neg'),SCOL['Em negociação'],'col:neg'),node('4. Agendado','Confirmação automática'+pzL('agend'),q('agend'),SCOL['Agendado'],'col:agend'),node('Convertido ativo','Compareceu e pagou',q('conv'),SCOL['Convertido ativo'],'col:conv')],5],
+   ['Sem retorno · D3 a D8',[node('Nova tentativa · D3','11:30 · Msg 2'+pzL('nova'),q('nova'),SCOL['Sem retorno'],'col:nova'),node('Desconto · D4','10% ou 5% · 16:00 · Msg 3'+pzL('desc'),q('desc'),SCOL['Sem retorno'],'col:desc'),node('Sem retorno · D7','Encerramento · 16:00 · Msg 4'+pzL('enc'),q('enc'),SCOL['Sem retorno'],'col:enc'),node('Descarte · D8','Sempre com motivo',q('descarte'),SCOL['Descarte'],'col:descarte'),node('Reativação','30 a 60 dias depois do descarte · Msg 11',st('Reativação'),'var(--s3)','step:Reativação')],5],
+   ['Fora da régua',[node('Retorno personalizado','Na data combinada · Msg 9'+pzL('retorno'),q('retorno'),'var(--s3)','col:retorno'),node('Convertido orgânico','Foi à recepção sem contato. Não entrar em contato',q('org'),SCOL['Convertido orgânico'],'col:org')],2]
   ]:[];
   const cc={aberto:q('aberto'),primeiro:q('primeiro'),neg:q('neg'),agend:q('agend'),conv:q('conv'),retorno:q('retorno'),nova:q('nova'),desc:q('desc'),enc:q('enc'),descarte:q('descarte'),reat:st('Reativação'),org:q('org')};
   /* 18/12/2026: acima do prazo por etapa (piscando no mapa) e faixa com o total, cada nome abre a lista */
@@ -2293,11 +2304,11 @@ async function carregar(fresco){const pm=recarregarMgr();
   for(const k of Object.keys(META))delete META[k];Object.assign(META,D.meta);
   troca(SYSTEM,['IA CRM','Sistema','Clinilink']);
   if(D.usuario){USERS.atendente=USERS.gestao=USERS.admin=D.usuario.nome;if(!carregar.feito)S.role=D.usuario.perfil==='admin'?'admin':'gestao'}
-  LEADS=D.leads;protegerLocais();rawRows=LEADS.length;merged=0;ENTRADAS=D.entradas||[];CARDS_SL=D.cardsSemLead||[];for(const c of CARDS_SL)if(!c._card)c._cp=1;FUNIS=(D.funis||[]).slice().sort((a,b)=>(a.dim==='orcamento'?0:1)-(b.dim==='orcamento'?0:1));
+  LEADS=D.leads;protegerLocais();rawRows=LEADS.length;merged=0;ENTRADAS=D.entradas||[];CARDS_SL=D.cardsSemLead||[];TETO_SR=D.tetoSemRetorno||null;for(const c of CARDS_SL)if(!c._card)c._cp=1;FUNIS=(D.funis||[]).slice().sort((a,b)=>(a.dim==='orcamento'?0:1)-(b.dim==='orcamento'?0:1));
   if(!carregar.feito){S.team=new Set(TEAM);S.ex.m=HOJE0[1]}else for(const t of TEAM)if(!S.team.has(t))S.team.add(t);
   await pm;carregar.feito=true;CARREGADO_EM=new Date();
 }
-let CARREGADO_EM=null;let CARDS_SL=[];let FUNIS=[];
+let CARREGADO_EM=null;let CARDS_SL=[];let FUNIS=[];let TETO_SR=null;
 const normNome=t=>String(t||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().replace(/\s+/g,' ').trim();
 function meuLead(l){const a=normNome(l.resp),b=normNome(USERS.atendente);if(!a||!b)return false;return a===b||a.startsWith(b+' ')||b.startsWith(a+' ')}let ENTRADAS=[];
 renderTopbar();
