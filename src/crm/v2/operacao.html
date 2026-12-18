@@ -148,7 +148,18 @@ body.crm #app{display:block}
 /* 18/12/2026: cartões do topo da Visão geral aquisição com número grande (escala pela largura do cartão), ícone, selo de variação e mini gráfico */
 .aqt{container-type:inline-size;position:relative;overflow:hidden;border:1px solid var(--line);border-radius:18px;padding:18px 18px 16px;background:radial-gradient(130% 80% at 100% 0%,color-mix(in srgb,var(--tc) 12%,transparent),transparent 62%),var(--panel);display:grid;grid-template-rows:auto 1fr auto auto;gap:10px;min-height:200px}
 .aqt .th{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
-.aqt .l{font-size:14px;font-weight:700;color:var(--mut);padding-top:8px}
+.aqt .l{font-size:14px;font-weight:700;color:var(--mut);padding-top:2px}.aqt .d{font-size:12px;color:var(--mut);margin-top:3px;line-height:1.35;opacity:.9}
+.aqhero .ex{font-size:13px;color:var(--mut);margin:-2px 0 6px}
+/* 18/12/2026: "O que a Amanda fez": como cada conversa terminou (barra 100% + cartões) e como ela trabalhou */
+.amf-bar{display:flex;height:22px;border-radius:10px;overflow:hidden;gap:2px;margin:4px 0 14px}.amf-bar i{display:block;height:100%;min-width:3px}
+.amf{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.amf .it{border:1px solid var(--line);border-top:3px solid var(--c);border-radius:14px;padding:12px 14px;background:var(--panel2)}
+.amf .it .v{font-size:30px;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1.1;color:var(--ink)}
+.amf .it .v small{font-size:13px;color:var(--mut);font-weight:700;margin-left:6px;letter-spacing:0}
+.amf .it b{display:block;font-size:13.5px;margin-top:2px}.amf .it p{margin:3px 0 0;font-size:12px;color:var(--mut);line-height:1.4}
+.amf-nota{font-size:12.5px;color:var(--mut);margin:10px 0 0}.amf-nota b{color:var(--ink)}
+.amh{font-size:13px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin:20px 0 10px}
+.aqtools{flex-wrap:wrap;justify-content:flex-end}.aqsec .aqpos{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
 .aqt .aic{flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;color:var(--tc);background:color-mix(in srgb,var(--tc) 14%,transparent)}
 .aqt .aic svg{width:21px;height:21px}
 .aqt .v{align-self:center;font-size:clamp(42px,26cqi,76px);font-weight:800;letter-spacing:-.05em;line-height:1;font-variant-numeric:tabular-nums;color:var(--ink);white-space:nowrap}
@@ -2196,7 +2207,9 @@ const ico=(k,s=18)=>`<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 
 
 /* ---------- estado ---------- */
 const S={view:'home',per:'7',hp:'7',csub:'usuarios',crm:{},ready:false,adSort:'ag',sub:'visao',cf:'all',ft:'geral',fp:'hoje',fmo:null,cmo:null,sim:[],iaTxt:'',iaSaved:true};
-const PER=[['hoje','Hoje'],['7','7 dias'],['30','30 dias']];
+/* 18/12/2026: período da Visão geral aquisição por dia do calendário (Hoje = desde 00:00, não as últimas 24 h), com Este mês e De/Até
+   (até 30 dias para trás, o limite do BI). A chave do período vira a mesma do cache RD: 'hoje' | '7' | '30' | 'mes' | 'c:AAAA-MM-DD:AAAA-MM-DD'. */
+const PER=[['hoje','Hoje'],['7','7 dias'],['30','30 dias'],['mes','Este mês'],['c','Período']];
 /* Gestão de Tráfego fora do menu por enquanto (pedido de 15/12/2026); o link direto #trafego continua abrindo. Para voltar: GT_NO_MENU=true */
 const GT_NO_MENU=false;
 const NAVI=[['home','Minha operação geral','home'],['canais','Aquisição de clientes','can'],['trafego','Gestão de Tráfego','gt'],['crm','CRM interno','crm'],['config','Configurações','cog']].filter(x=>x[0]!=='trafego'||GT_NO_MENU);
@@ -2212,6 +2225,13 @@ const RD={},RG={},RDET={};
 const ymdL=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const somaD=n=>{const d=new Date();d.setDate(d.getDate()+n);return d};
 function janelaPer(per){const n=per==='hoje'?0:per==='7'?6:29;return[ymdL(somaD(-n)),ymdL(new Date())]}
+/** De/Até (dias do calendário) de qualquer chave de período: hoje, 7, 30, mes ou c:AAAA-MM-DD:AAAA-MM-DD */
+function janelaK(per){const cu=/^c:(\d{4}-\d{2}-\d{2}):(\d{4}-\d{2}-\d{2})$/.exec(per);if(cu)return[cu[1],cu[2]];if(per==='mes'){const h=new Date();return[ymdL(new Date(h.getFullYear(),h.getMonth(),1)),ymdL(h)]}return janelaPer(per)}
+const diasK=per=>{const[a,b]=janelaK(per);return Math.round((Date.parse(b+'T12:00:00Z')-Date.parse(a+'T12:00:00Z'))/864e5)+1};
+function akey(){return S.per==='c'?'c:'+S.ade+':'+S.aate:S.per}
+function aSalvar(){try{localStorage.setItem('clx-aq-per',JSON.stringify({p:S.per,de:S.ade,ate:S.aate}))}catch(_){}}
+try{const x=JSON.parse(localStorage.getItem('clx-aq-per')||'null');if(x&&PER.some(p=>p[0]===x.p)){S.per=x.p;S.ade=x.de;S.aate=x.ate}}catch(_){}
+if(S.per==='c'&&!(S.ade&&S.aate&&S.ade>=ymdL(somaD(-30))&&S.ade<=S.aate))S.per='7';
 /* Período da Minha operação geral (enxugamento v4, 17/12/2026): Hoje, 7 dias, 30 dias ou De/Até dentro dos últimos 30 dias, lembrado neste
    navegador. O De/Até vira a chave 'c:AAAA-MM-DD:AAAA-MM-DD' (BI com ?de&ate, funil com desde/ate e o CRM pelo mesmo código). */
 const PCUST=/^c:(\d{4}-\d{2}-\d{2}):(\d{4}-\d{2}-\d{2})$/;
@@ -2228,8 +2248,9 @@ const jget=(u,n=2)=>fetch(u,{credentials:'same-origin',cache:'no-store'}).catch(
 function carregarRecep(per,forcar,nIdade){const E=RD[per];if(E&&E.busca)return;if(!forcar&&E&&(E.ok||E.carregando||(E.erro&&Date.now()-E.t<15000)))return;
   const tent=E&&!E.ok?(E.tent||0):0,desde=E&&!E.ok&&E.desde||Date.now();
   if(E&&E.ok)E.busca=true;else RD[per]={carregando:true,busca:true,tent,desde};
-  const cu=PCUST.exec(per),[de,ate]=cu?[cu[1],cu[2]]:janelaPer(per);
-  Promise.all([jget('/painel/receptivo/bi/dados.json?'+(cu?'de='+de+'&ate='+ate:'periodo='+BIPER[per])),jget('/painel/receptivo/funil/geral.json?desde='+de+'&ate='+ate)])
+  /* 18/12/2026: sempre por dia do calendário (de/ate), também Hoje/7/30: Hoje é desde 00:00 e compara com ontem até a mesma hora */
+  const[de,ate]=janelaK(per);
+  Promise.all([jget('/painel/receptivo/bi/dados.json?de='+de+'&ate='+ate),jget('/painel/receptivo/funil/geral.json?desde='+de+'&ate='+ate)])
    .then(([bi,geral])=>{RD[per]={ok:true,bi,geral,em:new Date()};paint();
      if(bi.__idade>90&&(nIdade||0)<4)setTimeout(()=>carregarRecep(per,true,(nIdade||0)+1),12000)})
    .catch(e=>{const V=RD[per];
@@ -2256,7 +2277,7 @@ window.CLX_ROTA=r=>{S.crmRota=r;if(S.view==='crm')try{history.replaceState(null,
 fetch('/painel/eu',{credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(u=>{if(!u)return;S.nome=u.nome;S.admin=!!(u.master||u.perfil==='admin');if(S.view==='config'){renderNav();paint()}const w=$('.who');if(w){const pf={admin:'Administrador',gestao:'Gestão',atendente:'Atendente',leitura:'Somente leitura'}[u.perfil]||'';w.title=u.nome+(pf?' · '+pf:'')+' · Clinex';w.innerHTML='<span class="who-av" aria-hidden="true">'+esc(iniciais(u.nome))+'</span><span class="who-t"><b>'+esc(u.nome)+'</b>'+esc(pf)+' · Clinex</span>'}}).catch(()=>{});
 const src=$('#crm-src').textContent.replace(/@@\/script/g,'</script');
 crm.srcdoc=src;
-function ask(){if(!crm.contentWindow)return;[...new Set(['7',S.per,hkey()])].forEach(per=>crm.contentWindow.postMessage({clinex:'getMetrics',per},'*'))}
+function ask(){if(!crm.contentWindow)return;[...new Set(['7',hkey()])].forEach(per=>crm.contentWindow.postMessage({clinex:'getMetrics',per},'*'))}
 function sendTheme(){if(crm.contentWindow&&document.documentElement.dataset.theme)crm.contentWindow.postMessage({clinex:'theme',dark:isDark()},'*')}
 window.addEventListener('message',e=>{const d=e.data||{};
   if(d.clinex==='ready'){S.ready=true;sendTheme();ask()}
@@ -2325,8 +2346,11 @@ const K=(l,v,s)=>`<div class="k"><div class="l">${l}</div><div class="v">${v}</d
 const head=(t,s)=>`<div class="top"><div style="display:flex;gap:12px;align-items:center"><button class="ibtn burger" data-burger aria-label="Abrir menu">${ico('menu')}</button><div><h1>${t}</h1><p class="sub">${s}</p></div></div>
  <div class="tools"><div class="seg" role="group" aria-label="Período">${PER.map(([k,t])=>`<button data-per="${k}" class="${S.per===k?'on':''}">${t}</button>`).join('')}</div></div></div>`;
 const esc=t=>String(t).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
-const plab=()=>S.per==='hoje'?'hoje':S.per==='7'?'nos últimos 7 dias':'nos últimos 30 dias';
-const vs=()=>S.per==='hoje'?'vs. ontem':'vs. período anterior';
+const plab=()=>S.per==='hoje'?'hoje':S.per==='7'?'nos últimos 7 dias':S.per==='30'?'nos últimos 30 dias':S.per==='mes'?'neste mês':S.ade===S.aate?'em '+dmL(S.ade):'de '+dmL(S.ade)+' a '+dmL(S.aate);
+const vs=()=>{if(S.per==='hoje')return'vs. ontem até esta hora';const n=diasK(akey());return n===1?'vs. o dia anterior':'vs. os '+n+' dias anteriores'};
+/* seletor de período da Visão geral aquisição (no lugar do Hoje/7/30 do head) */
+const aqTools=()=>{const[de,ate]=janelaK(akey()),mn=ymdL(somaD(-30)),mxd=ymdL(new Date());
+  return`<div class="tools hper aqtools"><div class="seg" role="group" aria-label="Período">${PER.map(([k,t])=>`<button type="button" data-per="${k}" class="${S.per===k?'on':''}" aria-pressed="${S.per===k}">${t}</button>`).join('')}</div>${S.per==='c'?`<label>De <input id="ade" type="date" min="${mn}" max="${mxd}" value="${de}"></label><label>Até <input id="aate" type="date" min="${mn}" max="${mxd}" value="${ate}"></label><button class="btn" data-aupd type="button">Aplicar</button>`:''}</div>`};
 
 /* Tela inicial (pedido do usuário em 09/12/2026): só os últimos 7 dias e abrir na hora. Mostra os últimos números já vistos neste
    navegador (guardados ao renderizar, até 24 h) com a marca "atualizando" e troca pelos de agora quando chegam; na primeira vez, um
@@ -2403,32 +2427,44 @@ const AQI={
  msg:'<path d="M21 11.5a8.4 8.4 0 0 1-12.3 7.4L3 21l2-5.4A8.4 8.4 0 1 1 21 11.5z"/>',
  ads:'<path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>',
  cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M9 15.5l2 2 4-4"/>'};
-const aqT=([l,v,s,ic,col,viz])=>`<div class="aqt" style="--tc:${col}"><div class="th"><span class="l">${l}</span><span class="aic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${AQI[ic]}</svg></span></div><div class="v">${String(v).replace(/%$/,'<small>%</small>')}</div><div class="viz">${viz||''}</div><div class="s">${s}</div></div>`;
+const aqT=([l,v,s,ic,col,viz,dsc])=>`<div class="aqt" style="--tc:${col}"><div class="th"><div><div class="l">${l}</div>${dsc?`<div class="d">${dsc}</div>`:''}</div><span class="aic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${AQI[ic]}</svg></span></div><div class="v">${String(v).replace(/%$/,'<small>%</small>')}</div><div class="viz">${viz||''}</div><div class="s">${s}</div></div>`;
 const aqMt=(p,cap)=>`<div class="cap">${cap}</div><div class="mt" role="img" aria-label="${fP(p)}"><i style="width:${Math.max(0,Math.min(100,p||0))}%"></i></div>`;
 function viewVisao(){
-  const topo=`<div class="crumb">Aquisição de clientes <span>/</span> <b>Visão geral aquisição</b></div>`+head('Visão geral aquisição',`Tudo o que chega pelo WhatsApp e pelos anúncios, e o que a Amanda faz com isso ${plab()}.`);
-  const D=aq(S.per);if(!D)return topo+carregandoRecep(RD[S.per]);
+  const topo=`<div class="crumb">Aquisição de clientes <span>/</span> <b>Visão geral aquisição</b></div>`+head('Visão geral aquisição',`Tudo o que chega pelo WhatsApp e pelos anúncios, e o que a Amanda faz com isso ${plab()}.`).replace(/<div class="tools">[\s\S]*$/,aqTools()+'</div>');
+  const K_=akey();const D=aq(K_);if(!D)return topo+carregandoRecep(RD[K_]);
   const c=D.c,R=D.R,B=D.B,G=D.G;const tot=D.ch.reduce((t,x)=>t+x.conv,0)||1;
   const rank=[...D.ads].sort((a,b)=>S.adSort==='cpa'?(b.tx-a.tx)||(b.ag-a.ag):(b.ag-a.ag)||(b.tx-a.tx));
   const hs=D.horas.reduce((t,v)=>t+v,0)||1;const fora=D.horas.reduce((t,v,h)=>t+(h<7||h>=17?v:0),0);
   const dur=(B.kpis.atual.duracaoMin||0).toLocaleString('pt-BR',{maximumFractionDigits:1});
   const stN=n=>(B.status.find(x=>x.nome===n)||{n:0}).n;
-  const hero=`<div class="card aqhero"><div class="bt">Agendamentos pela Amanda</div><div class="aqbig">${fInt(c.ag)}</div><div class="sub">${R.prev.ag!=null?dv(c.ag,R.prev.ag)+' '+vs()+' · ':''}${plab()}</div>${cvs(78,el=>lineC(el,D.spark))}<p class="sub" style="margin:8px 0 0"><b>${fP(c.taxa)}</b> das ${fInt(c.conv)} conversas viraram agendamento. Dos anúncios, <b>${fInt(G.total.pagaram)}</b> já pagaram na clínica: <b>${fBRL(G.total.receita)}</b>.</p></div>`;
+  /* 18/12/2026: o topo diz com todas as letras o que a Amanda fez (pedido do usuário: "deixar mais claro o que a Amanda fez") */
+  const hero=`<div class="card aqhero"><div class="bt">Agendamentos pela Amanda</div><div class="aqbig">${fInt(c.ag)}</div><p class="ex">consultas e exames que a própria Amanda marcou no WhatsApp, com a confirmação enviada ao paciente</p><div class="sub">${R.prev.ag!=null?dv(c.ag,R.prev.ag)+' '+vs()+' · ':''}${plab()}</div>${cvs(78,el=>lineC(el,D.spark))}<p class="sub" style="margin:8px 0 0"><b>${fP(c.taxa)}</b> das ${fInt(c.conv)} conversas que ela atendeu terminaram em agendamento. Dos pacientes que vieram de anúncio, <b>${fInt(G.total.pagaram)}</b> já pagaram na clínica: <b>${fBRL(G.total.receita)}</b>.</p></div>`;
   /* Enxugamento v4 (17/12/2026): topo só com agendamentos (destaque), leads, anúncios e taxa. Saíram "Custo por agendamento" e os dois de equipe. */
   /* 18/12/2026: mesmos números de antes, só maiores e com apoio visual (leads por dia, fatia dos anúncios, taxa) */
   const sc=(B.serie||[]).map(x=>x.conversas||0),sl=(B.serie||[]).map(x=>x.rotulo);
   const dCv=R.prev.conv!=null?dv(c.conv,R.prev.conv):'',dTx=R.txP!=null?dv(c.taxa,R.txP,1):'',pAds=D.pago/tot*100;
-  const tiles=[['Leads no WhatsApp',fInt(c.conv),dCv?dCv+' '+vs():'conversas iniciadas','msg','var(--wa)',sc.length>2?`<div class="cap">${S.per==='hoje'?'leads por hora':'leads por dia'}</div>`+cvs(28,el=>lineC(el,sc,{cor:'--wa',un:'leads',lab:sl,bw:2})):''],
-   ['Vieram de anúncios',fInt(D.pago),'Facebook e Instagram','ads','var(--orc)',aqMt(pAds,`<b>${fP(pAds)}</b> do total de leads`)],
-   ['Taxa de agendamento',fP(c.taxa),dTx?dTx+' '+vs():'conversas que viraram agendamento','cal','var(--agd)',aqMt(c.taxa,`das ${fInt(c.conv)} conversas viraram agendamento`)]];
-  const pos=[['Resolveu sozinha',fInt(stN('agendada')+stN('finalizada')),fInt(stN('agendada'))+' agendaram e '+fInt(stN('finalizada'))+' terminaram sem precisar da equipe'],['Tempo de resposta',B.ia&&B.ia.msP50?(B.ia.msP50/1000).toLocaleString('pt-BR',{maximumFractionDigits:1})+' s':'—','metade das respostas sai em até esse tempo, 24h por dia · cada conversa dura em média '+dur+' min'],['Atendeu fora do horário',fP(fora/hs*100),fInt(fora)+' conversas antes das 7h ou depois das 17h, sem custo extra de equipe']];
+  const tiles=[['Leads no WhatsApp',fInt(c.conv),dCv?dCv+' '+vs():'conversas iniciadas','msg','var(--wa)',sc.length>2?`<div class="cap">${sl.length&&/h$/.test(sl[0])?'leads por hora':'leads por dia'}</div>`+cvs(28,el=>lineC(el,sc,{cor:'--wa',un:'leads',lab:sl,bw:2})):'','conversas que chegaram; a Amanda atendeu todas'],
+   ['Vieram de anúncios',fInt(D.pago),'Facebook e Instagram','ads','var(--orc)',aqMt(pAds,`<b>${fP(pAds)}</b> do total de leads`),'conversas que começaram num anúncio'],
+   ['Taxa de agendamento',fP(c.taxa),dTx?dTx+' '+vs():'conversas que viraram agendamento','cal','var(--agd)',aqMt(c.taxa,`das ${fInt(c.conv)} conversas, a Amanda agendou ${fInt(c.ag)}`),'das conversas, quantas a Amanda agendou']];
+  /* 18/12/2026: como TODAS as conversas terminaram (situação final de cada uma, soma = conversas atendidas) e como ela trabalhou.
+     "Passadas para a equipe" da tela inicial conta toda conversa que passou por um atendente em algum momento; aqui a nota fecha a conta. */
+  const STF=[['agendada','Agendou','a Amanda marcou a consulta ou o exame e mandou a confirmação','var(--ok)'],['finalizada','Resolveu sem agendar','tirou a dúvida (preço, preparo, endereço, horário) e encerrou','var(--rec)'],['transferida','Terminou com a equipe','passou para um atendente e a conversa seguiu com ele','var(--warn)'],['emergencia','Urgência','orientou procurar atendimento de urgência','var(--acc)'],['abandonada','Paciente parou de responder','saiu no meio da conversa (2 horas sem responder)','var(--mut)'],['andamento','Em andamento','ainda conversando agora','var(--orc)']].map(([k,l,t,cor])=>({k,l,t,cor,n:stN(k)})).filter(x=>x.n>0);
+  const stT=STF.reduce((t,x)=>t+x.n,0)||1,eqT=B.kpis.atual.transferencias||0,eqX=Math.max(0,eqT-stN('transferida')-stN('emergencia'));
+  const FER=((B.ia&&B.ia.ferramentas)||[]).reduce((o,f)=>{o[f.nome]=Math.max(0,(f.n||0)-(f.erros||0));return o},{});
+  const ferL=[[FER.buscar_servico,'buscas de exame ou consulta'],[FER.ver_horarios,'vezes mostrou horários livres'],[FER.ler_pedido_medico,'pedidos médicos lidos por foto'],[FER.buscar_paciente,'pacientes localizados no cadastro']].filter(x=>x[0]>0);
+  const fez=`<p class="sub" style="margin:0 0 4px">Ela atende todas as conversas do WhatsApp, 24 horas por dia. Das <b>${fInt(stT)}</b> conversas ${plab()}, cada uma terminou assim:</p>
+   <div class="amf-bar" role="img" aria-label="Como as conversas terminaram">${STF.map(x=>`<i style="width:${x.n/stT*100}%;background:${x.cor}" title="${x.l}: ${fInt(x.n)} (${fP(x.n/stT*100)})"></i>`).join('')}</div>
+   <div class="amf">${STF.map(x=>`<div class="it" style="--c:${x.cor}"><div class="v">${fInt(x.n)}<small>${fP(x.n/stT*100)}</small></div><b>${x.l}</b><p>${x.t}</p></div>`).join('')}</div>
+   ${eqT?`<p class="amf-nota">Passaram por um atendente em algum momento: <b>${fInt(eqT)}</b> conversas (o "Passadas para a equipe" da tela inicial) = ${fInt(stN('transferida'))} que terminaram com a equipe${eqX?` + ${fInt(eqX)} que a Amanda agendou${stN('emergencia')?' ou tratou como urgência':''} e também passaram por um atendente`:''}.</p>`:''}
+   <div class="amh">Como ela trabalhou</div>`;
+  const pos=[['Tempo de resposta',B.ia&&B.ia.msP50?(B.ia.msP50/1000).toLocaleString('pt-BR',{maximumFractionDigits:1})+' s':'—','metade das respostas sai em até esse tempo, 24h por dia · cada conversa dura em média '+dur+' min'],['Atendeu fora do horário',fP(fora/hs*100),fInt(fora)+' conversas antes das 7h ou depois das 17h, sem custo extra de equipe']].concat(ferL.length?[['Trabalho no sistema',fInt(ferL.reduce((t,x)=>t+x[0],0)),'consultas que ela fez no Clinilink: '+ferL.map(x=>fInt(x[0])+' '+x[1]).join(' · ')]]:[]);
   const hmx=Math.max(...D.horas);const pk=D.horas.indexOf(hmx);
   /* Enxugamento v4: 4 blocos (cartões do topo, o que a Amanda faz de positivo, de onde vêm os leads, quando os pacientes chamam).
      Saíram "O que pede sua atenção", anúncios (já no Funil), buscas, buscas sem resposta, funil de conversão e como as conversas
      terminam (já em Conversas). */
   return topo+
   `<div class="aqtop">${hero}<div class="aqtiles">${tiles.map(aqT).join('')}</div></div>
-  <section class="card sec aqsec"><h3>O que a Amanda está fazendo de positivo</h3><div class="aqpos">${pos.map(([l,v,t])=>`<div class="pos"><div class="v">${v}</div><b>${l}</b><div class="n">${t}</div></div>`).join('')}</div></section>
+  <section class="card sec aqsec"><h3>O que a Amanda fez ${plab()}</h3>${fez}<div class="aqpos">${pos.map(([l,v,t])=>`<div class="pos"><div class="v">${v}</div><b>${l}</b><div class="n">${t}</div></div>`).join('')}</div></section>
   <div class="g2">
    <section class="card sec"><h3>De onde vêm os leads</h3><p class="sub" style="margin:0 0 10px">Conversas iniciadas no WhatsApp por origem, e quantas viraram agendamento.</p>
     <div class="tw"><table><thead><tr><th>Origem</th><th>Leads</th><th>%</th><th>Agend.</th><th>Taxa</th></tr></thead><tbody>${D.ch.map(x=>`<tr><td><i class="sw" style="background:${x.c}"></i>${x.n}</td><td>${fInt(x.conv)}</td><td>${fP(x.conv/tot*100)}</td><td>${fInt(x.ag)}</td><td>${fP(x.tx)}</td></tr>`).join('')}</tbody></table></div></section>
@@ -2658,7 +2694,11 @@ document.addEventListener('click',e=>{if(e.target.classList.contains('fmask')){S
   if(d.sub){S.sub=d.sub;try{history.replaceState(null,'','#canais'+(S.sub!=='visao'?'/'+S.sub:''))}catch(_){}$('#side').classList.remove('open');$('#scrim').classList.remove('on');renderNav();paint();window.scrollTo(0,0);return pglFora()}
   if(d.cf){S.cf=d.cf;return paint()}
   if(d.adsort){S.adSort=d.adsort;return paint()}
-  if(d.per){S.per=d.per;if(S.ready)ask();return paint()}
+  if(d.per){S.per=d.per;if(d.per==='c'&&!(S.ade&&S.aate))[S.ade,S.aate]=janelaPer('7');aSalvar();return paint()}
+  if(d.aupd!==undefined){const de=$('#ade'),at=$('#aate'),mn=ymdL(somaD(-30)),mx=ymdL(new Date());
+    if(!de||!at||!de.value||!at.value)return toast('Escolha as duas datas');if(de.value>at.value)return toast('A data De vem depois da data Até');
+    if(de.value<mn||at.value>mx)return toast('Escolha datas dentro dos últimos 30 dias');
+    S.per='c';S.ade=de.value;S.aate=at.value;aSalvar();paint();return toast('Período aplicado')}
   if(d.csub){if(d.csub==='crmcfg')return abrirCfgCrm();S.csub=d.csub;return go('config')}
   if(d.hp){S.hp=d.hp;if(d.hp==='c'&&!(S.hde&&S.hate))[S.hde,S.hate]=janelaPer('7');hSalvar();if(S.ready)ask();return paint()}
   if(d.hupd!==undefined){const de=$('#hde'),at=$('#hate'),mn=ymdL(somaD(-30)),mx=ymdL(new Date());
