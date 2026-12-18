@@ -483,7 +483,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--panel2)}tr.sel td{bac
 /* gráficos */
 .ctip{position:absolute;z-index:6;pointer-events:none;width:270px;padding:12px 14px;border-radius:14px;background:var(--raise);border:1px solid var(--line);box-shadow:0 14px 34px rgba(10,10,30,.16);font-size:12.5px;color:var(--ink);line-height:1.35}
 .ctip .h{display:flex;justify-content:space-between;gap:10px;font-weight:700;font-size:13.5px;margin-bottom:8px}.ctip .h span{color:var(--mut);font-weight:600}
-.ctip .r{display:flex;justify-content:space-between;gap:12px;padding:2px 0}.ctip .r>span{display:inline-flex;align-items:center;gap:7px;color:var(--mut)}.ctip .r b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.ctip .r{display:flex;justify-content:space-between;gap:12px;padding:2px 0}.ctip .r>span{display:inline-flex;align-items:center;gap:7px;color:var(--mut);white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis}.ctip .r b{font-variant-numeric:tabular-nums;white-space:nowrap}
 .ctip i.sw{width:9px;height:9px;border-radius:3px;display:inline-block}.ctip .sep{border-top:1px solid var(--line);margin:7px 0}.ctip .ft{margin-top:8px;color:var(--mut);font-size:11.5px}
 .cleg{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:10px;font-size:13px;color:var(--mut)}.cleg span{display:inline-flex;align-items:center;gap:7px}.cleg i{width:10px;height:10px;border-radius:3px;display:inline-block}.cleg b{color:var(--ink);font-variant-numeric:tabular-nums}
 .fig{position:relative;min-height:230px}.fig.t{min-height:170px}.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
@@ -1054,7 +1054,7 @@ function convChart(cfg){const draw=el=>{
     if(i!==last){last=i;const Q=quem(A).slice(0,3),orc=T.filter(l=>gTipo(l)==='orcamento').length;
       tip.innerHTML=`<div class="h">${esc(cfg.tipL[i])}<span>${T.length?fInt(T.length)+' conv.':'sem conversão'}</span></div>`+(T.length?
         row(cfg.cA,'Ativo · comercial',A)+row(cfg.cO,'Orgânico · recepção',O)+`<div class="sep"></div>`+row('','<b style="color:var(--ink)">Total</b>',T)+
-        `<div class="r"><span>Ticket médio</span><b>${fBRL(sum(T)/T.length)}</b></div><div class="r"><span>Parte ativa</span><b>${fPct(A.length,T.length)} das conversões · ${fPct(sum(A),sum(T))} do R$</b></div>`+
+        `<div class="r"><span>Ticket médio</span><b>${fBRL(sum(T)/T.length)}</b></div><div class="r"><span>Ativo na quantidade</span><b>${fPct(A.length,T.length)}</b></div><div class="r"><span>Ativo no R$</span><b>${fPct(sum(A),sum(T))}</b></div>`+
         (cfg.dims?`<div class="r"><span>Orçamentos · agendamentos</span><b>${fInt(orc)} · ${fInt(T.length-orc)}</b></div>`:'')+
         (Q.length?`<div class="sep"></div><div class="note" style="margin-bottom:3px">Quem converteu os ativos</div>${Q.map(z=>`<div class="r"><span>${esc(z.k)}</span><b>${fInt(z.q)} · ${fBRL(z.v)}</b></div>`).join('')}`:'')+
         `<div class="ft">Clique para ver os pacientes</div>`:'<div class="note">Nenhuma conversão neste '+(cfg.mes?'mês':'dia')+'.</div>');
