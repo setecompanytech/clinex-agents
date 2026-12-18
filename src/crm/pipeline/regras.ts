@@ -44,7 +44,7 @@ export function funisPadrao(agora: Date): Funil[] {
   return [
     {
       id: randomUUID(), nome: 'Orçamentos em aberto', dimensao: 'orcamento', statusPermitidos: ['aberto'], criadoEm, automacoes: [], valorEstrela: [300, 800, 1500, 3000],
-      stages: mkEtapas([['EM ABERTO', '#3F8E86', 1], ['PRIMEIRO CONTATO', '#5F7CFF', 1], ['NOVA TENTATIVA', '#8D93B4', 2], ['DESCONTO', '#A58BFF', 1], ['RETORNO PERSONALIZADO', '#FF6A86'], ['EM NEGOCIAÇÃO', '#FF2D55', 15], ['AGENDADO', '#FF6A3D'], ['CONVERTIDO ATIVO', '#19D38C'], ['CONVERTIDO - ORGANICO', '#3EE6FF'], ['Descarte', '#6C7390'], ['Sem retorno', '#7C849F']]),
+      stages: mkEtapas([['EM ABERTO', '#3F8E86', 1], ['PRIMEIRO CONTATO', '#5F7CFF', 1], ['NOVA TENTATIVA', '#8D93B4', 2], ['DESCONTO', '#A58BFF', 1], ['RETORNO PERSONALIZADO', '#FF6A86'], ['EM NEGOCIAÇÃO', '#FF2D55', 10], ['AGENDADO', '#FF6A3D'], ['CONVERTIDO ATIVO', '#19D38C'], ['CONVERTIDO - ORGANICO', '#3EE6FF'], ['Descarte', '#6C7390'], ['Sem retorno', '#7C849F']]),
     },
     {
       id: randomUUID(), nome: 'No-show', dimensao: 'agendamento', statusPermitidos: ['faltou'], criadoEm, automacoes: [], valorEstrela: [300, 800, 1500, 3000],

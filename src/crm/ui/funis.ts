@@ -93,7 +93,8 @@ function telaPipelines() {
   else if (S.FVstale && !FV.carregando && FV.lista) { FV.carregando = true; fvAtualizar(); }
   var cab = cabecalhoTela('Pipelines', 'Os funis do Clinilink com colunas, histórico e relatórios. O guia de atendimento entra por cima de cada card.', h('div', { class: 'tela-ac' }, FV.lista ? [
     h('select', { class: 'in', 'aria-label': 'Funil', onchange: function (e) { FV.id = e.target.value; gravarLS('crm-fv-id', FV.id); FV.dados = null; FV.mais = {}; FV.REL = null; FV.LOG = null; FV.EXE = null; fvRecarregarCards(); desenhar(true); } },
-      FV.lista.map(function (f) { return h('option', { value: f.id, text: f.nome, selected: f.id === FV.id }); /* sem o total entre parênteses (pedido do usuário 09/12/2026) */ })),
+      /* funil oculto (ex.: Leads WhatsApp) não aparece na lista (enxugamento v4, 17/12/2026), a não ser que seja o aberto agora */
+      FV.lista.filter(function (f) { return !f.oculto || f.id === FV.id; }).map(function (f) { return h('option', { value: f.id, text: f.nome, selected: f.id === FV.id }); /* sem o total entre parênteses (pedido do usuário 09/12/2026) */ })),
     cfBotao(),
     botao('Sincronizar Clinilink', '', function () { fvDialogoSync(); }, 'bolt'),
     botao('Configurar funil', '', function () { fvConfig(); }, 'edit'),
@@ -140,12 +141,14 @@ function fvRegraDatas(D) {
 }
 
 /* ---- kanban */
-/* ordem dos cards dentro de cada coluna. Padrão: o mais recente primeiro, pela data que aparece no card ("desde ...": quando entrou na coluna) */
-var FV_ORDENS = [['recentes', 'Recentes', 'Primeiro quem entrou na coluna por último (a data que aparece no card)'], ['antigos', 'Antigos', 'Primeiro quem está há mais tempo na coluna'], ['valor', 'Valor', 'Do maior para o menor valor; empate pelo mais recente']];
+/* ordem dos cards dentro de cada coluna. Enxugamento v4 (17/12/2026): pela data EM DESTAQUE no card (orçamento, consulta perdida ou entrada),
+   não mais pelo "desde" do rodapé: o time via as datas do orçamento fora de ordem e achava que o Ordenar estava quebrado. Empate: quem entrou
+   na coluna por último. */
+var FV_ORDENS = [['recentes', 'Recentes', 'Data do card (orçamento, consulta perdida ou entrada) mais recente primeiro'], ['antigos', 'Antigos', 'Data do card (orçamento, consulta perdida ou entrada) mais antiga primeiro'], ['valor', 'Valor', 'Do maior para o menor valor; empate pela data do card mais recente']];
 function fvOrdem() { var o = FV.ordem || lerLS('crm-fv-ordem'); return o === 'antigos' || o === 'valor' ? o : 'recentes'; }
 function fvOrdenar(lista) {
-  var o = fvOrdem(), t = function (c) { return Date.parse(c.enteredAt) || 0; };
-  return lista.slice().sort(function (a, b) { return o === 'antigos' ? t(a) - t(b) : o === 'valor' ? (b.valor - a.valor) || (t(b) - t(a)) : t(b) - t(a); });
+  var o = fvOrdem(), t = function (c) { return Date.parse(c.snap && c.snap.criadoEm) || Date.parse(c.enteredAt) || 0; }, e = function (c) { return Date.parse(c.enteredAt) || 0; };
+  return lista.slice().sort(function (a, b) { return (o === 'antigos' ? t(a) - t(b) : o === 'valor' ? (b.valor - a.valor) || (t(b) - t(a)) : t(b) - t(a)) || (e(b) - e(a)); });
 }
 function fvCardsDaEtapa(id) {
   var e = FV.f.estrelas;

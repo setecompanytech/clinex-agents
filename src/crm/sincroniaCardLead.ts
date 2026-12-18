@@ -2,7 +2,7 @@ import type { Estado } from './banco.js';
 import { acompanharCard, acompanharCardTrabalho, aplicar, ultimoMovimentoDoLead, vistaDoLead, type EventoLead, type Lead } from './motor.js';
 import { etapaDoItem, itemDaEtapa } from './conferencia.js';
 import type { Status } from './modelo.js';
-import { classeDaEtapa, etapaDe, moverCard } from './pipeline/regras.js';
+import { classeDaEtapa, etapaDe, moverCard, valorExibido } from './pipeline/regras.js';
 import type { Atribuicao, Etapa, Funil } from './pipeline/tipos.js';
 import { chaveFone } from './whatsapp.js';
 
@@ -66,6 +66,30 @@ export function primeiroResponsavel(l: Lead, a?: Atribuicao): string | null {
 const quandoDoLead = (l: Lead) => l.eventos.reduce((m, e) => (MUDANCAS.has(e.tipo) ? Math.max(m, Date.parse(e.quando) || 0) : m), 0);
 /** Um card que nunca saiu da entrada não conta como "movido": o horário dele é só o da ingestão. */
 const quandoDoCard = (a: Atribuicao) => (a.historico.length > 1 ? Date.parse(a.enteredAt) || 0 : 0);
+
+/**
+ * Valor do lead = valor do card (enxugamento v4, 17/12/2026: "adicionar um jeito de editar o valor do lead" e o número igual em todas as telas).
+ * O Kanban mostra o valor negociado do card (senão o do Clinilink); a V2 e o Painel geral usam o valor do lead. Editar um passa a editar o outro.
+ * Igual ao do Clinilink = sem valor negociado (o card volta a seguir o orçamento).
+ */
+export function valorDoLeadNoCard(estado: Estado, l: Lead, por: string | undefined, agora: Date): void {
+  if (!l.cardId) return;
+  const P = estado.pipelines;
+  const a = P.atribuicoes.find((x) => x.cardId === l.cardId);
+  if (!a) return;
+  const x = P.extras[l.cardId] ?? {};
+  const v = l.valor === a.ultimoSnapshot.valor ? undefined : l.valor;
+  if (v === x.valorNegociado) return;
+  x.valorNegociado = v; x.valorNegociadoPor = v === undefined ? undefined : por; x.valorNegociadoEm = v === undefined ? undefined : agora.toISOString();
+  P.extras[l.cardId] = x;
+}
+/** O outro sentido: o valor negociado do card (aba do card no Kanban) vira o valor do lead dele. */
+export function valorDoCardNoLead(estado: Estado, cardId: string, por: string | undefined, agora: Date): void {
+  const a = estado.pipelines.atribuicoes.find((y) => y.cardId === cardId), l = estado.leads.find((y) => y.cardId === cardId);
+  if (!a || !l) return;
+  const nv = valorExibido(a, estado.pipelines.extras[cardId]);
+  if (l.valor !== nv) aplicar(l, { tipo: 'editar', campos: { valor: nv }, atendente: por }, agora);
+}
 
 export function alinharCardsELeads(estado: Estado, agora: Date): { leads: number; cards: number } {
   let leads = 0, cards = 0;

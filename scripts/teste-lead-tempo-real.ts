@@ -11,7 +11,7 @@ import { aplicar, automatizar, type Acao } from '../src/crm/motor.js';
 import { funilDestino, ingerir } from '../src/crm/pipeline/ingestao.js';
 import { funisPadrao } from '../src/crm/pipeline/regras.js';
 import type { CardSnap } from '../src/crm/pipeline/tipos.js';
-import { alinharCardsELeads, atribuirResponsaveis } from '../src/crm/sincroniaCardLead.js';
+import { alinharCardsELeads, atribuirResponsaveis, valorDoCardNoLead, valorDoLeadNoCard } from '../src/crm/sincroniaCardLead.js';
 import { dadosV2, umLeadV2 } from '../src/crm/v2/dados.js';
 
 const T0 = new Date('2026-12-10T12:00:00Z'), AGORA = new Date('2026-12-15T15:00:00-03:00');
@@ -27,7 +27,8 @@ function cenario() {
 /** o mesmo que POST /leads/:id/acao faz antes de responder */
 function acao(e: Estado, id: string, a: Acao) {
   const l = e.leads.find((x) => x.id === id)!;
-  aplicar(l, a, AGORA); automatizar(l, AGORA); atribuirResponsaveis(e); alinharCardsELeads(e, AGORA);
+  aplicar(l, a, AGORA); if (a.tipo === 'editar' && a.campos?.valor !== undefined) valorDoLeadNoCard(e, l, a.atendente, AGORA);
+  automatizar(l, AGORA); atribuirResponsaveis(e); alinharCardsELeads(e, AGORA);
   return umLeadV2(e, l, AGORA);
 }
 let ok = 0;
@@ -56,5 +57,23 @@ teste('Descarte e Convertido orgânico também chegam na hora', () => {
   assert.equal(d.stage, 'Descarte'); assert.ok(d.discardDay !== null);
   const o = acao(c.e, c.lead(2).id, { tipo: 'recepcao', atendente: 'Vanuza' } as Acao);
   assert.equal(o.stage, 'Convertido orgânico'); assert.equal(o.convType, 'organico'); assert.match(o._c?.col ?? '', /org/i, `card na coluna ${o._c?.col}`);
+});
+teste('valor editado no lead vale no card do Kanban (e voltar ao do Clinilink limpa o negociado)', () => {
+  const c = cenario();
+  const v = acao(c.e, c.lead().id, { tipo: 'editar', campos: { valor: 450 }, atendente: 'Vanuza' } as Acao);
+  assert.equal(v.value, 450); assert.equal(v._c?.v, 450, 'o card mostra o mesmo valor');
+  assert.equal(c.e.pipelines.extras[c.lead().cardId!]?.valorNegociado, 450); assert.equal(c.e.pipelines.extras[c.lead().cardId!]?.valorNegociadoPor, 'Vanuza');
+  const z = acao(c.e, c.lead().id, { tipo: 'editar', campos: { valor: 0 }, atendente: 'Vanuza' } as Acao);
+  assert.equal(z._c?.v, 0, 'zero vale');
+  const o = acao(c.e, c.lead().id, { tipo: 'editar', campos: { valor: 100 }, atendente: 'Vanuza' } as Acao);
+  assert.equal(o._c?.v, 100); assert.equal(c.e.pipelines.extras[c.lead().cardId!]?.valorNegociado, undefined, 'igual ao do Clinilink: sem negociado');
+  assert.equal(c.lead(2).valor, 200, 'o outro lead não mexe');
+});
+teste('valor negociado no card vira o valor do lead', () => {
+  const c = cenario(); const id = c.lead().cardId!;
+  c.e.pipelines.extras[id] = { valorNegociado: 777 };
+  valorDoCardNoLead(c.e, id, 'Karla', AGORA);
+  assert.equal(c.lead().valor, 777); assert.match(c.lead().eventos.at(-1)?.texto ?? '', /valor/);
+  const v = umLeadV2(c.e, c.lead(), AGORA); assert.equal(v.value, v._c?.v);
 });
 console.log(`\n${ok} testes ok`);

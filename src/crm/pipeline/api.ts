@@ -12,7 +12,7 @@ import { reescritaPermitida } from '../persistencia.js';
 import { leadsDosOrcamentos } from '../leadsOrcamento.js';
 import { tirarOrcamentosDeHoje } from '../orcamentosDeHoje.js';
 import { leadsDosNoShow } from '../leadsNoShow.js';
-import { alinharCardsELeads, atribuirResponsaveis } from '../sincroniaCardLead.js';
+import { alinharCardsELeads, atribuirResponsaveis, valorDoCardNoLead } from '../sincroniaCardLead.js';
 import { aplicar, hojeDe, type Lead } from '../motor.js';
 import { etapaDe } from './regras.js';
 import { itemDaEtapa } from '../conferencia.js';
@@ -306,7 +306,10 @@ pipelines.put('/extras/:cardId', (req, res) => {
       try { aplicar(l, { tipo: 'retorno', data: b.proximoContato, atendente: por }, new Date()); } catch { /* data fora das regras do guia: fica só no card */ }
     }
   }
-  P().extras[id] = x; salvar(); res.json(x);
+  P().extras[id] = x;
+  // o lead do card passa a ter o mesmo valor (V2, Painel geral e listas usam o do lead): um valor só em todas as telas (enxugamento v4)
+  if (b.valorNegociado !== undefined) valorDoCardNoLead(estado, id, por, new Date());
+  salvar(); res.json(x);
 });
 
 pipelines.post('/followups/:cardId', (req, res) => {

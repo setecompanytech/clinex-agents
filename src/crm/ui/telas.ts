@@ -62,7 +62,7 @@ function boasVindas() {
 
 /* ------------------------------------------------------------------ FUNIL (kanban) */
 var COLUNAS = [
-  { id: 'aberto', r: 'Em aberto', lim: 'limite 1 dia' }, { id: 'sem_retorno', r: 'Sem retorno', lim: 'limite 10 dias' }, { id: 'negociacao', r: 'Em negociação', lim: 'limite 15 dias' },
+  { id: 'aberto', r: 'Em aberto', lim: 'limite 1 dia' }, { id: 'sem_retorno', r: 'Sem retorno', lim: 'limite 6 dias' }, { id: 'negociacao', r: 'Em negociação', lim: 'limite 10 dias' },
   { id: 'agendado', r: 'Agendado', lim: 'confirmação automática' }, { id: 'convertido_ativo', r: 'Convertido ativo', lim: 'compareceu e pagou' }
 ];
 function cartaoLead(l) {

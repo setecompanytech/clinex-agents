@@ -4,7 +4,7 @@ import { atualizarLeadsDoBanco, bancoFora, estado, idadeDosLeads, infoArmazename
 import { diagnosticarSupabase } from '../lib/supabase.js';
 import { exigirAdmin } from '../lib/painel-auth.js';
 import { erroDoBanco, TABELAS_CRM } from './persistencia.js';
-import { alinharCardsELeads, atribuirResponsaveis } from './sincroniaCardLead.js';
+import { alinharCardsELeads, atribuirResponsaveis, valorDoLeadNoCard } from './sincroniaCardLead.js';
 import { aplicar, automatizar, criarLead, hojeDe, RegraError, resumo, soDigitos, tarefasDoDia, vistaDoLead, type Acao, type Lead, type NovoLead } from './motor.js';
 import { gerarExemplos } from './exemplos.js';
 import { leadsDosOrcamentos } from './leadsOrcamento.js';
@@ -367,6 +367,7 @@ router.post('/leads/:id/acao', (req, res) => {
   const acao = req.body as Acao;
   if (!acao || typeof acao.tipo !== 'string') return res.status(400).json({ erro: 'dados', mensagem: 'Ação inválida.' });
   aplicar(l, acao, agora);
+  if (acao.tipo === 'editar' && acao.campos?.valor !== undefined) valorDoLeadNoCard(estado, l, acao.atendente, agora); // o card do Kanban mostra o mesmo valor
   automatizar(l, agora);
   atribuirResponsaveis(estado); // quem movimenta primeiro vira o responsável (se o lead ainda não tem)
   alinharCardsELeads(estado, agora); // o card do Pipelines vai junto já nesta gravação, não só na próxima leitura

@@ -1326,11 +1326,14 @@ V.funil=()=>{
   const ser=t=>{const a=new Array(labs.length).fill(0);for(const l of cv){if(l.convType!==t)continue;const d=dt(l.convDay);if(ex.mode==='mes'&&d.getMonth()!==ex.m)continue;a[ex.mode==='mes'?d.getDate()-1:d.getMonth()]+=ex.metric==='qtd'?1:l.value}return a};
   const sA=ser('ativo'),sO=ser('organico');const totC=(ex.mode==='mes'?cv.filter(inM):cv);const totN=totC.length,totV=sum(totC);
   chart('exCh',combo({labels:labs,yFmt:v=>ex.metric==='qtd'?String(Math.round(v)):(v>=1000?(v/1000).toLocaleString('pt-BR')+' mil':String(Math.round(v))),series:[{name:'Convertido ativo',type:'bar',stack:true,values:sA,color:'var(--s6)'},{name:'Convertido orgânico',type:'bar',stack:true,values:sO,color:'var(--ok)'}]}));
-  const stg=ACTIVE.map(c=>{const g=all.filter(l=>l.stage===c);return{c,n:g.length,v:sum(g)}});const parado=stg.reduce((t,x)=>t+x.v,0);
-  const EXEC=`<div class="hero"><div class="hl">Total parado nas etapas</div><div class="hv">${fBRL(parado)}</div><div class="hs">${fInt(stg.reduce((t,x)=>t+x.n,0))} leads esperando uma ação · ${stg.filter(x=>x.v).length} etapas abertas</div>
-   <div class="seg100 big" style="margin:16px 0 10px">${stg.map(x=>`<i title="${x.c}" style="width:${x.v/Math.max(1,parado)*100}%;background:${SCOL[x.c]}"></i>`).join('')}</div>
-   <div class="hleg">${stg.map(x=>`<span><i style="background:${SCOL[x.c]}"></i>${x.c} <b>${fPct(x.v,parado)}</b></span>`).join('')}</div></div>
-   <div class="exg">${stg.map(x=>`<button class="st" style="--c:${SCOL[x.c]}" data-flow="stage:${x.c}"><span class="stn"><i></i>${x.c}</span><span class="stv">${fK(x.v)}</span><span class="sts">${fInt(x.n)} leads</span><div class="vbar"><i style="width:${x.v/Math.max(1,parado)*100}%;background:var(--c)"></i></div></button>`).join('')}</div>
+  /* Painel executivo = as colunas de trabalho do Kanban (enxugamento v4, 17/12/2026): os mesmos cards e valores do Kanban e do Pipeline por
+     etapa, de todos os pipelines e com a unidade escolhida; cada etapa abre exatamente os cards dela. Antes somava pela situação do lead. */
+  const exW=pw||[-100000,100000];
+  const stg=FUNIS.flatMap(f=>pqFunil(f,exW).cols.filter(c=>!c.fech).map(c=>({c:c.label,fn:f.nome,n:c.n,v:c.v,cor:c.cor,k:f.id+'|'+c.id})));const parado=stg.reduce((t,x)=>t+x.v,0);
+  const EXEC=`<div class="hero"><div class="hl">Total parado nas etapas</div><div class="hv">${fBRL(parado)}</div><div class="hs">${fInt(stg.reduce((t,x)=>t+x.n,0))} cards esperando uma ação · ${stg.filter(x=>x.n).length} etapas com cards · as colunas de trabalho do Kanban${FUNIS.length>1?', todos os pipelines':''}</div>
+   <div class="seg100 big" style="margin:16px 0 10px">${stg.filter(x=>x.v).map(x=>`<i title="${esc(x.c)} · ${esc(x.fn)}" style="width:${x.v/Math.max(1,parado)*100}%;background:${x.cor}"></i>`).join('')}</div>
+   <div class="hleg">${stg.filter(x=>x.v).map(x=>`<span><i style="background:${x.cor}"></i>${esc(x.c)} <b>${fPct(x.v,parado)}</b></span>`).join('')}</div></div>
+   <div class="exg">${stg.map(x=>`<button class="st" style="--c:${x.cor}" data-pcol="${x.k}" data-pw="${exW.join(',')}" type="button"${x.n?'':' disabled'}><span class="stn"><i></i>${esc(x.c)}</span><span class="stv">${fK(x.v)}</span><span class="sts">${fInt(x.n)} cards · ${esc(x.fn)}</span><div class="vbar"><i style="width:${x.v/Math.max(1,parado)*100}%;background:var(--c)"></i></div></button>`).join('')}</div>
    <div class="card"><div class="bh"><div><h2>Conversões por ${ex.mode==='mes'?'dia':'mês'}</h2><p class="note">${ex.mode==='mes'?MESL[ex.m]+' de 2026':'2026'}: ${fInt(totN)} conversões · ${fBRL(totV)}. Ativo = comercial · orgânico = foi direto à recepção.</p></div>
    <div class="filters"><div class="seg"><button data-ex="mode:mes" class="${ex.mode==='mes'?'on':''}">Mensal</button><button data-ex="mode:ano" class="${ex.mode==='ano'?'on':''}">Anual</button></div><div class="seg"><button data-ex="metric:qtd" class="${ex.metric==='qtd'?'on':''}">Quantidade</button><button data-ex="metric:val" class="${ex.metric==='val'?'on':''}">R$</button></div>
    ${ex.mode==='mes'?`<div class="seg"><button data-exm="-1" aria-label="Mês anterior" ${ex.m<=0?'disabled':''}>‹</button><button disabled style="min-width:92px;color:var(--ink)">${MES[ex.m]}/26</button><button data-exm="1" aria-label="Próximo mês" ${ex.m>=11?'disabled':''}>›</button></div>`:''}</div></div>
@@ -1420,7 +1423,7 @@ V.fluxo=()=>{
   const node=(t,sub,n,col,key,tag)=>`<button class="fnode" style="--c:${col}" ${key?`data-flow="${esc(key)}"`:'disabled'}><span class="fn">${fInt(n)}</span><b>${t}</b><span class="note">${sub}</span>${tag?`<span class="pill p-warn">${tag}</span>`:''}</button>`;
   const row=(lab,nodes,n=5)=>`${lab?`<div class="flab">${lab}</div>`:''}<div class="frow ${lab==='Fora da régua'?'nolink':''}" style="--n:${n}">${nodes.join('')}</div>`;
   const rows=S.fluxoTab==='leads'?[
-   ['Caminho principal',[node('1. Em aberto','Leads novos de orçamento · limite 1 dia',q('aberto'),SCOL['Em aberto'],'col:aberto','2ª prioridade'),node('2. Primeiro contato','D1 às 08:30 · Msg 1 · ligação se acima de R$ 500',q('primeiro'),SCOL['Em aberto'],'col:primeiro'),node('3. Em negociação','Respondeu, ainda não agendou · Msg 5 a 8 · limite 15 dias',q('neg'),SCOL['Em negociação'],'col:neg'),node('4. Agendado','Confirmação automática',q('agend'),SCOL['Agendado'],'col:agend'),node('Convertido ativo','Compareceu e pagou',q('conv'),SCOL['Convertido ativo'],'col:conv')],5],
+   ['Caminho principal',[node('1. Em aberto','Leads novos de orçamento · limite 1 dia',q('aberto'),SCOL['Em aberto'],'col:aberto','2ª prioridade'),node('2. Primeiro contato','D1 às 08:30 · Msg 1 · ligação se acima de R$ 500',q('primeiro'),SCOL['Em aberto'],'col:primeiro'),node('3. Em negociação','Respondeu, ainda não agendou · Msg 5 a 8 · limite 10 dias',q('neg'),SCOL['Em negociação'],'col:neg'),node('4. Agendado','Confirmação automática',q('agend'),SCOL['Agendado'],'col:agend'),node('Convertido ativo','Compareceu e pagou',q('conv'),SCOL['Convertido ativo'],'col:conv')],5],
    ['Sem retorno · D3 a D8',[node('Nova tentativa · D3','11:30 · Msg 2',q('nova'),SCOL['Sem retorno'],'col:nova'),node('Desconto · D4','10% ou 5% · 16:00 · Msg 3',q('desc'),SCOL['Sem retorno'],'col:desc'),node('Sem retorno · D7','Encerramento · 16:00 · Msg 4',q('enc'),SCOL['Sem retorno'],'col:enc'),node('Descarte · D8','Sempre com motivo',q('descarte'),SCOL['Descarte'],'col:descarte'),node('Reativação','30 a 60 dias depois do descarte · Msg 11',st('Reativação'),'var(--s3)','step:Reativação')],5],
    ['Fora da régua',[node('Retorno personalizado','Na data combinada · Msg 9',q('retorno'),'var(--s3)','col:retorno'),node('Convertido orgânico','Foi à recepção sem contato. Não entrar em contato',q('org'),SCOL['Convertido orgânico'],'col:org')],2]
   ]:[];
@@ -1727,7 +1730,7 @@ function renderModal(){
       <div><span>Código</span><b>${mt.cod}</b></div><div><span>Unidade</span><b>${esc(l.unit)}</b></div><div><span>Criado em</span><b>${fD(l.d0)}/2026</b></div><div><span>Status no Clinilink</span><b>${clStatus(l)}</b></div><div><span>Valor do orçamento</span><b>${fBRL(l.value)}</b></div><div><span>Telefone</span><b>${esc(l.phone)}</b></div><div><span>Convênio</span><b>${mt.conv}</b></div><div><span>Origem</span><b>${esc(l.origem)}</b></div><div><span>Prioridade</span><b>${mt.prio}</b></div><div><span>Avaliação</span><b style="color:var(--s2)">${stars(mt.stars)}</b></div></div>
       <div class="note" style="margin-top:10px">Itens</div>${l.exams.map(x=>`<div class="item"><i></i>${esc(x)}</div>`).join('')}</div>
      <div class="form"><div class="bt">Trabalho no CRM</div>
-      <label>Valor negociado (R$)<input type="number" min="1" data-m="value" inputmode="numeric" placeholder="${l.value?fBRL(l.value):'sem valor negociado'}"></label>
+      <label>Valor negociado (R$)<input type="number" min="0" step="1" data-m="value" title="Vale no lead e no card do Kanban, em todas as telas" inputmode="numeric" placeholder="${l.value?fBRL(l.value):'sem valor negociado'}"></label>
       <label>Responsável<select data-m="resp"><option value="">Sem responsável</option>${TEAM.map(t=>`<option ${l.resp===t?'selected':''}>${esc(t)}</option>`).join('')}</select></label>
       <label>Próximo contato<input type="date" data-m="next" value="${l.nextDay!=null?isoOf(l.nextDay):''}"></label>
       <label>Observações do CRM<textarea rows="3" data-m="obs">${esc(l.obs||'')}</textarea></label>
@@ -1948,7 +1951,7 @@ document.addEventListener('click',e=>{
   if(d.pfall!==undefined&&PF_ALL)return openList('Leads do filtro da Visão geral de movimentação',PF_ALL);
   if(d.pipq){S.pipQ=d.pipq;try{localStorage.setItem('clx-pipq',d.pipq)}catch(_){}return render()}
   if(d.pcol){const[fid,sid]=d.pcol.split('|');const f=FUNIS.find(x=>x.id===fid),c=f&&f.cols.find(x=>x.id===sid);if(!c)return;
-    return openList(c.label+' · '+f.nome+' · coluna do Pipeline',pqCards(fid,sid,win(S.gp)).map(l=>l._c.v!=null&&l._c.v!==l.value?{...l,value:l._c.v}:l))}
+    return openList(c.label+' · '+f.nome+' · coluna do Pipeline',pqCards(fid,sid,d.pw?d.pw.split(',').map(Number):win(S.gp)).map(l=>l._c.v!=null&&l._c.v!==l.value?{...l,value:l._c.v}:l))}
   if(d.anby){S.anBy=d.anby;return render()}
   if(d.dk){S.dispK=d.dk;return render()}
   if(d.plead!==undefined){const w=win(S.period);const ls=base(null,'').filter(l=>l.resp===d.plead||l.events.some(e=>e.by===d.plead&&e.day>=w[0]&&e.day<=w[1]));return openList(short(d.plead)+' · leads da carteira e movimentados no período',[...ls].sort((a,b)=>b.value-a.value))}
@@ -2016,7 +2019,11 @@ document.addEventListener('change',e=>{const t=e.target,d=t.dataset;
   if(d.msgedit)return;
   if(d.limit&&false){LIMIT[d.limit]=Math.max(1,Math.min(60,+t.value||1));toast('Prazo atualizado · telas recalculadas');return render()}
   if(d.m==='resp'&&cur){const v=t.value||'';return enviar([{tipo:'editar',campos:{atendente:v},atendente:USERS.atendente}],'Responsável atualizado')}
-  if(d.m==='value'&&cur){const v=Math.max(0,+t.value||0);if(v)return enviar([{tipo:'editar',campos:{valor:v},atendente:USERS.atendente}],'Valor salvo')}
+  /* valor do lead (enxugamento v4): grava no lead e o servidor leva para o card do Kanban; card sem lead grava direto no card. Zero vale. */
+  if(d.m==='value'&&cur){if(t.value==='')return;const v=Math.max(0,+t.value||0);
+    if(cur._card){const cid=String(cur.id).replace(/^card:/,'');return fetch(API_BASE+'api/pipelines/extras/'+encodeURIComponent(cid),{method:'PUT',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({valorNegociado:v,por:USERS.atendente})})
+      .then(async r=>{if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(j.mensagem||('Erro '+r.status))}await carregar(true);render();toast('Valor salvo')}).catch(e=>toast(e.message))}
+    return enviar([{tipo:'editar',campos:{valor:v},atendente:USERS.atendente}],'Valor salvo')}
   if(d.m==='mot')$('#frase').classList.toggle('hidden',t.value!=='Outro')});
 let qt;document.addEventListener('input',e=>{if(e.target.id==='lgq'){clearTimeout(S.lgt);S.lgt=setTimeout(()=>{S.lgq=e.target.value;S.lgo=null;paint();const q=$('#lgq');if(q){q.focus();q.setSelectionRange(q.value.length,q.value.length)}},350)}const el=e.target,d=el.dataset;
   if(d.wav!==undefined&&cur&&WA[cur.id]){WA[cur.id].vals[+d.wav]=el.value;const fone=document.querySelector('#modal .wa-fone');const k=el.selectionStart;renderModal();const n=document.querySelector('[data-wav="'+d.wav+'"]');if(n){n.focus();try{n.setSelectionRange(k,k)}catch(_){}}return}
