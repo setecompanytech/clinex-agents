@@ -85,6 +85,23 @@ teste('card "Sem retorno" vira lead descartado com esse motivo, sem o card pular
   assert.equal(c.card().stageId, c.etapa(/^sem retorno/), 'continua em Sem retorno');
 });
 
+teste('lead em negociação com retorno combinado: o card fica em Retorno personalizado, sem ir e voltar (laço de 17-18/12/2026)', () => {
+  // caso real: em negociação e depois "Mudança manual de status" para Retorno personalizado (data combinada); dias depois o card ia e voltava
+  const c = cenario();
+  const l = c.lead();
+  aplicar(l, { tipo: 'status', para: 'negociacao', atendente: 'WhatsApp' }, T1);
+  alinharCardsELeads(c.e, new Date('2026-11-09T20:05:00Z'));
+  aplicar(l, { tipo: 'status', para: 'retorno', data: '2026-11-20', atendente: 'Rafaela' }, new Date('2026-11-09T21:00:00Z'));
+  assert.equal(l.status, 'negociacao'); assert.equal(l.retornoData, '2026-11-20');
+  alinharCardsELeads(c.e, new Date('2026-11-09T21:05:00Z'));
+  assert.equal(c.card().stageId, c.etapa(/retorno personalizado/), 'o card vai para Retorno personalizado');
+  const n0 = c.card().historico.length;
+  for (const t of ['2026-11-09T21:15:00Z', '2026-11-09T21:25:00Z', '2026-11-10T12:00:00Z', '2026-11-12T15:00:00Z'])
+    assert.deepEqual(alinharCardsELeads(c.e, new Date(t)), { leads: 0, cards: 0 }, `sem movimento em ${t}`);
+  assert.equal(c.card().historico.length, n0, 'nenhum vai e volta no histórico do card');
+  assert.equal(c.card().stageId, c.etapa(/retorno personalizado/));
+});
+
 teste('encerramento leva o card para "Sem retorno" e o lead NÃO é descartado antes da msg 4 (17/12/2026)', () => {
   const c = cenario();
   const l = c.lead();

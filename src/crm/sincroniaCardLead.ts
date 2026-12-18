@@ -132,7 +132,11 @@ export function alinharCardsELeads(estado: Estado, agora: Date): { leads: number
       if (doCard && acompanharCard(l, doCard, agora, etapa.label, ehPessoa(por) ? por : undefined)) leads++;
     } else if (tLead > tCard) {
       const alvo = etapaDoStatus(f, l.status);
-      try { if (alvo && alvo.id !== a.stageId && moverCard(a, f, alvo.id, agora, { por: 'CRM (lead)', manual: false, forcar: true })) cards++; }
+      // o card já está na coluna que a visão do lead pede (ex.: Retorno personalizado de lead em negociação com data combinada): não leva
+      // para a coluna do status, senão o alinhamento das colunas de trabalho (abaixo) devolve o card e ele vai e volta a cada rodada
+      // (laço de 17-18/12/2026: um card fez ~600 movimentos entre Retorno personalizado e Em negociação).
+      const v0 = vistaDoLead(l, agora).item, jaNoItem = itemDaEtapa(etapa.label) === (v0 === 'reativacao' ? 'descarte' : v0);
+      try { if (alvo && !jaNoItem && alvo.id !== a.stageId && moverCard(a, f, alvo.id, agora, { por: 'CRM (lead)', manual: false, forcar: true })) cards++; }
       catch { /* o card fica onde está */ }
     }
     }
