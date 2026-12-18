@@ -1170,7 +1170,7 @@ V.hoje=()=>{
      <div class="bar"><i style="width:${c.v/mx*100}%;background:${c.cor};border-radius:7px"></i></div>
      ${c.topo||c.fech?`<div class="note">cards que entraram na coluna ${pqPer}</div>`:''}</button>`).join('')};
   const pipe=`<div class="card"><div class="bh"><div><h2><span class="num">2</span>Pipeline por etapa ${info('pipe')}</h2><p class="note">As colunas do Kanban: quantos cards e quanto valor em cada uma. Clique para abrir a lista.</p></div></div>
-   ${FUNIS.length?`<div class="seg pq" role="group" aria-label="Qual pipeline">${FUNIS.map(f=>`<button data-pipq="${f.id}" class="${pqS===f.id?'on':''}" type="button" aria-pressed="${pqS===f.id}">${esc(f.nome)}</button>`).join('')}${FUNIS.length>1?`<button data-pipq="todos" class="${pqS==='todos'?'on':''}" type="button" aria-pressed="${pqS==='todos'}">Todos</button>`:''}</div>`:''}
+   ${FUNIS.length?`<div class="seg pq" role="group" aria-label="Qual pipeline">${FUNIS.map(f=>`<button data-pipq="${f.id}" class="${pqS===f.id?'on':''}" type="button" aria-pressed="${pqS===f.id}">${esc(f.nome)}</button>`).join('')}</div>`:''}
    <div class="ptot"><b>${fK(pqV)}</b><span class="note">em ${fInt(pqN)} cards em andamento${pqFN?` · ${fInt(pqFN)} em colunas finais ${pqPer} (${fK(pqFV)})`:''}</span></div>
    <div class="seg100" aria-hidden="true">${pqL.flatMap(x=>x.cols.filter(c=>!c.fech&&c.v)).map(c=>`<i style="width:${pqV?c.v/pqV*100:0}%;background:${c.cor}" title="${esc(c.label)}"></i>`).join('')}</div>
    ${pqL.map(x=>`${pqL.length>1?`<div class="pqh"><b>${esc(x.f.nome)}</b><span class="note">${fInt(x.n)} em andamento · ${fK(x.v)}</span></div>`:''}<div class="prows">${pqRows(x)}</div>`).join('')}
@@ -1459,7 +1459,8 @@ const FCOL={aberto:['orcamento',/^EM ABERTO/,'Em aberto'],primeiro:['orcamento',
 /* quadro "Pipeline por etapa" do Painel geral: cards de um funil (e coluna) como o Kanban mostra no período w */
 const PQ_FECH=c=>c.classe==='ganho_ativo'||c.classe==='ganho_organico'||c.classe==='recuperado'||c.classe==='perda';
 const PQ_COR=c=>c.topo?'var(--s1)':c.classe==='agendado'?'var(--s4)':c.classe==='ganho_ativo'?'var(--s6)':c.classe==='ganho_organico'||c.classe==='recuperado'?'var(--ok)':c.classe==='perda'?'var(--s7)':'var(--s3)';
-function pqSel(){const ids=FUNIS.map(f=>f.id);if(S.pipQ===undefined){try{S.pipQ=localStorage.getItem('clx-pipq')||''}catch(_){S.pipQ=''}}if((S.pipQ==='todos'&&ids.length>1)||ids.includes(S.pipQ))return S.pipQ;const o=FUNIS.find(f=>f.dim==='orcamento');return o?o.id:(ids[0]||'todos')}
+/* sem "Todos" no Pipeline por etapa (pedido de 18/12/2026): quem tinha "Todos" salvo abre em Orçamentos em aberto */
+function pqSel(){const ids=FUNIS.map(f=>f.id);if(S.pipQ===undefined){try{S.pipQ=localStorage.getItem('clx-pipq')||''}catch(_){S.pipQ=''}}if(ids.includes(S.pipQ))return S.pipQ;const o=FUNIS.find(f=>f.dim==='orcamento');return o?o.id:(ids[0]||'')}
 function pqCards(fid,sid,w){return LEADS.concat(CARDS_SL).filter(l=>l._c&&l._c.fid===fid&&(!sid||l._c.sid===sid)&&(S.includeTests||!l.isTest)&&(!S.unit||l._c.u===S.unit)&&(l._c.dp==null||(l._c.dp>=w[0]&&l._c.dp<=w[1])))}
 function pqFunil(f,w){const C=pqCards(f.id,null,w);const cols=f.cols.map(c=>{const L=C.filter(l=>l._c.sid===c.id);return{...c,n:L.length,v:sum(L,l=>l._c.v||0),fech:PQ_FECH(c),cor:PQ_COR(c)}});const A=cols.filter(c=>!c.fech),Z=cols.filter(c=>c.fech);
   return{f,cols,n:sum(A,c=>c.n),v:sum(A,c=>c.v),fn:sum(Z,c=>c.n),fv:sum(Z,c=>c.v)}}
