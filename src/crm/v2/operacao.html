@@ -144,7 +144,22 @@ body.crm #app{display:block}
 .aqtop{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.9fr);gap:16px;margin-bottom:18px}
 .aqhero{background:radial-gradient(90% 120% at 0% 0%,color-mix(in srgb,var(--ok) 20%,transparent),transparent 65%),var(--panel);border-color:color-mix(in srgb,var(--ok) 35%,var(--line))}
 .aqbig{font-size:clamp(54px,7vw,84px);font-weight:800;letter-spacing:-.05em;line-height:1;margin:4px 0}
-.aqtiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.aqtiles .k{border:1px solid var(--line);background:var(--panel);display:grid;align-content:space-between}
+.aqtiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+/* 18/12/2026: cartões do topo da Visão geral aquisição com número grande (escala pela largura do cartão), ícone, selo de variação e mini gráfico */
+.aqt{container-type:inline-size;position:relative;overflow:hidden;border:1px solid var(--line);border-radius:18px;padding:18px 18px 16px;background:radial-gradient(130% 80% at 100% 0%,color-mix(in srgb,var(--tc) 12%,transparent),transparent 62%),var(--panel);display:grid;grid-template-rows:auto 1fr auto auto;gap:10px;min-height:200px}
+.aqt .th{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.aqt .l{font-size:14px;font-weight:700;color:var(--mut);padding-top:8px}
+.aqt .aic{flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;color:var(--tc);background:color-mix(in srgb,var(--tc) 14%,transparent)}
+.aqt .aic svg{width:21px;height:21px}
+.aqt .v{align-self:center;font-size:clamp(42px,26cqi,76px);font-weight:800;letter-spacing:-.05em;line-height:1;font-variant-numeric:tabular-nums;color:var(--ink);white-space:nowrap}
+.aqt .v small{font-size:.5em;font-weight:800;letter-spacing:-.02em;margin-left:-.06em;color:var(--mut)}
+.aqt .viz{height:52px;display:flex;flex-direction:column;justify-content:flex-end;gap:7px}
+.aqt .cap{font-size:12.5px;color:var(--mut)}.aqt .cap b{color:var(--ink)}
+.aqt .mt{height:10px;border-radius:99px;background:color-mix(in srgb,var(--tc) 13%,var(--panel2));overflow:hidden}
+.aqt .mt i{display:block;height:100%;min-width:4px;border-radius:99px;background:var(--tc)}
+.aqt .s{font-size:12.5px;color:var(--mut);display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-height:26px}
+.aqt .s .up,.aqt .s .dn{display:inline-flex;align-items:center;padding:3px 9px;border-radius:99px;font-size:12.5px}
+.aqt .s .up{background:color-mix(in srgb,var(--ok) 13%,transparent)}.aqt .s .dn{background:color-mix(in srgb,var(--acc) 11%,transparent)}
 .aqsec{margin-bottom:18px}.h3{margin:0 0 8px;font-size:16px}
 .aqpos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:10px}
 .pos{border-radius:16px;padding:16px;background:linear-gradient(160deg,color-mix(in srgb,var(--ok) 13%,transparent),transparent),var(--panel2);border:1px solid color-mix(in srgb,var(--ok) 22%,var(--line))}.pos .v{font-size:30px;font-weight:800;letter-spacing:-.03em;color:var(--ok)}.pos .n{font-size:12.5px;color:var(--mut);margin-top:2px}
@@ -642,6 +657,15 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--panel2)}tr.sel td{bac
 .jsvg .jt{font:600 15px Manrope,system-ui,sans-serif}.jsvg .jtt{font:800 18px Manrope,system-ui,sans-serif;letter-spacing:-.01em}.jsvg .jts{font:500 14px Manrope,system-ui,sans-serif}.jsvg .jtb{font:800 14px Manrope,system-ui,sans-serif}
 .jsvg .jl{font:600 14px Manrope,system-ui,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--panel);stroke-width:5px}
 .jsvg .jn.clk:hover rect:first-child{filter:brightness(1.12)}.jsvg .jn.clk{outline:none}.jsvg .jn.clk:focus-visible rect:first-child{stroke:var(--acc);stroke-width:4}
+/* 18/12/2026: leads acima do prazo da coluna (o "fora" do Kanban) piscam na Jornada */
+.jsvg .jfora{cursor:pointer;outline:none}.jsvg .jfora .anel{transform-box:fill-box;transform-origin:center;animation:janel 1.5s ease-out infinite}.jsvg .jfora .pz{animation:jpisca 1s ease-in-out infinite}.jsvg .jfora:focus-visible .pz{stroke:var(--ink)}
+@keyframes janel{0%{transform:scale(1);opacity:.9}100%{transform:scale(1.9);opacity:0}}
+@keyframes jpisca{0%,100%{fill:#e11d3f}50%{fill:#ff4d6d}}
+.banner.bad{background:color-mix(in srgb,#e11d3f 9%,var(--panel));color:var(--ink);border:1px solid color-mix(in srgb,#e11d3f 35%,var(--line));display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;font-size:13px}
+.banner.bad .jdot{width:10px;height:10px;border-radius:50%;background:#e11d3f;animation:jdot 1.2s ease-out infinite;flex:none}
+@keyframes jdot{0%{box-shadow:0 0 0 0 rgba(225,29,63,.65)}100%{box-shadow:0 0 0 10px rgba(225,29,63,0)}}
+.banner.bad .lk2{background:none;border:0;padding:0;color:#e11d3f;font:inherit;font-weight:800;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+@media (prefers-reduced-motion:reduce){.jsvg .jfora .anel,.jsvg .jfora .pz,.banner.bad .jdot{animation:none}}
 
 .iah{display:grid;grid-template-columns:240px 1fr;gap:26px;align-items:center;background:radial-gradient(80% 140% at 0% 0%,color-mix(in srgb,var(--ok) 16%,transparent),transparent 65%),var(--panel)}
 .iapow{display:grid;gap:14px;justify-items:center}.iapow .seg{flex-wrap:nowrap}.iapow .seg button{padding:6px 8px;font-size:12.5px;white-space:nowrap}
@@ -1372,6 +1396,9 @@ function journeySVG(c){
     if(o.tag)g+=`<rect x="${cx-62}" y="${y+16}" width="124" height="26" rx="13" fill="#e11d3f"/>`+tx(cx,y+34,o.tag,{c:'jtb',f:'#fff'});
     if(o.check)g+=`<circle cx="${cx}" cy="${y+44}" r="22" fill="#0f8a5c"/><path d="M${cx-9} ${y+44}l6 7 12-14" stroke="#fff" stroke-width="3.5" fill="none" stroke-linecap="round"/>`;
     if(o.n!=null)g+=`<circle cx="${x+w-8}" cy="${y+2}" r="19" fill="#0fb3c8" filter="url(#gl)"/>`+tx(x+w-8,y+8,fInt(o.n),{c:'jtb',f:'#fff'});
+    /* 18/12/2026: círculo vermelho piscando no canto esquerdo = cards acima do prazo da coluna, que não saíram dela (clique abre a lista) */
+    const fk=o.key&&o.key.startsWith('col:')?o.key.slice(4):o.key==='stage:No-show'?'ns':null;const nf=fk&&c.fora?c.fora[fk]||0:0;
+    if(nf)g+=`<g class="jfora" data-flow="fora:${fk}" role="button" tabindex="0" aria-label="${nf} acima do prazo"><title>${nf} ${nf===1?'card passou':'cards passaram'} do prazo da coluna e não ${nf===1?'saiu':'saíram'} dela. Clique para ver.</title><circle class="anel" cx="${x+8}" cy="${y+2}" r="19" fill="none" stroke="#ff2d55" stroke-width="3"/><circle class="pz" cx="${x+8}" cy="${y+2}" r="19" fill="#e11d3f" stroke="#fff" stroke-width="2.5"/>`+tx(x+8,y+8,fInt(nf),{c:'jtb',f:'#fff'})+`</g>`;
     return g+`</g>`};
   const ar=(d,o={})=>`<path d="${d}" class="${o.red?'jr':'je'}" ${o.red?'stroke-dasharray="7 6"':''} marker-end="url(#${o.red?'mr':'ma'})"/>`;
   const lb=(x,y,t,a)=>`<text x="${x}" y="${y}" text-anchor="${a||'middle'}" class="jl">${esc(t)}</text>`;
@@ -1413,8 +1440,8 @@ function journeySVG(c){
    ${node(20,622,290,92,{fill:'var(--panel)',stroke:'var(--mut)',dash:1,tc:'var(--ink)',lines:[['ANTES DE CADA CONTATO','t'],['O paciente já foi à recepção?','s']]})}
    ${node(400,622,260,92,{fill:'var(--panel)',stroke:'#e11d3f',glow:1,key:'col:org',n:c.org,tc:'var(--ink)',lines:[['CONVERTIDO ORGÂNICO','t'],['Não entrar em contato','s']]})}
    ${node(1300,652,190,86,{fill:'var(--panel)',stroke:'var(--mut)',dash:1,key:'step:Reativação',n:c.reat,tc:'var(--ink)',lines:[['REATIVAÇÃO','t'],['30 a 60 dias · Msg 11','s']]})}
-   <g><rect x="700" y="622" width="540" height="100" rx="18" fill="var(--panel)" stroke="var(--line)"/><path d="M724 650h54" class="je"/><text x="790" y="655" class="jl" text-anchor="start">avanço no funil</text><path d="M930 650h54" class="jr" stroke-dasharray="7 6"/><text x="996" y="655" class="jl" text-anchor="start">voltou ou exceção</text>
-   <text x="724" y="686" class="jl" text-anchor="start" style="fill:var(--mut)"><tspan>D0 = dia em que o lead entra · Msg = template Meta do WhatsApp (Régua de contato).</tspan></text><text x="724" y="706" class="jl" text-anchor="start" style="fill:var(--mut)">Clique num número para ver os leads daquela etapa.</text></g></svg>`}
+   <g><rect x="700" y="622" width="540" height="124" rx="18" fill="var(--panel)" stroke="var(--line)"/><path d="M724 650h54" class="je"/><text x="790" y="655" class="jl" text-anchor="start">avanço no funil</text><path d="M930 650h54" class="jr" stroke-dasharray="7 6"/><text x="996" y="655" class="jl" text-anchor="start">voltou ou exceção</text>
+   <text x="724" y="686" class="jl" text-anchor="start" style="fill:var(--mut)"><tspan>D0 = dia em que o lead entra · Msg = template Meta do WhatsApp (Régua de contato).</tspan></text><text x="724" y="706" class="jl" text-anchor="start" style="fill:var(--mut)">Clique num número para ver os leads daquela etapa.</text><circle cx="731" cy="725" r="8" fill="#e11d3f"/><text x="746" y="730" class="jl" text-anchor="start">Piscando = passou do prazo da coluna (o “fora” do Kanban)</text></g></svg>`}
 
 /* Jornada do paciente (aba Leads) = colunas do pipeline de Orçamentos (mesmos cards e números do Kanban). [funil, coluna (sem acento, maiúscula), título]. A aba No-show é o Fluxo do No-show da V1 embutido. */
 const FCOL={aberto:['orcamento',/^EM ABERTO/,'Em aberto'],primeiro:['orcamento',/^PRIMEIRO CONTATO/,'Primeiro contato'],nova:['orcamento',/^NOVA TENTATIVA/,'Nova tentativa'],desc:['orcamento',/^DESCONTO/,'Desconto'],retorno:['orcamento',/^RETORNO PERSONALIZADO/,'Retorno personalizado'],neg:['orcamento',/^EM NEGOCIACAO/,'Em negociação'],agend:['orcamento',/^AGENDADO/,'Agendado'],conv:['orcamento',/^CONVERTIDO ATIVO/,'Convertido ativo'],org:['orcamento',/ORGANICO/,'Convertido orgânico'],descarte:['orcamento',/^DESCART/,'Descarte'],enc:['orcamento',/^SEM RETORNO/,'Sem retorno']};
@@ -1425,6 +1452,10 @@ function pqSel(){const ids=FUNIS.map(f=>f.id);if(S.pipQ===undefined){try{S.pipQ=
 function pqCards(fid,sid,w){return LEADS.concat(CARDS_SL).filter(l=>l._c&&l._c.fid===fid&&(!sid||l._c.sid===sid)&&(S.includeTests||!l.isTest)&&(!S.unit||l._c.u===S.unit)&&(l._c.dp==null||(l._c.dp>=w[0]&&l._c.dp<=w[1])))}
 function pqFunil(f,w){const C=pqCards(f.id,null,w);const cols=f.cols.map(c=>{const L=C.filter(l=>l._c.sid===c.id);return{...c,n:L.length,v:sum(L,l=>l._c.v||0),fech:PQ_FECH(c),cor:PQ_COR(c)}});const A=cols.filter(c=>!c.fech),Z=cols.filter(c=>c.fech);
   return{f,cols,n:sum(A,c=>c.n),v:sum(A,c=>c.v),fn:sum(Z,c=>c.n),fv:sum(Z,c=>c.v)}}
+/* acima do prazo = o "N fora" do Kanban: card em coluna de trabalho com prazo (cadência) vencido e ainda nela (_c.at, calculado no servidor).
+   ns = funil No-show (colunas No-show e Retomada); todos = todas as etapas da Jornada */
+const FORA_K=['aberto','primeiro','nova','desc','retorno','neg','agend','enc'];
+function foraCards(k){if(k==='ns')return LEADS.concat(CARDS_SL).filter(l=>l._c&&l._c.f==='agendamento'&&l._c.at&&(!S.unit||l._c.u===S.unit));if(k==='todos')return FORA_K.concat('ns').flatMap(foraCards);return FCOL[k]?fluxoCards(k).filter(l=>l._c.at):[]}
 function fluxoCards(k){const[f,re]=FCOL[k];return LEADS.concat(CARDS_SL).filter(l=>l._c&&l._c.f===f&&(!S.unit||l._c.u===S.unit)&&re.test(normNome(l._c.col)))}
 V.fluxo=()=>{
   const abasF=`<div class="tabs"><button data-ft="leads" class="${S.fluxoTab==='leads'?'on':''}">Leads</button><button data-ft="noshow" class="${S.fluxoTab==='noshow'?'on':''}">No-show</button></div>`;
@@ -1439,9 +1470,12 @@ V.fluxo=()=>{
    ['Fora da régua',[node('Retorno personalizado','Na data combinada · Msg 9',q('retorno'),'var(--s3)','col:retorno'),node('Convertido orgânico','Foi à recepção sem contato. Não entrar em contato',q('org'),SCOL['Convertido orgânico'],'col:org')],2]
   ]:[];
   const cc={aberto:q('aberto'),primeiro:q('primeiro'),neg:q('neg'),agend:q('agend'),conv:q('conv'),retorno:q('retorno'),nova:q('nova'),desc:q('desc'),enc:q('enc'),descarte:q('descarte'),reat:st('Reativação'),org:q('org')};
+  /* 18/12/2026: acima do prazo por etapa (piscando no mapa) e faixa com o total, cada nome abre a lista */
+  const fora={};FORA_K.concat('ns').forEach(k=>{fora[k]=foraCards(k).length});cc.fora=fora;const forT=FORA_K.concat('ns').reduce((t,k)=>t+fora[k],0);
+  const banF=forT?`<div class="banner bad"><span class="jdot"></span><b>${fInt(forT)} ${forT===1?'lead passou':'leads passaram'} do prazo da coluna e ${forT===1?'continua':'continuam'} nela</b><span>${FORA_K.concat('ns').filter(k=>fora[k]).map(k=>`<button class="lk2" data-flow="fora:${k}">${k==='ns'?'No-show':FCOL[k][2]} ${fInt(fora[k])}</button>`).join(' · ')}</span><button class="lk2" data-flow="fora:todos" style="margin-left:auto">ver todos</button></div>`:'';
   const lista=`<div class="card scroll"><table><thead><tr><th>Etapa</th><th>Quando e o quê</th><th class="n">Leads</th></tr></thead><tbody>${rows.flatMap(([lab,ns])=>ns.map(h=>{const t=h.match(/<b>(.*?)<\/b>/)[1],sub=h.match(/<span class="note">(.*?)<\/span>/)[1],n=h.match(/class="fn">(.*?)</)[1],k=(h.match(/data-flow="(.*?)"/)||[])[1];return`<tr ${k?`class="click" data-flow="${k}"`:''}><td><b>${t}</b></td><td class="note">${sub}</td><td class="n">${n}</td></tr>`})).join('')}</tbody></table></div>`;
   return head('Jornada do paciente','O caminho do lead, da entrada à conversão. O número em cada etapa é quantos cards estão naquela coluna do Pipeline agora (igual ao Kanban). Clique numa etapa para ver os leads.',unitSel()+`<div class="seg"><button data-fv="mapa" class="${S.fluxoView==='mapa'?'on':''}">Mapa</button><button data-fv="lista" class="${S.fluxoView==='lista'?'on':''}">Lista</button></div>`)+
-  abasF+`
+  abasF+(S.fluxoTab==='leads'?banF:'')+`
    ${S.fluxoTab==='leads'&&S.fluxoView==='mapa'?`<div class="banner warn"><b>PRIORIDADE DO DIA</b> &nbsp; 1º No-show · 2º Leads novos de orçamento em aberto</div><div class="card jcard"><div class="jwrap">${journeySVG(cc)}</div></div>`:`<div class="banner warn">Antes de cada contato: o paciente já foi à recepção? Se sim, vira Convertido orgânico e não recebe contato.</div>
    ${S.fluxoView==='mapa'?`<div class="card">${rows.map(([l,n,k])=>row(l,n,k)).join('')}</div>`:lista}`}
    <p class="note mt">D0 é o dia em que o lead entra. Msg é o template Meta do WhatsApp (Régua de contato). Clique num número para abrir a lista.</p>`};
@@ -2001,6 +2035,7 @@ document.addEventListener('click',e=>{
   if(d.copytxt)return copy(document.querySelector('#modal .msg').textContent,'Mensagem copiada');
   if(d.fv){S.fluxoView=d.fv;return render()}
   if(d.ft){S.fluxoTab=d.ft;return render()}
+  if(d.flow&&d.flow.startsWith('fora:')){const k=d.flow.slice(5);const nm=k==='todos'?'Todas as etapas':k==='ns'?'No-show':(FCOL[k]||[])[2]||k;return openList(nm+' · acima do prazo · coluna do Pipeline',foraCards(k).map(l=>l._c.v!=null&&l._c.v!==l.value?{...l,value:l._c.v}:l))}
   if(d.flow&&d.flow.startsWith('col:')){const k=d.flow.slice(4);if(FCOL[k])return openList(FCOL[k][2]+' · coluna do Pipeline',fluxoCards(k).map(l=>l._c.v!=null&&l._c.v!==l.value?{...l,value:l._c.v}:l))}
   if(d.flow){const[k,v]=d.flow.split(':');const A=base(null);const ls=k==='stage'?A.filter(l=>l.stage===v):k==='step'?A.filter(l=>nextStep(l)?.label===v):k==='due'?A.filter(l=>{const s=nextStep(l);return s&&s.label===v&&s.due<=0}):A.filter(l=>l.recovered);return openList(v,[...ls].sort((a,b)=>b.value-a.value))}
   if(d.ia){const modo={desligada:'desligado',simulacao:'simulacao',sombra:'sombra',ligada:'ligado'}[d.ia];fetch(API_BASE+'api/disparo-auto',{method:'PUT',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({modo})}).then(r=>r.json().then(j=>{if(!r.ok)throw new Error(j.mensagem||('erro '+r.status));return j})).then(async()=>{await recarregarMgr();render();toast({desligado:'IA desligada',simulacao:'Modo simulação: nada é enviado',sombra:'Modo sombra: a IA gera, mas não envia',ligado:'IA ligada e disparando'}[modo]+' · salvo')}).catch(e=>toast(e.message));return}
@@ -2276,9 +2311,9 @@ function funnelC(el,rows){cjSetup();const mx=Math.max(1,...rows[0].slice(1,2));c
  const plug={id:'fnl',afterDatasetsDraw(ch){const {ctx}=ch;const m=ch.getDatasetMeta(0);ctx.save();ctx.textAlign='center';ctx.fillStyle='#fff';m.data.forEach((b,i)=>{const x=(b.x+b.base)/2;ctx.font='800 14px '+Chart.defaults.font.family;ctx.fillText(rows[i][0],x,b.y-6);ctx.font='700 13px '+Chart.defaults.font.family;ctx.fillText(fInt(rows[i][1])+'  ·  '+rows[i][2],x,b.y+14)});ctx.restore()}};
  return new Chart(el,{type:'bar',data:{labels:rows.map(r=>r[0]),datasets:[{data:W.map(w=>[-w/2,w/2]),backgroundColor:W.map((_,i)=>A(base,al[i])),hoverBackgroundColor:W.map(()=>base),borderRadius:12,borderSkipped:false,categoryPercentage:1,barPercentage:.88}]},
   options:{indexAxis:'y',animation:{delay:c=>c.dataIndex*120},plugins:{legend:{display:false},tooltip:{...tip(),callbacks:{title:c=>rows[c[0].dataIndex][0],label:c=>' '+fInt(rows[c.dataIndex][1])+' · '+rows[c.dataIndex][2]}}},scales:{x:{display:false,min:-.5,max:.5},y:{display:false}}},plugins:[plug]})}
-function lineC(el,vals){cjSetup();const c=cv('--ok');
- return new Chart(el,{type:'line',data:{labels:vals.map((_,i)=>'Ponto '+(i+1)),datasets:[{data:vals,borderColor:c,borderWidth:3,tension:.42,pointRadius:0,pointHoverRadius:6,pointHoverBackgroundColor:c,fill:true,backgroundColor:ctx=>{const a=ctx.chart.chartArea;if(!a)return A(c,.15);const g=ctx.chart.ctx.createLinearGradient(0,a.top,0,a.bottom);g.addColorStop(0,A(c,.35));g.addColorStop(1,A(c,0));return g}}]},
-  options:{interaction:{mode:'index',intersect:false},layout:{padding:{top:6,bottom:2}},plugins:{legend:{display:false},tooltip:{...tip(),callbacks:{label:x=>' '+x.parsed.y+' agendamentos'}}},scales:{x:{display:false},y:{display:false,beginAtZero:true}}}})}
+function lineC(el,vals,o){o=o||{};cjSetup();const c=cv(o.cor||'--ok');
+ return new Chart(el,{type:'line',data:{labels:o.lab||vals.map((_,i)=>'Ponto '+(i+1)),datasets:[{data:vals,borderColor:c,borderWidth:o.bw||3,tension:.42,pointRadius:0,pointHoverRadius:6,pointHoverBackgroundColor:c,fill:true,backgroundColor:ctx=>{const a=ctx.chart.chartArea;if(!a)return A(c,.15);const g=ctx.chart.ctx.createLinearGradient(0,a.top,0,a.bottom);g.addColorStop(0,A(c,.35));g.addColorStop(1,A(c,0));return g}}]},
+  options:{interaction:{mode:'index',intersect:false},layout:{padding:{top:6,bottom:2}},plugins:{legend:{display:false},tooltip:{...tip(),callbacks:{label:x=>' '+x.parsed.y+' '+(o.un||'agendamentos')}}},scales:{x:{display:false},y:{display:false,beginAtZero:true}}}})}
 function dnC(el,rows,total,unit){unit=unit||'conversas';cjSetup();const cs=rows.map(r=>cv(r[2].slice(4,-1)));
  return new Chart(el,{type:'doughnut',data:{labels:rows.map(r=>r[0]),datasets:[{data:rows.map(r=>Math.round(total*r[1])),backgroundColor:cs,borderColor:cv('--panel'),borderWidth:3,hoverOffset:10,borderRadius:6}]},
   options:{cutout:'70%',animation:{animateRotate:true,animateScale:true,duration:1100},plugins:{legend:{display:false},tooltip:{...tip(),callbacks:{label:c=>' '+c.parsed+' '+unit+' ('+(c.parsed/total*100).toFixed(1).replace('.',',')+'%)'}},ctr:{t:fInt(total),s:unit}}}})}
@@ -2364,6 +2399,12 @@ function aq(per){const R=recep(per);if(!R)return null;const c=R.cur,X=R.X,B=X.bi
 function spk(v,col){const mx=Math.max(...v),mn=Math.min(...v);const W=320,H=70;const pts=v.map((x,i)=>[i/(v.length-1)*W,H-8-((x-mn)/Math.max(1,mx-mn))*(H-16)]);const d='M'+pts.map(p=>p.join(' ')).join('L');
   return`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:70px;display:block"><path d="${d}L${W} ${H}L0 ${H}z" fill="${col}" opacity=".14"/><path d="${d}" fill="none" stroke="${col}" stroke-width="2.4" vector-effect="non-scaling-stroke"/></svg>`}
 const bars=(rows,fmt,col)=>{const mx=Math.max(1,...rows.map(r=>r[1]));return`<div class="fun" style="--fc:${col||'var(--acc)'}">${rows.map(r=>`<div class="fr"><span title="${esc(r[0])}">${esc(r[0])}</span><div class="bar"><i style="width:${r[1]/mx*100}%;${r[2]?'background:'+r[2]:''}"></i></div><b>${fmt?fmt(r[1]):fInt(r[1])}</b></div>`).join('')}</div>`};
+const AQI={
+ msg:'<path d="M21 11.5a8.4 8.4 0 0 1-12.3 7.4L3 21l2-5.4A8.4 8.4 0 1 1 21 11.5z"/>',
+ ads:'<path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>',
+ cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M9 15.5l2 2 4-4"/>'};
+const aqT=([l,v,s,ic,col,viz])=>`<div class="aqt" style="--tc:${col}"><div class="th"><span class="l">${l}</span><span class="aic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${AQI[ic]}</svg></span></div><div class="v">${String(v).replace(/%$/,'<small>%</small>')}</div><div class="viz">${viz||''}</div><div class="s">${s}</div></div>`;
+const aqMt=(p,cap)=>`<div class="cap">${cap}</div><div class="mt" role="img" aria-label="${fP(p)}"><i style="width:${Math.max(0,Math.min(100,p||0))}%"></i></div>`;
 function viewVisao(){
   const topo=`<div class="crumb">Aquisição de clientes <span>/</span> <b>Visão geral aquisição</b></div>`+head('Visão geral aquisição',`Tudo o que chega pelo WhatsApp e pelos anúncios, e o que a Amanda faz com isso ${plab()}.`);
   const D=aq(S.per);if(!D)return topo+carregandoRecep(RD[S.per]);
@@ -2374,14 +2415,19 @@ function viewVisao(){
   const stN=n=>(B.status.find(x=>x.nome===n)||{n:0}).n;
   const hero=`<div class="card aqhero"><div class="bt">Agendamentos pela Amanda</div><div class="aqbig">${fInt(c.ag)}</div><div class="sub">${R.prev.ag!=null?dv(c.ag,R.prev.ag)+' '+vs()+' · ':''}${plab()}</div>${cvs(78,el=>lineC(el,D.spark))}<p class="sub" style="margin:8px 0 0"><b>${fP(c.taxa)}</b> das ${fInt(c.conv)} conversas viraram agendamento. Dos anúncios, <b>${fInt(G.total.pagaram)}</b> já pagaram na clínica: <b>${fBRL(G.total.receita)}</b>.</p></div>`;
   /* Enxugamento v4 (17/12/2026): topo só com agendamentos (destaque), leads, anúncios e taxa. Saíram "Custo por agendamento" e os dois de equipe. */
-  const tiles=[['Leads no WhatsApp',fInt(c.conv),R.prev.conv!=null?dv(c.conv,R.prev.conv)+' '+vs():'conversas iniciadas'],['Vieram de anúncios',fInt(D.pago),fP(D.pago/tot*100)+' do total · Facebook e Instagram'],['Taxa de agendamento',fP(c.taxa),R.txP!=null?dv(c.taxa,R.txP,1)+' '+vs():'conversas que viraram agendamento']];
+  /* 18/12/2026: mesmos números de antes, só maiores e com apoio visual (leads por dia, fatia dos anúncios, taxa) */
+  const sc=(B.serie||[]).map(x=>x.conversas||0),sl=(B.serie||[]).map(x=>x.rotulo);
+  const dCv=R.prev.conv!=null?dv(c.conv,R.prev.conv):'',dTx=R.txP!=null?dv(c.taxa,R.txP,1):'',pAds=D.pago/tot*100;
+  const tiles=[['Leads no WhatsApp',fInt(c.conv),dCv?dCv+' '+vs():'conversas iniciadas','msg','var(--wa)',sc.length>2?`<div class="cap">${S.per==='hoje'?'leads por hora':'leads por dia'}</div>`+cvs(28,el=>lineC(el,sc,{cor:'--wa',un:'leads',lab:sl,bw:2})):''],
+   ['Vieram de anúncios',fInt(D.pago),'Facebook e Instagram','ads','var(--orc)',aqMt(pAds,`<b>${fP(pAds)}</b> do total de leads`)],
+   ['Taxa de agendamento',fP(c.taxa),dTx?dTx+' '+vs():'conversas que viraram agendamento','cal','var(--agd)',aqMt(c.taxa,`das ${fInt(c.conv)} conversas viraram agendamento`)]];
   const pos=[['Resolveu sozinha',fInt(stN('agendada')+stN('finalizada')),fInt(stN('agendada'))+' agendaram e '+fInt(stN('finalizada'))+' terminaram sem precisar da equipe'],['Tempo de resposta',B.ia&&B.ia.msP50?(B.ia.msP50/1000).toLocaleString('pt-BR',{maximumFractionDigits:1})+' s':'—','metade das respostas sai em até esse tempo, 24h por dia · cada conversa dura em média '+dur+' min'],['Atendeu fora do horário',fP(fora/hs*100),fInt(fora)+' conversas antes das 7h ou depois das 17h, sem custo extra de equipe']];
   const hmx=Math.max(...D.horas);const pk=D.horas.indexOf(hmx);
   /* Enxugamento v4: 4 blocos (cartões do topo, o que a Amanda faz de positivo, de onde vêm os leads, quando os pacientes chamam).
      Saíram "O que pede sua atenção", anúncios (já no Funil), buscas, buscas sem resposta, funil de conversão e como as conversas
      terminam (já em Conversas). */
   return topo+
-  `<div class="aqtop">${hero}<div class="aqtiles">${tiles.map(([l,v,sx])=>K(l,v,sx)).join('')}</div></div>
+  `<div class="aqtop">${hero}<div class="aqtiles">${tiles.map(aqT).join('')}</div></div>
   <section class="card sec aqsec"><h3>O que a Amanda está fazendo de positivo</h3><div class="aqpos">${pos.map(([l,v,t])=>`<div class="pos"><div class="v">${v}</div><b>${l}</b><div class="n">${t}</div></div>`).join('')}</div></section>
   <div class="g2">
    <section class="card sec"><h3>De onde vêm os leads</h3><p class="sub" style="margin:0 0 10px">Conversas iniciadas no WhatsApp por origem, e quantas viraram agendamento.</p>
