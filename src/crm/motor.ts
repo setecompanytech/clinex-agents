@@ -530,6 +530,18 @@ export function noShowEmSemRetorno(lead: Lead, agora: Date, porque: string): boo
   return true;
 }
 
+/**
+ * Prazo da coluna do Kanban estourado (pedido de 18/12/2026: "passou do prazo, arrasta para a próxima etapa"). O lead de orçamento parado
+ * em Nova tentativa, Desconto ou Em negociação além do prazo da coluna vai para Sem retorno direto no encerramento: a msg 4 vence hoje e a
+ * IA manda às 16h; sem resposta, o D8 descarta. A mensagem atrasada (nova tentativa, desconto) não sai, como na cadência parada.
+ */
+export function encerrarPorPrazo(lead: Lead, agora: Date, texto: string): boolean {
+  if (lead.status !== 'negociacao' && lead.status !== 'sem_retorno') return false;
+  entrar(lead, 'sem_retorno', hojeDe(agora), { pulados: ['tentativa', 'desconto'] });
+  evento(lead, agora, { tipo: 'etapa', auto: true, texto });
+  return true;
+}
+
 // ------------------------------------------------------------------------------------------------ ações das automações criadas pela equipe
 
 export type AcaoAuto =
