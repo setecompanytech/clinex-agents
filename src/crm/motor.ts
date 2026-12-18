@@ -542,6 +542,17 @@ export function encerrarPorPrazo(lead: Lead, agora: Date, texto: string): boolea
   return true;
 }
 
+/** Teto da coluna Sem retorno (pedido de 18/12/2026: "o Sem retorno tem que sair no oitavo dia dessa coluna"): descarta com o motivo
+ *  "Sem retorno", sem mensagem. O card vai para Descarte (Orçamentos) ou Perdido (No-show). */
+export function descartarPorPrazo(lead: Lead, agora: Date, texto: string): boolean {
+  if (lead.status !== 'sem_retorno' && lead.status !== 'negociacao' && lead.status !== 'aberto') return false;
+  const de = lead.status, hoje = hojeDe(agora);
+  entrar(lead, 'descarte', hoje);
+  lead.descarte = { motivo: 'Sem retorno', quando: hoje, auto: true, de };
+  evento(lead, agora, { tipo: 'descarte', auto: true, texto });
+  return true;
+}
+
 // ------------------------------------------------------------------------------------------------ ações das automações criadas pela equipe
 
 export type AcaoAuto =

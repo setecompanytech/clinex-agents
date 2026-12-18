@@ -118,5 +118,60 @@ teste('No-show: respondeu ontem fica na Retomada 1', () => {
   assert.equal(prazoDasColunas(c.e, em('2026-12-18', '10:00')), 0); assert.equal(c.coluna(), 'Retomada 1');
 });
 
+teste('teto do Sem retorno (Orçamentos): 7 dias na coluna fica; no 8º dia vai para Descarte, motivo Sem retorno', () => {
+  const c = orcamento();
+  assert.equal(prazoDasColunas(c.e, AGORA), 1); // 26/11: Em negociação -> Sem retorno
+  assert.match(c.coluna(), /sem retorno/i);
+  assert.equal(prazoDasColunas(c.e, em('2026-12-03', '10:00')), 0, '7 dias: fica');
+  assert.equal(c.l.status, 'sem_retorno');
+  assert.equal(prazoDasColunas(c.e, em('2026-12-04', '10:00')), 1, '8º dia: sai');
+  assert.equal(c.l.status, 'descarte'); assert.equal(c.l.descarte?.motivo, 'Sem retorno');
+  assert.match(c.coluna(), /descart/i, 'o card foi para Descarte');
+  assert.equal(prazoDasColunas(c.e, em('2026-12-04', '10:10')), 0, 'idempotente');
+});
+
+teste('teto do Sem retorno: quem respondeu ontem espera', () => {
+  const c = orcamento();
+  prazoDasColunas(c.e, AGORA);
+  aplicar(c.l, { tipo: 'resposta', texto: 'Ainda estou vendo' } as never, em('2026-12-03', '18:00'));
+  c.l.status = 'sem_retorno';
+  const esp: { cardId: string; motivo: string }[] = [];
+  assert.equal(prazoDasColunas(c.e, em('2026-12-04', '10:00'), esp), 0); assert.equal(esp[0]?.motivo, 'conversando');
+  assert.match(c.coluna(), /sem retorno/i);
+});
+
+teste('régua vencida: lead de orçamento que cai em Sem retorno no D14 vai direto ao encerramento (msg 4 hoje), sem nova tentativa', () => {
+  const c = orcamento();
+  c.l.status = 'sem_retorno'; c.l.statusDesde = '2026-11-20'; // lead de 06/11 (D14)
+  const hoje = '2026-11-20', agora = em(hoje, '10:00');
+  assert.notEqual(proximoPasso(c.l, hoje)?.passo.id, 'encerramento', 'antes: recomeçaria a régua');
+  assert.equal(prazoDasColunas(c.e, agora), 1);
+  const px = proximoPasso(c.l, hoje)!;
+  assert.equal(px.passo.id, 'encerramento'); assert.equal(px.vence, hoje);
+  assert.match(c.coluna(), /sem retorno/i, 'o card foi atrás do lead');
+});
+
+teste('régua vencida: lead novo (D4) em Sem retorno segue a régua normal', () => {
+  const c = orcamento();
+  c.l.d0 = '2026-11-16'; c.l.status = 'sem_retorno'; c.l.statusDesde = '2026-11-20';
+  const antes = proximoPasso(c.l, '2026-11-20')?.passo.id;
+  assert.equal(prazoDasColunas(c.e, em('2026-11-20', '10:00')), 0);
+  assert.equal(proximoPasso(c.l, '2026-11-20')?.passo.id, antes);
+});
+
+teste('teto do Sem Retorno (No-show): 8 dias na coluna -> Perdido e o lead descartado', () => {
+  const c = noshow();
+  assert.equal(prazoDasColunas(c.e, em('2026-12-18', '10:00')), 1); assert.equal(c.coluna(), 'Sem Retorno');
+  assert.equal(prazoDasColunas(c.e, em('2026-12-25', '10:00')), 0, '7 dias: fica'); assert.equal(c.coluna(), 'Sem Retorno');
+  assert.equal(prazoDasColunas(c.e, em('2026-12-26', '10:00')), 1); assert.equal(c.coluna(), 'Perdido');
+  assert.equal(c.l!.status, 'descarte');
+});
+
+teste('teto do Sem Retorno (No-show): card sem lead também sai para Perdido', () => {
+  const c = noshow({ comLead: false });
+  prazoDasColunas(c.e, em('2026-12-18', '10:00'));
+  assert.equal(prazoDasColunas(c.e, em('2026-12-26', '10:00')), 1); assert.equal(c.coluna(), 'Perdido');
+});
+
 void somaDias;
 console.log(`\n${ok} testes ok`);
