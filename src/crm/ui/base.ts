@@ -59,7 +59,8 @@ function ico(nome, tam) {
 
 /* ------------------------------------------------------------------ formatação */
 var BRLF = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
-function brl(v) { return BRLF.format(v || 0); }
+var BRLC = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 2 });
+function brl(v) { var r = Math.round((Number(v) || 0) * 100) / 100; return (r % 1 === 0 ? BRLF : BRLC).format(r); }
 function dBR(d) { return d ? d.slice(8, 10) + '/' + d.slice(5, 7) : '–'; }
 function dBRfull(d) { return d ? d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4) : '–'; }
 var TZ = 'America/Belem';

@@ -812,7 +812,7 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const nf=new Intl.NumberFormat('pt-BR');
 const fInt=n=>nf.format(Math.round(n||0));
-const fBRL=n=>'R$ '+nf.format(Math.round(n||0));
+const fBRL=n=>{const r=Math.round((Number(n)||0)*100)/100;return'R$ '+(Number.isInteger(r)?nf.format(r):r.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}))};
 const fK=n=>Math.abs(n)>=10000?'R$ '+(n/1000).toLocaleString('pt-BR',{maximumFractionDigits:1})+' mil':fBRL(n);
 const pctN=(a,b)=>b>0?Math.min(a/b,1)*100:0;
 const fP=v=>v==null?'—':v.toLocaleString('pt-BR',{maximumFractionDigits:1})+'%';
