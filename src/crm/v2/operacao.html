@@ -500,6 +500,8 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--panel2)}tr.sel td{bac
 .split{margin-top:12px;display:grid;gap:5px;padding-top:10px;border-top:1px solid var(--line)}
 .sbar{display:flex;height:6px;border-radius:99px;overflow:hidden;background:var(--panel2);margin-bottom:4px}.sbar i{display:block;height:100%}
 .srow{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;color:var(--mut)}.srow span{display:inline-flex;align-items:center;gap:6px}.srow b{color:var(--ink);font-variant-numeric:tabular-nums}
+.srow.gdet{width:calc(100% + 12px);margin:0 -6px;padding:3px 6px;border:0;border-radius:8px;background:none;font:inherit;font-size:12.5px;color:var(--mut);text-align:left;cursor:pointer}.srow.gdet:hover,.srow.gdet:focus-visible{background:var(--panel2)}.srow .gch{color:var(--mut);font-weight:500;margin-left:3px}
+.gdk td{vertical-align:top}
 .goal{display:flex;flex-wrap:wrap;gap:26px;padding:12px 14px;border-radius:13px;background:var(--acc2);margin-bottom:12px}.goal b{font-size:20px;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .rrow{display:grid;grid-template-columns:30px minmax(0,1fr) auto auto;gap:12px;align-items:center;padding:11px 12px;border:1px solid var(--line);border-radius:14px;background:var(--panel)}
 .rrow:hover{border-color:color-mix(in srgb,var(--acc) 45%,var(--line))}
@@ -1167,6 +1169,33 @@ function placar(w){const inW=d=>d>=w[0]&&d<=w[1];const R={};const get=n=>R[n]||(
   const team=[...S.team].filter(t=>TEAM.includes(t)).map(t=>{const r=get(t);r.tot=tot(r);return r}).sort((a,b)=>b.tot-a.tot||b.val-a.val);
   const ia=get('IA CRM');ia.tot=tot(ia);return{team,ia}}
 
+/* Detalhe dos cards do Painel geral (pedido de 18/12/2026: "quero saber daqueles 32 mil quais foram convertidos e quanto, e por quem").
+   Abre com os MESMOS leads do número clicado (G_LAST), no tipo da linha (Orçamentos/Agendamentos, pelo pipeline do card) ou nos dois.
+   Quem converteu = o responsável do lead (a regra do Placar); "movido por" = quem arrastou para Convertido, quando foi outra pessoa. */
+const gTipo=l=>l._c?l._c.f:l.tipo;
+function openGDet(k,t){if(!G_LAST)return;const g=G_LAST.g,org=g.ct==='organico';
+  const tn=t==='orcamento'?'Orçamentos':t==='agendamento'?'Agendamentos':'Orçamentos e agendamentos';
+  const fil=a=>t?a.filter(l=>gTipo(l)===t):a;
+  const ls=fil(g.L[k==='val'?'cct':k]||[]),ent=fil(g.L.rec),conv=k!=='rec';
+  const tit=({rec:'Leads que entraram',cct:'Conversões '+(org?'orgânicas':'ativas'),val:'Valor convertido '+(org?'orgânico':'ativo'),sf:'Taxa de conversão '+(org?'orgânica':'ativa')})[k]+' · '+tn+' '+G_LAST.suf;
+  const quem=l=>l.resp?short(l.resp):'Sem responsável';
+  const mov=l=>{if(l.convDay==null||!l.events)return'';const e=[...l.events].reverse().find(x=>x.day===l.convDay&&TEAM.includes(x.by));return e&&e.by!==l.resp?short(e.by):''};
+  const col=l=>l._c?l._c.col:l.stage,uni=l=>(l._c?l._c.u:l.unit||'').replace('CLINEX ',''),ent0=l=>l._c&&l._c.e0!=null?l._c.e0:l.d0;
+  const tot=sum(ls);
+  const grp=(a,key)=>{const R={};for(const l of a){const n=key(l);const r=R[n]||(R[n]={n,q:0,v:0});r.q++;r.v+=l.value||0}return Object.values(R)};
+  const RS=grp(ls,quem).sort((a,b)=>b.v-a.v||b.q-a.q),mxv=Math.max(1,...RS.map(r=>r.v));
+  const CS=conv?[]:grp(ls,col).sort((a,b)=>b.q-a.q),mxq=Math.max(1,...CS.map(r=>r.q));
+  const ord=[...ls].sort((a,b)=>(b.value||0)-(a.value||0)||(conv?(b.convDay??-1e9)-(a.convDay??-1e9):ent0(b)-ent0(a)));
+  const kp=conv?`<div><div class="note">${k==='sf'?'Entraram e converteram':'Conversões'}</div><b>${fInt(ls.length)}</b>${k==='sf'?` <span class="note">de ${fInt(ent.length)} (${fPct(ls.length,ent.length)})</span>`:''}</div><div><div class="note">Valor convertido</div><b>${fBRL(tot)}</b></div><div><div class="note">Ticket médio</div><b>${fBRL(ls.length?tot/ls.length:0)}</b></div><div><div class="note">Sem responsável</div><b>${fInt(ls.filter(l=>!l.resp).length)}</b></div>`
+    :`<div><div class="note">Leads</div><b>${fInt(ls.length)}</b></div><div><div class="note">Valor somado</div><b>${fBRL(tot)}</b></div><div><div class="note">Já converteram</div><b>${fInt(ls.filter(l=>l.convType).length)}</b></div><div><div class="note">Sem responsável</div><b>${fInt(ls.filter(l=>!l.resp).length)}</b></div>`;
+  const pq=`<div class="bt" style="margin:14px 0 6px">${conv?'Por quem converteu':'Por responsável'}</div><div class="scroll"><table class="ftab"><thead><tr><th>Pessoa</th><th class="n">${conv?'Conversões':'Leads'}</th><th class="n">Valor</th><th style="width:30%"></th><th class="n">% do valor</th></tr></thead><tbody>${RS.map(r=>`<tr><td><b>${esc(r.n)}</b></td><td class="n">${fInt(r.q)}</td><td class="n"><b>${fBRL(r.v)}</b></td><td><div class="vbar"><i style="width:${r.v/mxv*100}%;background:${r.n==='Sem responsável'?'var(--mut)':'var(--s6)'}"></i></div></td><td class="n note">${fPct(r.v,tot)}</td></tr>`).join('')||'<tr><td colspan="5" class="note">Nada neste recorte.</td></tr>'}</tbody></table></div>`;
+  const pc=conv?'':`<div class="bt" style="margin:14px 0 6px">Onde estão agora (coluna do Kanban)</div><div class="scroll"><table class="ftab"><thead><tr><th>Coluna</th><th class="n">Leads</th><th class="n">Valor</th><th style="width:34%"></th></tr></thead><tbody>${CS.map(r=>`<tr><td><b>${esc(r.n)}</b></td><td class="n">${fInt(r.q)}</td><td class="n">${fBRL(r.v)}</td><td><div class="vbar"><i style="width:${r.q/mxq*100}%;background:var(--s3)"></i></div></td></tr>`).join('')}</tbody></table></div>`;
+  const tb=`<div class="scroll lstw"><table class="gdk"><thead><tr><th>Paciente</th>${conv?'<th>Convertido em</th>':'<th>Coluna agora</th><th>Entrou em</th>'}<th>Unidade</th><th>${conv?'Quem converteu':'Responsável'}</th><th class="n">Valor</th></tr></thead><tbody>${ord.slice(0,300).map(l=>{const m=conv?mov(l):'';return`<tr class="click" data-lead="${l.id}"><td><b>${esc(l.name)}</b><div class="note">${esc([...new Set(l.exams||[])].join(' + '))}</div></td>${conv?`<td class="n">${l.convDay!=null?fD(l.convDay):'—'}</td>`:`<td><span class="pill p-mut">${esc(col(l))}</span></td><td class="n">${fD(ent0(l))}</td>`}<td class="note">${esc(uni(l))}</td><td>${l.resp?esc(short(l.resp)):'<span class="note">sem responsável</span>'}${m?`<div class="note">movido por ${esc(m)}</div>`:''}</td><td class="n"><b>${fBRL(l.value||0)}</b></td></tr>`}).join('')||`<tr><td colspan="6" class="note">Nenhum lead neste recorte.</td></tr>`}</tbody></table></div>${ls.length>300?'<p class="note">Mostrando os 300 de maior valor · veja todos no Pipeline.</p>':''}`;
+  cur=null;LIST={title:tit,leads:ls,gdet:[k,t]};FROMLIST=false;
+  $('#modal').innerHTML=`<div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start"><div><h2 style="font-size:20px">${esc(tit)}</h2><p class="note" style="margin:2px 0 0">Os mesmos leads do número do Painel geral${conv?' · quem converteu = responsável do lead (a regra do Placar)':''} · clique num lead para abrir o card</p></div><button class="btn sm" data-close aria-label="Fechar">✕</button></div>
+  <div class="goal" style="margin-top:12px">${kp}</div>${pq}${pc}
+  <div class="filters" style="margin:14px 0 8px"><div class="bt" style="margin:0">${conv?'Conversões, da maior para a menor':'Leads, do maior valor para o menor'}</div><button class="btn sm" data-topipe style="margin-left:auto" ${ls.length?'':'disabled'}>Ver no Pipeline →</button></div>${tb}`;
+  $('#ov').classList.remove('hidden')}
 let G_LAST=null,PF_ALL=null;
 V.hoje=()=>{
   if(S.gconv===undefined){try{S.gconv=localStorage.getItem('clx-gconv')||'ativo'}catch(_){S.gconv='ativo'}}
@@ -1175,19 +1204,19 @@ V.hoje=()=>{
   const suf=S.gp==='hoje'?'hoje':'· '+GPER.find(x=>x[0]===S.gp)[1];
   const hr=new Date().getHours(),sau=hr<12?'Bom dia':hr<18?'Boa tarde':'Boa noite';const nm=String(USERS.admin||'').split(' ')[0];
   /* 1. KPIs */
-  const split=(o,a,f,add)=>{const T=o+a;return`<div class="split">${add?`<div class="sbar"><i style="width:${T?o/T*100:0}%;background:var(--orc)"></i><i style="width:${T?a/T*100:0}%;background:var(--agd)"></i></div>`:''}
-    <div class="srow"><span><i class="sw" style="background:var(--orc)"></i>Orçamentos</span><b>${f(o)}</b></div><div class="srow"><span><i class="sw" style="background:var(--agd)"></i>Agendamentos</span><b>${f(a)}</b></div></div>`};
+  const split=(o,a,f,add,k)=>{const T=o+a;const row=(t,nm,cor,v)=>k?`<button class="srow gdet" data-gdet="${k}:${t}" type="button" title="Detalhar ${nm.toLowerCase()}"><span><i class="sw" style="background:${cor}"></i>${nm}</span><b>${f(v)}<span class="gch" aria-hidden="true">›</span></b></button>`:`<div class="srow"><span><i class="sw" style="background:${cor}"></i>${nm}</span><b>${f(v)}</b></div>`;return`<div class="split">${add?`<div class="sbar"><i style="width:${T?o/T*100:0}%;background:var(--orc)"></i><i style="width:${T?a/T*100:0}%;background:var(--agd)"></i></div>`:''}
+    ${row('orcamento','Orçamentos','var(--orc)',o)}${row('agendamento','Agendamentos','var(--agd)',a)}</div>`};
   const K=(l,id,v,dl,sp)=>`<div class="card kpi"><div class="l"><span>${l}</span>${info(id)}</div><div class="v">${v}</div><div class="s">${dl||'&nbsp;'}</div>${sp}</div>`;
   G_LAST={g,suf};
   const lk=(k,txt)=>`<button class="lk" data-gk="${k}" type="button" title="Ver os leads">${txt}</button>`;
   const ao=(a,o,f)=>`<div class="aorg"><span><i class="sw" style="background:var(--s6)"></i>Ativas ${lk('ca',f(a))}</span><span><i class="sw" style="background:var(--ok)"></i>Orgânicas ${lk('co',f(o))}</span></div>`;
   /* taxa por safra: "X de N" em cada tipo, e o X abre os leads */
-  const sfRow=(x,cor,nome)=>`<div class="srow"><span><i class="sw" style="background:${cor}"></i>${nome}</span><b>${fP(x.tx)} <span class="note" style="font-weight:500">(${fInt(x.sf)} de ${fInt(x.rec)})</span></b></div>`;
+  const sfRow=(x,cor,nome,t)=>`<button class="srow gdet" data-gdet="sf:${t}" type="button" title="Detalhar ${nome.toLowerCase()}"><span><i class="sw" style="background:${cor}"></i>${nome}</span><b>${fP(x.tx)} <span class="note" style="font-weight:500">(${fInt(x.sf)} de ${fInt(x.rec)})</span><span class="gch" aria-hidden="true">›</span></b></button>`;
   const kpis=`<div class="grid g4">
-   ${K('Leads '+suf,'lh',lk('rec',fInt(g.t.rec)),dv(g.t.rec,p?.t.rec,'%',lab),split(g.o.rec,g.a.rec,fInt,1))}
-   ${K(`Conversões ${ctS} `+suf,'cvh',lk('cct',fInt(g.t.cv)),dv(g.t.cv,p?.t.cv,'%',lab),split(g.o.cv,g.a.cv,fInt,1))}
-   ${K(`Taxa de conversão ${ctA} `+suf,'txh',lk('sf',fP(g.t.tx)),dv(g.t.tx,p?.t.tx,'pp',lab),`<div class="split"><div class="note" style="margin-bottom:4px">${fInt(g.t.sf)} de ${fInt(g.t.rec)} leads que entraram ${suf} já tiveram conversão ${ctA}</div>${sfRow(g.o,'var(--orc)','Orçamentos')}${sfRow(g.a,'var(--agd)','Agendamentos')}</div>`)}
-   ${K(`Valor convertido ${ctO} `+suf,'vch',lk('cct',fK(g.t.vv)),dv(g.t.vv,p?.t.vv,'%',lab),split(g.o.vv,g.a.vv,fK,1))}</div>`;
+   ${K('Leads '+suf,'lh',lk('rec',fInt(g.t.rec)),dv(g.t.rec,p?.t.rec,'%',lab),split(g.o.rec,g.a.rec,fInt,1,'rec'))}
+   ${K(`Conversões ${ctS} `+suf,'cvh',lk('cct',fInt(g.t.cv)),dv(g.t.cv,p?.t.cv,'%',lab),split(g.o.cv,g.a.cv,fInt,1,'cct'))}
+   ${K(`Taxa de conversão ${ctA} `+suf,'txh',lk('sf',fP(g.t.tx)),dv(g.t.tx,p?.t.tx,'pp',lab),`<div class="split"><div class="note" style="margin-bottom:4px">${fInt(g.t.sf)} de ${fInt(g.t.rec)} leads que entraram ${suf} já tiveram conversão ${ctA}</div>${sfRow(g.o,'var(--orc)','Orçamentos','orcamento')}${sfRow(g.a,'var(--agd)','Agendamentos','agendamento')}</div>`)}
+   ${K(`Valor convertido ${ctO} `+suf,'vch',lk('val',fK(g.t.vv)),dv(g.t.vv,p?.t.vv,'%',lab),split(g.o.vv,g.a.vv,fK,1,'val'))}</div>`;
   /* 2. Fila de recuperação */
   let rl=recovery();if(S.mine)rl=rl.filter(l=>meuLead(l));if(S.recTipo)rl=rl.filter(l=>l.tipo===S.recTipo);
   rl.sort((a,b)=>b.value-a.value);const top=rl.slice(0,10);const semR=rl.filter(l=>!l.resp);
@@ -2047,6 +2076,8 @@ document.addEventListener('click',e=>{
   if(d.gp){S.gp=d.gp;return render()}
 
   if(d.gconv){S.gconv=d.gconv;try{localStorage.setItem('clx-gconv',d.gconv)}catch(_){}return render()}
+  if(d.gdet&&G_LAST){const[k,t]=d.gdet.split(':');return openGDet(k,t)}
+  if(d.gk&&G_LAST&&['rec','cct','sf','val'].includes(d.gk))return openGDet(d.gk,'');
   if(d.gk&&G_LAST){const cs=G_LAST.g.ct==='organico'?'orgânicas':'ativas',ca=G_LAST.g.ct==='organico'?'orgânica':'ativa';const T={rec:'Leads',conv:'Conversões',ca:'Conversões ativas',co:'Conversões orgânicas',cct:'Conversões '+cs,sf:'Leads que entraram e tiveram conversão '+ca}[d.gk];return openList(T+' '+G_LAST.suf,G_LAST.g.L[d.gk]||[])}
   if(d.rkf){S.rkF=d.rkf;try{localStorage.setItem('clx-rkf',d.rkf)}catch(_){}return render()}
   if(d.rk&&RK_LAST){const[i,k]=d.rk.split('|');const R=RK_LAST,u=i==='org'?null:i==='f'?R.fora:R.rank[+i];const ids=u?u.S[k]:R.org.ids;if(!ids)return;
@@ -2076,7 +2107,7 @@ document.addEventListener('click',e=>{
   if(d.iau){const i=d.iau.indexOf(':');const n=d.iau.slice(0,i),v=d.iau.slice(i+1);return mgrPut({gatilhos:{[GID[n]]:{unidades:v?[v]:[]}}},'Unidade do gatilho')}
   if(d.iad){const i=+d.iad;const dias=S.iaG.days.map((x,j)=>j===i?(x?0:1):x).map((x,j)=>x?j:-1).filter(j=>j>=0);return mgrPut({diasSemana:dias},'Dias de envio')}
   if(d.iarun!==undefined){toast('Rodando a IA de disparo…');fetch(API_BASE+'api/disparo-auto/rodar',{method:'POST',credentials:'same-origin'}).then(r=>r.json().then(j=>{if(!r.ok)throw new Error(j.mensagem||('erro '+r.status));return j})).then(async j=>{await recarregarMgr();render();toast('Rodada feita: '+fInt(j.enviados||0)+' enviados de '+fInt(j.avaliados||0)+' avaliados')}).catch(e=>toast(e.message));return}
-  if(d.backlist!==undefined&&LIST){return openList(LIST.title,LIST.leads,LIST.ord)}
+  if(d.backlist!==undefined&&LIST){return LIST.gdet?openGDet(...LIST.gdet):openList(LIST.title,LIST.leads,LIST.ord)}
   if(d.lord&&LIST){return openList(LIST.title,LIST.leads,d.lord)}
   if(d.topipe!==undefined&&LIST){S.pipIds=new Set(LIST.leads.map(l=>l.id));S.pipLabel=LIST.title;S.pipTab='kanban';S.pf={by:'criacao',per:'tudo',sort:'valor',stars:''};S.funQ='';S.person='';closeModal();return go('funil')}
   if(d.clearpip!==undefined){S.pipIds=null;return render()}
