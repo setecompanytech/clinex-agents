@@ -887,7 +887,7 @@ function stageAt(l,t){ // foto do fim do dia t
   return'Em aberto'}
 
 /* ================= ESTADO ================= */
-const S={role:'admin',view:'hoje',gp:'hoje',anBy:'pessoa',dispK:'val',recTipo:'',tab:{regua:'regua',config:'saude',ia:'controle'},iaT:{1:{on:true,h:'08:30',min:'',max:'',u:''},10:{on:true,h:'08:30',min:'',max:'',u:''},2:{on:true,h:'11:30',min:'',max:'',u:''},3:{on:true,h:'16:00',min:'',max:'',u:''},4:{on:true,h:'16:00',min:'',max:'',u:''}},iaG:{ini:8,fim:19,rod:20,dia:1000,disj:true,days:[0,1,1,1,1,1,0]},iaLog:[],iaLast:null,period:'30',unit:'',person:'',hojeTab:'hoje',mine:false,leadQ:'',leadStage:'',leadPage:0,funQ:'',pf:{by:'criacao',per:'tudo',sort:'valor',stars:''},hf:'tudo',pipTab:'kanban',ex:{mode:'mes',m:10,metric:'qtd'},team:new Set(TEAM),includeTests:false,sortK:'rec',sortD:-1,msgFilter:'',fluxoTab:'leads',fluxoView:'mapa',ia:'ligada',tech:{credito:0,clinilink:0},pend:0};
+const S={role:'admin',view:'hoje',gp:'hoje',anBy:'pessoa',dispK:'val',recTipo:'orcamento',tab:{regua:'regua',config:'saude',ia:'controle'},iaT:{1:{on:true,h:'08:30',min:'',max:'',u:''},10:{on:true,h:'08:30',min:'',max:'',u:''},2:{on:true,h:'11:30',min:'',max:'',u:''},3:{on:true,h:'16:00',min:'',max:'',u:''},4:{on:true,h:'16:00',min:'',max:'',u:''}},iaG:{ini:8,fim:19,rod:20,dia:1000,disj:true,days:[0,1,1,1,1,1,0]},iaLog:[],iaLast:null,period:'30',unit:'',person:'',hojeTab:'hoje',mine:false,leadQ:'',leadStage:'',leadPage:0,funQ:'',pf:{by:'criacao',per:'tudo',sort:'valor',stars:''},hf:'tudo',pipTab:'kanban',ex:{mode:'mes',m:10,metric:'qtd'},team:new Set(TEAM),includeTests:false,sortK:'rec',sortD:-1,msgFilter:'',fluxoTab:'leads',fluxoView:'mapa',ia:'ligada',tech:{credito:0,clinilink:0},pend:0};
 const USERS={atendente:'',gestao:'',admin:''};
 const PERIODS=[['hoje','Hoje'],['7','7 dias'],['30','30 dias'],['mes','Este mês'],['tudo','Tudo']];
 function win(p){return p==='hoje'?[0,0]:p==='7'?[-6,0]:p==='tudo'?[-59,0]:[-29,0]}
@@ -1176,7 +1176,7 @@ V.hoje=()=>{
   rl.sort((a,b)=>b.value-a.value);const top=rl.slice(0,10);const semR=rl.filter(l=>!l.resp);
   const fila=`<div class="card"><div class="bh"><div><h2><span class="num">1</span>Recuperar os maiores valores</h2>
      <p class="note">Orçamentos e agendamentos que ainda podem fechar, do maior valor para o menor. Objetivo: trabalhar de cima para baixo até zerar a lista.</p></div>
-     <div class="filters"><div class="seg"><button data-rt="" class="${!S.recTipo?'on':''}">Todos</button><button data-rt="orcamento" class="${S.recTipo==='orcamento'?'on':''}">Orçamentos</button><button data-rt="agendamento" class="${S.recTipo==='agendamento'?'on':''}">Agendamentos</button></div>
+     <div class="filters"><div class="seg"><button data-rt="orcamento" class="${S.recTipo==='orcamento'?'on':''}">Orçamentos</button><button data-rt="agendamento" class="${S.recTipo==='agendamento'?'on':''}">Agendamentos</button></div>
      <div class="seg"><button data-mine="0" class="${!S.mine?'on':''}">Time</button><button data-mine="1" class="${S.mine?'on':''}">Só os meus</button></div></div></div>
    <div class="goal"><div><div class="note">Em jogo agora</div><b>${fK(sum(rl))}</b></div><div><div class="note">Leads para recuperar</div><b>${fInt(rl.length)}</b></div><div><div class="note">Só os 10 primeiros somam</div><b>${fK(sum(top))}</b> <span class="note">(${fPct(sum(top),sum(rl))} do total)</span></div></div>
    <div class="stack">${top.map((l,i)=>{const s=nextStep(l);const late=s&&s.due<0;return`<div class="rrow"><span class="rk ${i<3?'top':''}">${i+1}</span>
@@ -2039,7 +2039,8 @@ document.addEventListener('click',e=>{
   if(d.anby){S.anBy=d.anby;return render()}
   if(d.dk){S.dispK=d.dk;return render()}
   if(d.plead!==undefined){const w=win(S.period);const ls=base(null,'').filter(l=>l.resp===d.plead||l.events.some(e=>e.by===d.plead&&e.day>=w[0]&&e.day<=w[1]));return openList(short(d.plead)+' · leads da carteira e movimentados no período',[...ls].sort((a,b)=>b.value-a.value))}
-  if(d.rt!==undefined){S.recTipo=d.rt;return render()}
+  /* sem "Todos" (pedido de 18/12/2026): Orçamentos ou Agendamentos, sempre separados */
+  if(d.rt){S.recTipo=d.rt;return render()}
   if(d.mine){S.mine=d.mine==='1';return render()}
   if(d.lead)return openLead(d.lead);
   if(d.person!==undefined){S.person=S.person===d.person?'':d.person;render();return toast(S.person?'Painel filtrado por '+short(S.person):'Filtro removido')}
