@@ -8,7 +8,7 @@ var PER_PRESETS = [
   { id: 'trim', r: 'Este trimestre' }, { id: 'ano', r: 'Este ano' }, { id: 'tudo', r: 'Todo o período' }
 ];
 /* período inicial de cada página: as de análise partem de 30 dias; as de lista mostram tudo até a pessoa filtrar */
-var PER_PADRAO = { hoje: '30d', pipelines: 'tudo', analises: '30d', funil: 'tudo', leads: 'tudo', fluxo: '30d', calendario: 'tudo', mensagens: '30d', iamanager: '7d', regras: '30d' };
+var PER_PADRAO = { hoje: '30d', pipelines: 'hoje', analises: '30d', funil: 'tudo', leads: 'tudo', fluxo: '30d', calendario: 'tudo', mensagens: '30d', iamanager: '7d', regras: '30d' };
 var PER_CAMPOS = [['entrada', 'Entrada do lead'], ['contato', 'Último contato'], ['agendamento', 'Agendamento']];
 var PER_MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 var PER = {};
@@ -34,8 +34,10 @@ function perCalc(id) {
 }
 function perRotuloPreset(id) { var p = PER_PRESETS.filter(function (x) { return x.id === id; })[0]; return p ? p.r : 'Personalizado'; }
 function perNormal(p) { if (p.id !== 'custom') { var c = perCalc(p.id); p.de = c[0]; p.ate = c[1]; } p.cmp = p.cmp !== false; p.dia = perHoje(); return p; }
+/* páginas que sempre abrem no período padrão, sem lembrar o último (Kanban: sempre "Hoje", pedido de 18/12/2026) */
+var PER_SEMPRE_PADRAO = { pipelines: 1 };
 function perLer(aba) {
-  var bruto = lerLS('crm-per-' + aba), p = null;
+  var bruto = PER_SEMPRE_PADRAO[aba] ? null : lerLS('crm-per-' + aba), p = null;
   try { p = bruto ? JSON.parse(bruto) : null; } catch (e) { p = null; }
   var valido = p && (p.id === 'custom' ? perDiaOk(p.de) && perDiaOk(p.ate) && p.de <= p.ate : PER_PRESETS.some(function (x) { return x.id === p.id; }));
   return perNormal(valido ? { id: p.id, de: p.de, ate: p.ate, cmp: p.cmp } : { id: PER_PADRAO[aba] || '30d', cmp: true });

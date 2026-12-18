@@ -2100,8 +2100,8 @@ function embMsg(id,m){const E=EMB[id];if(E)try{E.f.contentWindow.postMessage(m,l
 function posPipe(){for(const id in EMBURL){const slot=document.getElementById(id);const E=EMB[id];
   if(!slot){if(E&&!E.modal)E.w.style.display='none';continue}
   const P=embHost(id);if(P.modal)continue;const top0=slot.getBoundingClientRect().top;slot.style.height=Math.max(520,innerHeight-Math.max(top0,0)-12)+'px';
-  const r=slot.getBoundingClientRect();const mn=(document.querySelector('main')||slot).getBoundingClientRect();P.w.style.cssText=`position:absolute;z-index:5;display:block;left:${mn.left+scrollX}px;top:${r.top+scrollY}px;width:${mn.width}px;height:${r.height}px`;
-  embMsg(id,{clinexEmbed:'tema',dark:isDark()});if(id==='pipeSlot')embMsg(id,{clinexEmbed:'sub',sub:S.pipTab||'kanban'});if(id==='regSlot')embMsg(id,{clinexEmbed:'aba',aba:regAba()})}}
+  const r=slot.getBoundingClientRect();const mn=(document.querySelector('main')||slot).getBoundingClientRect();const volta=P.w.style.display!=='block'&&P.f.dataset.ok==='1';P.w.style.cssText=`position:absolute;z-index:5;display:block;left:${mn.left+scrollX}px;top:${r.top+scrollY}px;width:${mn.width}px;height:${r.height}px`;
+  embMsg(id,{clinexEmbed:'tema',dark:isDark()});if(id==='pipeSlot'){embMsg(id,{clinexEmbed:'sub',sub:S.pipTab||'kanban'});if(volta)embMsg(id,{clinexEmbed:'perPadrao'})} /* voltou ao Kanban: abre em "Hoje" */if(id==='regSlot')embMsg(id,{clinexEmbed:'aba',aba:regAba()})}}
 window.addEventListener('resize',()=>posPipe());window.addEventListener('scroll',()=>{if(Object.values(EMB).some(E=>!E.modal))posPipe()},{passive:true});
 window.addEventListener('message',e=>{const d=e.data||{};if(d.clinexEmbed!=='modal')return;const E=Object.values(EMB).find(x=>x.f.contentWindow===e.source);if(!E)return;
   E.modal=!!d.aberto;if(E.modal)E.w.style.cssText='position:fixed;inset:0;z-index:300;display:block';else posPipe()});

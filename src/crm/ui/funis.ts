@@ -133,14 +133,14 @@ function fvFiltros() {
   var ord = h('div', { class: 'seg', role: 'group', 'aria-label': 'Ordenar os cards' }, FV_ORDENS.map(function (p) {
     return h('button', { type: 'button', title: p[2], 'aria-pressed': String(fvOrdem() === p[0]), text: p[1], onclick: function () { FV.ordem = p[0]; gravarLS('crm-fv-ordem', p[0]); desenhar(true); } });
   }));
-  var temFiltro = perFiltrando('pipelines') || f.unidade || f.responsavel || f.q || f.estrelas;
+  var temFiltro = perGet('pipelines').id !== PER_PADRAO.pipelines || f.unidade || f.responsavel || f.q || f.estrelas;
   return h('div', { class: 'fv-filtros' }, [
     busca,
     h('label', { class: 'fv-f' }, [h('span', { text: 'Ordenar' }), ord]),
     h('select', { class: 'in', 'aria-label': 'Unidade', onchange: function (e) { f.unidade = e.target.value; fvRecarregarCards(); } }, [h('option', { value: '', text: 'Todas as unidades' })].concat(D.unidades.map(function (u) { return h('option', { value: u, text: u, selected: f.unidade === u }); }))),
     h('select', { class: 'in', 'aria-label': 'Responsável', onchange: function (e) { f.responsavel = e.target.value; fvRecarregarCards(); } }, [h('option', { value: '', text: 'Todos os responsáveis' })].concat(D.responsaveis.map(function (u) { return h('option', { value: u, text: u, selected: f.responsavel === u }); }))),
     h('select', { class: 'in', 'aria-label': 'Estrelas', onchange: function (e) { f.estrelas = Number(e.target.value); desenhar(true); } }, [h('option', { value: '0', text: 'Todas as estrelas' })].concat([1, 2, 3, 4, 5].map(function (n) { return h('option', { value: String(n), text: fvEstrelas(n), selected: f.estrelas === n }); }))),
-    temFiltro ? botao('Limpar', '', function () { FV.f = { de: '', ate: '', unidade: '', responsavel: '', q: '', estrelas: 0 }; FV.criacao = false; perSalvar('pipelines', { id: 'tudo', cmp: perComparar('pipelines') }); FV.EXE = null; FV.REL = null; FV.LOG = null; fvRecarregarCards(); desenhar(true); }, 'x') : null
+    temFiltro ? botao('Limpar', '', function () { FV.f = { de: '', ate: '', unidade: '', responsavel: '', q: '', estrelas: 0 }; FV.criacao = false; perSalvar('pipelines', { id: PER_PADRAO.pipelines, cmp: perComparar('pipelines') }); FV.EXE = null; FV.REL = null; FV.LOG = null; fvRecarregarCards(); desenhar(true); }, 'x') : null
   ]);
 }
 /* datas do período, regra padrão (decisão de 15/12/2026): entrada e colunas finais pelo dia em que o card caiu nelas; colunas de trabalho
