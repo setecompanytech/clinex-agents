@@ -13,7 +13,8 @@ import type { EstadoFunis, Funil } from './tipos.js';
  * minuto). Movimento automático (paciente respondeu, conferência do Clinilink, sistema) que é resultado do lead (respondeu, agendou,
  * converteu) vai para quem trabalha o lead (responsável do card); o resto automático fica com o nome da automação (linha "Fora da equipe").
  * Conversões: só cards que ESTÃO hoje na coluna de convertido e entraram nela no período (a mesma data do selo "Conversão" e do Mapa de
- * conversão). A orgânica (paciente foi direto à recepção) não conta para ninguém.
+ * conversão), e contam para quem trabalha o lead (responsável do card), não para quem arrastou: a Vanuza arrasta a maioria das conversões
+ * da equipe. A orgânica (paciente foi direto à recepção) não conta para ninguém.
  */
 export type GrupoPlacar = 'a' | 'b' | 'c' | 'd' | 'o';
 const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -38,25 +39,28 @@ export function placarDoFunil(est: EstadoFunis, leads: Lead[], f: Funil, de: str
   const colunas: Record<GrupoPlacar, string[]> = { a: [], b: [], c: [], d: [], o: [] };
   f.stages.forEach((e, i) => { const g = grupoDaColuna(e.label); if (i > 0 && g !== 'org') colunas[g].push(e.label); });
   const dentro = (em: string) => { const d = diaBRT(em); return d >= de && d <= ate; };
+  const pessoa = (n?: string): n is string => !!n?.trim() && ehPessoa(n) && !/clinilink|paciente|sistema|automa|confer|motor|sem autor|^ia\b|^crm\b|whatsapp/i.test(n);
 
   for (const a of est.atribuicoes) {
     if (a.funilId !== f.id || a.caseStatus === 'removido') continue;
     if (unidade && (a.ultimoSnapshot.unidade ?? '') !== unidade) continue;
     const l = leadDoCard.get(a.cardId);
     const id = l ? l.id : `card:${a.cardId}`;
-    const resp = est.extras[a.cardId]?.responsavel || l?.atendente || '';
+    // quem trabalha o lead: o responsável do card; sem ele, o atendente do lead; sem ele, quem fez o último contato com o paciente
+    const r0 = est.extras[a.cardId]?.responsavel, contato = l ? [...l.eventos].reverse().find((e) => e.tipo === 'contato' && pessoa(e.atendente))?.atendente : undefined;
+    const resp = pessoa(r0) ? r0 : pessoa(l?.atendente) ? (l?.atendente as string) : contato ?? '';
     const valor = valorExibido(a, est.extras[a.cardId]);
     const atual = etapaDe(f, a.stageId);
     const gAtual = atual ? grupoDaColuna(atual.label) : null;
     const quem = (por: string, em: string, g: GrupoPlacar | 'org') => {
       const p = por.trim();
-      if (p && ehPessoa(p)) return p;
+      if (pessoa(p)) return p;
       if (/^crm \(lead\)$/i.test(p) && l) { // o card seguiu o lead: vale quem mudou o lead naquele minuto
         const t = Date.parse(em);
-        const ev = [...l.eventos].reverse().find((e) => { const q = Date.parse(e.quando); return q <= t + 60_000 && q >= t - 10 * 60_000 && ehPessoa(e.atendente); });
+        const ev = [...l.eventos].reverse().find((e) => { const q = Date.parse(e.quando); return q <= t + 60_000 && q >= t - 10 * 60_000 && pessoa(e.atendente); });
         if (ev?.atendente) return ev.atendente;
       }
-      if ((g === 'a' || g === 'b' || g === 'c') && resp && ehPessoa(resp)) return resp;
+      if ((g === 'a' || g === 'b' || g === 'c') && resp) return resp;
       return p || 'Sistema';
     };
     const vistos = new Set<string>(); // um card conta uma vez por pessoa e grupo
@@ -77,10 +81,20 @@ export function placarDoFunil(est: EstadoFunis, leads: Lead[], f: Funil, de: str
       const ult = [...a.historico].reverse().find((m) => { const e = etapaHist(f, stageIdDoHistorico(m)); return e && grupoDaColuna(e.label) === gAtual; });
       if (ult && dentro(ult.em)) {
         if (gAtual === 'org') { org.n++; org.v += valor; org.ids.push(id); }
-        else { const x = L(quem(ult.por ?? '', ult.em, 'c')); x.c.push(id); x.val += valor; }
+        // conversão: para quem trabalha o lead (regra do time, igual ao placar antigo), mesmo que outra pessoa tenha arrastado o card
+        else { const x = L(resp || quem(ult.por ?? '', ult.em, 'c')); x.c.push(id); x.val += valor; }
       }
     }
   }
-  const pessoa = (n: string) => ehPessoa(n) && !/clinilink|paciente|sistema|automa|confer|motor|sem autor|^ia\b|^crm\b/i.test(n);
+  // nome curto ("Rafaela") junta com o nome completo do time ("RAFAELA DOS REIS BARROS") quando só um nome completo começa por ele
+  const N = (s: string) => norm(s).trim();
+  for (const x of [...linhas.values()]) {
+    if (/\s/.test(x.n.trim()) || !pessoa(x.n)) continue;
+    const alvo = [...linhas.values()].filter((y) => y !== x && /\s/.test(y.n.trim()) && N(y.n).split(/\s+/)[0] === N(x.n));
+    if (alvo.length !== 1) continue;
+    const y = alvo[0];
+    for (const g of ['a', 'b', 'c', 'd', 'o'] as const) for (const id of x[g]) if (!y[g].includes(id)) y[g].push(id);
+    y.val += x.val; linhas.delete(x.n);
+  }
   return { funil: { id: f.id, nome: f.nome, dimensao: f.dimensao }, de, ate, colunas, linhas: [...linhas.values()].map((x) => ({ ...x, pessoa: pessoa(x.n) })), org };
 }
