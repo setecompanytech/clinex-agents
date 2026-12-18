@@ -12,6 +12,8 @@ import { classeDaEtapa, diaBRT, diffDia, etapaDe, somaDia, stageIdDoHistorico, v
 export type TipoConversao = 'ativo' | 'organico' | 'recuperado';
 export type Conversao = {
   cardId: string; funilId: string; funil: string; paciente: string; codigo: string | null; valor: number; itens: string;
+  /** valor = o negociado no card quando a equipe preencheu (negociado = true); sem ele, o do orçamento no Clinilink (já com desconto) */
+  negociado: boolean; valorOrcamento: number;
   unidade: string | null; tipo: TipoConversao; coluna: string;
   /** quando entrou na coluna de convertido (ISO) e o dia em Belém */
   em: string; dia: string;
@@ -45,6 +47,7 @@ function linha(P: EstadoFunis, f: Funil, a: Atribuicao, coluna: string, tipo: Ti
   const dia = diaBRT(a.enteredAt), criado = snap.criadoEm ? diaBRT(snap.criadoEm) : null;
   return {
     cardId: a.cardId, funilId: f.id, funil: f.nome, paciente: snap.paciente, codigo: snap.codigo ?? null, valor: valorExibido(a, x),
+    negociado: x?.valorNegociado !== undefined && x?.valorNegociado !== null, valorOrcamento: snap.valor ?? 0,
     itens: (snap.itens ?? []).slice(0, 4).join(', ').slice(0, 160), unidade: snap.unidade ?? null, tipo, coluna,
     em: a.enteredAt, dia, por: mov?.por?.trim() || null, responsavel: x?.responsavel ?? null,
     criado, diasAteConverter: criado ? Math.max(0, diffDia(criado, dia)) : null,
