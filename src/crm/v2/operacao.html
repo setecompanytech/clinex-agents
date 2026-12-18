@@ -500,6 +500,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--panel2)}tr.sel td{bac
 /* número clicável (enxugamento v4): abre a lista dos leads por trás dele */
 .lk{all:unset;cursor:pointer;border-bottom:1px dashed color-mix(in srgb,currentColor 38%,transparent);transition:color .15s}.lk:hover{color:var(--acc)}.lk:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:4px}
 .aorg{display:flex;gap:12px;flex-wrap:wrap;font-size:12.5px;color:var(--mut);margin:2px 0 8px}.aorg span{display:inline-flex;align-items:center;gap:5px}.aorg .lk{font-weight:800;color:var(--ink)}
+.limp{display:flex;gap:14px;align-items:flex-start;padding:14px;border:1px solid var(--line);border-radius:14px}.limp .lk b{font-size:26px;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
 .rtab tr.rk-fora td{color:var(--mut)}.rtab tfoot td{border-top:2px solid var(--line);padding-top:10px}
 .seg.pq{margin:0 0 12px;flex-wrap:wrap}
 .ptot{flex-wrap:wrap}.ptot b{white-space:nowrap}
@@ -1143,7 +1144,17 @@ V.hoje=()=>{
   const placarH=rankCard(movRank(pool(),w),`<h2><span class="num">3</span>Placar do time · movimentações ${suf} ${info('mov')}</h2>`,'Só quem atende, por valor convertido; a mesma conta do Pipeline › Visão geral de movimentação. A conversão ativa vai para quem trabalha o lead. Total = a soma das colunas.','mt');
   return head(`${sau}, ${nm}`,`Painel geral · ${periodLabelOf(S.gp)}. Orçamentos e agendamentos separados em todos os números.`,
     `<div class="seg" role="group" aria-label="Período">${GPER.map(([k,t])=>`<button data-gp="${k}" class="${S.gp===k?'on':''}">${t}</button>`).join('')}</div>`+unitSel())+
-  kpis+`<div class="grid g21 mt" style="align-items:start">${fila}${pipe}</div>`+placarH};
+  kpis+`<div class="grid g21 mt" style="align-items:start">${fila}${pipe}</div>`+placarH+limpezaH()};
+/* Limpeza de dados (enxugamento v4, página 6): o que impede os números de baterem. Cada número abre os leads para corrigir;
+   item zerado sai da tela. Respeita a unidade escolhida (pool). */
+function limpezaL(k){const P=pool();
+  if(k==='resp')return P.filter(l=>!l.resp&&(ACTIVE.includes(l.stage)||l.convType==='ativo'));
+  if(k==='zero')return P.filter(l=>!l.value);
+  if(k==='outro')return P.filter(l=>l.stage==='Descarte'&&l.motivo==='Outro'&&!l.motivoTxt);return[]}
+const LIMP=[['resp','sem responsável','em andamento ou convertidos pelo comercial: a conversão não conta para ninguém no Placar'],['zero','com valor R$ 0','não pesam no valor em jogo nem no valor convertido; edite o valor no lead'],['outro','descartados como "Outro" sem motivo escrito','não dá para saber por que perdemos']];
+function limpezaH(){const it=LIMP.map(([k,t,d])=>({k,t,d,n:limpezaL(k).length})).filter(x=>x.n);if(!it.length)return'';
+  return`<div class="card mt"><div class="bh"><div><h2>Limpeza de dados</h2><p class="note">Leads com cadastro incompleto. Corrigir estes deixa o Placar, o valor em jogo e os motivos de perda certos. Clique no número para abrir a lista.</p></div></div>
+   <div class="grid g3">${it.map(x=>`<div class="limp"><button class="lk" data-limp="${x.k}" type="button" title="Ver os leads"><b>${fInt(x.n)}</b></button><div><b>leads ${x.t}</b><div class="note">${x.d}</div></div></div>`).join('')}</div></div>`}
 
 /* ---------- PIPELINE · o que o Mapa de conversão usa ----------
    A aba Escoamento saiu a pedido em 16/12/2026. Ficaram o dia de hoje e o rótulo do dia (Belém) e abrir o card no kanban
@@ -1945,6 +1956,7 @@ document.addEventListener('click',e=>{
   if(d.period){S.period=d.period;return render()}
   if(d.hoje){S.hojeTab=d.hoje;return render()}
   if(d.gp){S.gp=d.gp;return render()}
+  if(d.limp){const x=LIMP.find(y=>y[0]===d.limp);return openList('Limpeza de dados · leads '+(x?x[1]:''),limpezaL(d.limp).slice().sort((a,b)=>b.value-a.value))}
   if(d.gk&&G_LAST){const T={rec:'Leads',conv:'Conversões',ca:'Conversões ativas',co:'Conversões orgânicas'}[d.gk];return openList(T+' '+G_LAST.suf,G_LAST.g.L[d.gk]||[])}
   if(d.rk&&RK_LAST){const[i,k]=d.rk.split('|');const R=RK_LAST,u=i==='org'?null:i==='f'?R.fora:R.rank[+i];const ids=u?u.S[k]:R.org.ids;if(!ids)return;
     const col=(RKCOL.find(c=>c[0]===k)||[,'Conversões'])[1];return openList(`${u?(i==='f'?'Fora da equipe':short(u.n)):'Orgânicas'} · ${col}`,LEADS.filter(l=>ids.has(l.id)))}
