@@ -965,8 +965,8 @@ const DICT=[
  {id:'atraso',nome:'Passo atrasado',como:'Próximo passo com data anterior a hoje',regra:'Passos automáticos não contam'},
  {id:'prazo',nome:'Acima do prazo da etapa',como:'Dias na etapa maiores que o limite (Em aberto 1, Sem retorno 10, Em negociação 15)',regra:''},
  {id:'lh',nome:'Leads (Painel geral)',como:'Cards que entraram nos pipelines (coluna Em aberto do Orçamentos e do No-show) no período, pelo dia em que entraram',regra:'Orçamentos = pipeline de Orçamentos; Agendamentos = pipeline No-show. Os cards chegam pela rotina do Clinilink (03:00) ou pelo Sincronizar'},
- {id:'cvh',nome:'Conversões (Painel geral)',como:'Leads que converteram no período, pela data da conversão, só do tipo escolhido na chave Conversão ativa / Conversão orgânica',regra:'Ativa = o comercial trabalhou o lead; orgânica = o paciente foi direto à recepção, sem o comercial. Orçamento = pagou o orçamento; agendamento = compareceu e pagou'},
- {id:'txh',nome:'Taxa de conversão (Painel geral)',como:'Dos leads que ENTRARAM no período, quantos % já tiveram conversão do tipo escolhido (ativa ou orgânica). Ex.: dos 30 orçamentos que entraram hoje, quantos foram convertidos ativos',regra:'Separada em orçamentos e agendamentos. Conta a conversão de quem entrou no período, mesmo que tenha convertido depois; quem converteu no período mas entrou antes não entra nesta taxa'},
+ {id:'cvh',nome:'Conversões (Painel geral)',como:'Leads que converteram no período, pela data da conversão, só do tipo escolhido na chave Conversão ativa / Conversão orgânica. Inclui os cards do Pipelines sem lead numa coluna de conversão (ex.: Recuperado do No-show), pela data em que entraram na coluna',regra:'Ativa = o comercial trabalhou o lead; orgânica = o paciente foi direto à recepção, sem o comercial. Orçamento = pagou o orçamento; agendamento = compareceu e pagou'},
+ {id:'txh',nome:'Taxa de conversão (Painel geral)',como:'As conversões do período (as mesmas do card Conversões, do tipo escolhido: ativa ou orgânica) ÷ os leads que ENTRARAM no período. Ex.: 111 conversões ativas ÷ 1.072 orçamentos que entraram = 10,4%',regra:'Separada em orçamentos e agendamentos. Embaixo, a safra: quantas dessas conversões são de leads que entraram no próprio período; o resto são leads mais antigos que converteram agora'},
  {id:'vch',nome:'Valor convertido (Painel geral)',como:'Soma do valor dos leads convertidos no período, do tipo escolhido (ativa ou orgânica)',regra:'Mesmo recorte das conversões'},
  {id:'mov',nome:'Placar do time',como:'Um pipeline por vez (Orçamentos em aberto ou No-show). Cada número é um card que entrou naquela coluna do Kanban no período, contado uma vez por pessoa. Conta para quem arrastou o card; quando o card andou porque a pessoa mudou o lead, conta para quem mudou o lead. O que andou sozinho (o paciente respondeu, o Clinilink conferiu) conta para quem trabalha o lead (responsável do card; sem ele, quem fez o contato) quando é resultado (respondeu, agendou); o resto automático fica em "Fora da equipe"',regra:'Converteu/Recuperou = cards que estão hoje na coluna de convertido e entraram nela no período (a mesma data do Mapa de conversão), sempre para quem trabalha o lead, mesmo que outra pessoa tenha arrastado o card. Ordem: valor convertido, depois movimentos. Gestão e integrações ficam fora'},
  {id:'pc',nome:'1º contato',como:'Mediana de dias do D0 até a 1ª mensagem ou ligação',regra:'Quanto antes, mais responde'}];
@@ -1189,16 +1189,25 @@ const GPER=[['hoje','Hoje'],['7','7 dias'],['30','30 dias']];
 /* Visão de conversão ativa x orgânica (pedido de 18/12/2026). ct = o tipo escolhido na chave do Painel geral. Para cada tipo:
    cv/vv = conversões e valor do tipo no período (pela data da conversão); sf/tx = taxa por SAFRA: dos leads que ENTRARAM no período,
    quantos já converteram desse tipo ("dos 30 orçamentos que entraram hoje, quantos foram convertidos ativos?"). Card sem lead: pela coluna. */
+/* tipo e dia da conversão. Card do Pipelines sem lead (_card) ou cópia de um lead no 2º pipeline (_cp): pela coluna do card, e o dia é a
+   entrada na coluna (Recuperado do No-show = conversão ativa). Lead: o status do lead. Antes o card Taxa contava 7 recuperados sem lead e o
+   card Conversões mostrava 0 (18/12/2026). */
+const colTipo=c=>{c=String(c||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');return /organic/.test(c)?'organico':/recuperad|convertid|ganho/.test(c)?'ativo':null};
+const cvTipo=l=>(l._card||l._cp)?(l._c?colTipo(l._c.col):null):l.convType;
+const cvDia=l=>(l._card||l._cp)?(cvTipo(l)?-((l._c&&l._c.dc)||0):null):l.convDay;
 function G(w,ct){ct=ct||S.gconv||'ativo';const P=pool();const inW=d=>d!=null&&d>=w[0]&&d<=w[1];const comC=LEADS.some(l=>l._c);
   const ent=comC?LEADS.concat(CARDS_SL).filter(l=>l._c&&inW(l._c.e0)&&(S.includeTests||!l.isTest)&&(!S.unit||l._c.u===S.unit)):P.filter(l=>inW(l.d0));
-  const conv=P.filter(l=>l.convType&&inW(l.convDay));
-  const ehCt=l=>ct==='ativo'?l.convType==='ativo':!!l.convType&&l.convType!=='ativo';
-  const convDe=l=>l._card?(ct==='ativo'?l.stage==='Convertido ativo':l.stage==='Convertido orgânico'):ehCt(l);
-  const L={rec:ent,conv,ca:conv.filter(l=>l.convType==='ativo'),co:conv.filter(l=>l.convType!=='ativo'),cct:conv.filter(ehCt),sf:ent.filter(convDe)};
+  const cardsConv=comC?CARDS_SL.filter(l=>l._card&&cvTipo(l)&&inW(cvDia(l))&&(S.includeTests||!l.isTest)&&(!S.unit||l._c.u===S.unit)):[];
+  const conv=P.filter(l=>l.convType&&inW(l.convDay)).concat(cardsConv);
+  const ehCt=l=>{const t=cvTipo(l);return ct==='ativo'?t==='ativo':!!t&&t!=='ativo'};
+  const convDe=ehCt;
+  const L={rec:ent,conv,ca:conv.filter(l=>cvTipo(l)==='ativo'),co:conv.filter(l=>cvTipo(l)!=='ativo'),cct:conv.filter(ehCt),sf:ent.filter(convDe)};
   /* orçamento x agendamento pelo pipeline do card (como os leads), não pelo nome do exame: orçamento convertido aparecia em Agendamentos */
-  const by=t=>{const re=ent.filter(l=>(l._c?l._c.f:l.tipo)===t),cv=conv.filter(l=>(l._c?l._c.f:l.tipo)===t),ca=cv.filter(l=>l.convType==='ativo'),co=cv.filter(l=>l.convType!=='ativo'),cc=cv.filter(ehCt),sf=re.filter(convDe);
-    return{rec:re.length,conv:cv.length,val:sum(cv),taxa:pctN(cv.length,re.length),ca:ca.length,co:co.length,va:sum(ca),vo:sum(co),cv:cc.length,vv:sum(cc),sf:sf.length,tx:pctN(sf.length,re.length)}};
-  const o=by('orcamento'),a=by('agendamento'),t={};for(const k of ['rec','conv','val','ca','co','va','vo','cv','vv','sf'])t[k]=o[k]+a[k];t.taxa=pctN(t.conv,t.rec);t.tx=pctN(t.sf,t.rec);return{o,a,t,L,ct}}
+  /* taxa (pedido de 18/12/2026): as MESMAS conversões do card Conversões ÷ leads que entraram no período; sf/sx = a safra (dos que entraram,
+     quantos já converteram), mostrada embaixo */
+  const by=t=>{const re=ent.filter(l=>(l._c?l._c.f:l.tipo)===t),cv=conv.filter(l=>(l._c?l._c.f:l.tipo)===t),ca=cv.filter(l=>cvTipo(l)==='ativo'),co=cv.filter(l=>cvTipo(l)!=='ativo'),cc=cv.filter(ehCt),sf=re.filter(convDe);
+    return{rec:re.length,conv:cv.length,val:sum(cv),taxa:pctN(cv.length,re.length),ca:ca.length,co:co.length,va:sum(ca),vo:sum(co),cv:cc.length,vv:sum(cc),sf:sf.length,tx:pctN(cc.length,re.length),sx:pctN(sf.length,re.length)}};
+  const o=by('orcamento'),a=by('agendamento'),t={};for(const k of ['rec','conv','val','ca','co','va','vo','cv','vv','sf'])t[k]=o[k]+a[k];t.taxa=pctN(t.conv,t.rec);t.tx=pctN(t.cv,t.rec);t.sx=pctN(t.sf,t.rec);return{o,a,t,L,ct,w}}
 /* variação contra uma base fraca (ex.: +1.606%) não diz nada: acima de 5x e com diferença de 10 ou mais, mostra "sem base para comparar" */
 function dv(cur,prev,kind,lab){if(prev==null)return'';if(kind==='pp'){const d=cur-prev;return`<span class="${d>=0?'up':'dn'}">${d>=0?'▲':'▼'} ${Math.abs(d).toLocaleString('pt-BR',{maximumFractionDigits:1})} p.p.</span> <span class="note">${lab}</span>`}
   if(!prev)return cur?`<span class="note">${lab}: 0</span>`:'';if(cur>prev*5&&cur-prev>=10)return`<span class="note" title="No período anterior: ${prev.toLocaleString('pt-BR',{maximumFractionDigits:0})}">sem base para comparar (${lab})</span>`;const d=(cur-prev)/prev*100;return`<span class="${d>=0?'up':'dn'}">${d>=0?'▲':'▼'} ${Math.abs(d).toLocaleString('pt-BR',{maximumFractionDigits:0})}%</span> <span class="note">${lab}</span>`}
@@ -1226,7 +1235,7 @@ const gTipo=l=>l._c?l._c.f:l.tipo;
 function openGDet(k,t){if(!G_LAST)return;const g=G_LAST.g,org=g.ct==='organico';
   const tn=t==='orcamento'?'Orçamentos':t==='agendamento'?'Agendamentos':'Orçamentos e agendamentos';
   const fil=a=>t?a.filter(l=>gTipo(l)===t):a;
-  const ls=fil(g.L[k==='val'?'cct':k]||[]),ent=fil(g.L.rec),conv=k!=='rec';
+  const ls=fil(g.L[k==='val'||k==='sf'?'cct':k]||[]),ent=fil(g.L.rec),conv=k!=='rec';
   const tit=({rec:'Leads que entraram',cct:'Conversões '+(org?'orgânicas':'ativas'),val:'Valor convertido '+(org?'orgânico':'ativo'),sf:'Taxa de conversão '+(org?'orgânica':'ativa')})[k]+' · '+tn+' '+G_LAST.suf;
   const quem=l=>l.resp?short(l.resp):'Sem responsável';
   const mov=l=>{if(l.convDay==null||!l.events)return'';const e=[...l.events].reverse().find(x=>x.day===l.convDay&&TEAM.includes(x.by));return e&&e.by!==l.resp?short(e.by):''};
@@ -1235,12 +1244,13 @@ function openGDet(k,t){if(!G_LAST)return;const g=G_LAST.g,org=g.ct==='organico';
   const grp=(a,key)=>{const R={};for(const l of a){const n=key(l);const r=R[n]||(R[n]={n,q:0,v:0});r.q++;r.v+=l.value||0}return Object.values(R)};
   const RS=grp(ls,quem).sort((a,b)=>b.v-a.v||b.q-a.q),mxv=Math.max(1,...RS.map(r=>r.v));
   const CS=conv?[]:grp(ls,col).sort((a,b)=>b.q-a.q),mxq=Math.max(1,...CS.map(r=>r.q));
-  const ord=[...ls].sort((a,b)=>(b.value||0)-(a.value||0)||(conv?(b.convDay??-1e9)-(a.convDay??-1e9):ent0(b)-ent0(a)));
-  const kp=conv?`<div><div class="note">${k==='sf'?'Entraram e converteram':'Conversões'}</div><b>${fInt(ls.length)}</b>${k==='sf'?` <span class="note">de ${fInt(ent.length)} (${fPct(ls.length,ent.length)})</span>`:''}</div><div><div class="note">Valor convertido</div><b>${fBRL(tot)}</b></div><div><div class="note">Ticket médio</div><b>${fBRL(ls.length?tot/ls.length:0)}</b></div><div><div class="note">Sem responsável</div><b>${fInt(ls.filter(l=>!l.resp).length)}</b></div>`
+  const ord=[...ls].sort((a,b)=>(b.value||0)-(a.value||0)||(conv?(cvDia(b)??-1e9)-(cvDia(a)??-1e9):ent0(b)-ent0(a)));
+  const gw=g.w||[-1e9,1e9],saf=ls.filter(l=>{const e=ent0(l);return e!=null&&e>=gw[0]&&e<=gw[1]}).length;
+  const kp=conv?`<div><div class="note">Conversões</div><b>${fInt(ls.length)}</b>${k==='sf'?` <span class="note">÷ ${fInt(ent.length)} leads que entraram = ${fPct(ls.length,ent.length)}</span>`:''}</div>${k==='sf'?`<div><div class="note">Delas, de leads do próprio período</div><b>${fInt(saf)}</b> <span class="note">(${fPct(saf,ent.length)}) · ${fInt(ls.length-saf)} de leads mais antigos</span></div>`:''}<div><div class="note">Valor convertido</div><b>${fBRL(tot)}</b></div><div><div class="note">Ticket médio</div><b>${fBRL(ls.length?tot/ls.length:0)}</b></div><div><div class="note">Sem responsável</div><b>${fInt(ls.filter(l=>!l.resp).length)}</b></div>`
     :`<div><div class="note">Leads</div><b>${fInt(ls.length)}</b></div><div><div class="note">Valor somado</div><b>${fBRL(tot)}</b></div><div><div class="note">Já converteram</div><b>${fInt(ls.filter(l=>l.convType).length)}</b></div><div><div class="note">Sem responsável</div><b>${fInt(ls.filter(l=>!l.resp).length)}</b></div>`;
   const pq=`<div class="bt" style="margin:14px 0 6px">${conv?'Por quem converteu':'Por responsável'}</div><div class="scroll"><table class="ftab"><thead><tr><th>Pessoa</th><th class="n">${conv?'Conversões':'Leads'}</th><th class="n">Valor</th><th style="width:30%"></th><th class="n">% do valor</th></tr></thead><tbody>${RS.map(r=>`<tr><td><b>${esc(r.n)}</b></td><td class="n">${fInt(r.q)}</td><td class="n"><b>${fBRL(r.v)}</b></td><td><div class="vbar"><i style="width:${r.v/mxv*100}%;background:${r.n==='Sem responsável'?'var(--mut)':'var(--s6)'}"></i></div></td><td class="n note">${fPct(r.v,tot)}</td></tr>`).join('')||'<tr><td colspan="5" class="note">Nada neste recorte.</td></tr>'}</tbody></table></div>`;
   const pc=conv?'':`<div class="bt" style="margin:14px 0 6px">Onde estão agora (coluna do Kanban)</div><div class="scroll"><table class="ftab"><thead><tr><th>Coluna</th><th class="n">Leads</th><th class="n">Valor</th><th style="width:34%"></th></tr></thead><tbody>${CS.map(r=>`<tr><td><b>${esc(r.n)}</b></td><td class="n">${fInt(r.q)}</td><td class="n">${fBRL(r.v)}</td><td><div class="vbar"><i style="width:${r.q/mxq*100}%;background:var(--s3)"></i></div></td></tr>`).join('')}</tbody></table></div>`;
-  const tb=`<div class="scroll lstw"><table class="gdk"><thead><tr><th>Paciente</th>${conv?'<th>Convertido em</th>':'<th>Coluna agora</th><th>Entrou em</th>'}<th>Unidade</th><th>${conv?'Quem converteu':'Responsável'}</th><th class="n">Valor</th></tr></thead><tbody>${ord.slice(0,300).map(l=>{const m=conv?mov(l):'';return`<tr class="click" data-lead="${l.id}"><td><b>${esc(l.name)}</b><div class="note">${esc([...new Set(l.exams||[])].join(' + '))}</div></td>${conv?`<td class="n">${l.convDay!=null?fD(l.convDay):'—'}</td>`:`<td><span class="pill p-mut">${esc(col(l))}</span></td><td class="n">${fD(ent0(l))}</td>`}<td class="note">${esc(uni(l))}</td><td>${l.resp?esc(short(l.resp)):'<span class="note">sem responsável</span>'}${m?`<div class="note">movido por ${esc(m)}</div>`:''}</td><td class="n"><b>${fBRL(l.value||0)}</b></td></tr>`}).join('')||`<tr><td colspan="6" class="note">Nenhum lead neste recorte.</td></tr>`}</tbody></table></div>${ls.length>300?'<p class="note">Mostrando os 300 de maior valor · veja todos no Pipeline.</p>':''}`;
+  const tb=`<div class="scroll lstw"><table class="gdk"><thead><tr><th>Paciente</th>${conv?'<th>Convertido em</th>':'<th>Coluna agora</th><th>Entrou em</th>'}<th>Unidade</th><th>${conv?'Quem converteu':'Responsável'}</th><th class="n">Valor</th></tr></thead><tbody>${ord.slice(0,300).map(l=>{const m=conv?mov(l):'';return`<tr class="click" data-lead="${l.id}"><td><b>${esc(l.name)}</b><div class="note">${esc([...new Set(l.exams||[])].join(' + '))}</div></td>${conv?`<td class="n">${cvDia(l)!=null?fD(cvDia(l)):'—'}<div class="note">entrou ${fD(ent0(l))}</div></td>`:`<td><span class="pill p-mut">${esc(col(l))}</span></td><td class="n">${fD(ent0(l))}</td>`}<td class="note">${esc(uni(l))}</td><td>${l.resp?esc(short(l.resp)):'<span class="note">sem responsável</span>'}${m?`<div class="note">movido por ${esc(m)}</div>`:''}</td><td class="n"><b>${fBRL(l.value||0)}</b></td></tr>`}).join('')||`<tr><td colspan="6" class="note">Nenhum lead neste recorte.</td></tr>`}</tbody></table></div>${ls.length>300?'<p class="note">Mostrando os 300 de maior valor · veja todos no Pipeline.</p>':''}`;
   cur=null;LIST={title:tit,leads:ls,gdet:[k,t]};FROMLIST=false;
   $('#modal').innerHTML=`<div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start"><div><h2 style="font-size:20px">${esc(tit)}</h2><p class="note" style="margin:2px 0 0">Os mesmos leads do número do Painel geral${conv?' · quem converteu = responsável do lead (a regra do Placar)':''} · clique num lead para abrir o card</p></div><button class="btn sm" data-close aria-label="Fechar">✕</button></div>
   <div class="goal" style="margin-top:12px">${kp}</div>${pq}${pc}
@@ -1261,11 +1271,11 @@ V.hoje=()=>{
   const lk=(k,txt)=>`<button class="lk" data-gk="${k}" type="button" title="Ver os leads">${txt}</button>`;
   const ao=(a,o,f)=>`<div class="aorg"><span><i class="sw" style="background:var(--s6)"></i>Ativas ${lk('ca',f(a))}</span><span><i class="sw" style="background:var(--ok)"></i>Orgânicas ${lk('co',f(o))}</span></div>`;
   /* taxa por safra: "X de N" em cada tipo, e o X abre os leads */
-  const sfRow=(x,cor,nome,t)=>`<button class="srow gdet" data-gdet="sf:${t}" type="button" title="Detalhar ${nome.toLowerCase()}"><span><i class="sw" style="background:${cor}"></i>${nome}</span><b>${fP(x.tx)} <span class="note" style="font-weight:500">(${fInt(x.sf)} de ${fInt(x.rec)})</span><span class="gch" aria-hidden="true">›</span></b></button>`;
+  const sfRow=(x,cor,nome,t)=>`<button class="srow gdet" data-gdet="sf:${t}" type="button" title="Detalhar ${nome.toLowerCase()}"><span><i class="sw" style="background:${cor}"></i>${nome}</span><b>${fP(x.tx)} <span class="note" style="font-weight:500">(${fInt(x.cv)} de ${fInt(x.rec)})</span><span class="gch" aria-hidden="true">›</span></b></button>`;
   const kpis=`<div class="grid g4">
    ${K('Leads '+suf,'lh',lk('rec',fInt(g.t.rec)),dv(g.t.rec,p?.t.rec,'%',lab),split(g.o.rec,g.a.rec,fInt,1,'rec'))}
    ${K(`Conversões ${ctS} `+suf,'cvh',lk('cct',fInt(g.t.cv)),dv(g.t.cv,p?.t.cv,'%',lab),split(g.o.cv,g.a.cv,fInt,1,'cct'))}
-   ${K(`Taxa de conversão ${ctA} `+suf,'txh',lk('sf',fP(g.t.tx)),dv(g.t.tx,p?.t.tx,'pp',lab),`<div class="split"><div class="note" style="margin-bottom:4px">${fInt(g.t.sf)} de ${fInt(g.t.rec)} leads que entraram ${suf} já tiveram conversão ${ctA}</div>${sfRow(g.o,'var(--orc)','Orçamentos','orcamento')}${sfRow(g.a,'var(--agd)','Agendamentos','agendamento')}</div>`)}
+   ${K(`Taxa de conversão ${ctA} `+suf,'txh',lk('sf',fP(g.t.tx)),dv(g.t.tx,p?.t.tx,'pp',lab),`<div class="split"><div class="note" style="margin-bottom:4px">${fInt(g.t.cv)} conversões ${ctS} ÷ ${fInt(g.t.rec)} leads que entraram ${suf}. Delas, ${fInt(g.t.sf)} são de leads do próprio período (${fP(g.t.sx)}) e ${fInt(Math.max(0,g.t.cv-g.t.sf))} de leads mais antigos</div>${sfRow(g.o,'var(--orc)','Orçamentos','orcamento')}${sfRow(g.a,'var(--agd)','Agendamentos','agendamento')}</div>`)}
    ${K(`Valor convertido ${ctO} `+suf,'vch',lk('val',fK(g.t.vv)),dv(g.t.vv,p?.t.vv,'%',lab),split(g.o.vv,g.a.vv,fK,1,'val'))}</div>`;
   /* 2. Fila de recuperação */
   let rl=recovery();if(S.mine)rl=rl.filter(l=>meuLead(l));if(S.recTipo)rl=rl.filter(l=>l.tipo===S.recTipo);
@@ -1489,11 +1499,11 @@ V.funil=()=>{
   const MES=['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'],MESL=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
   /* um pipeline por vez (pedido de 18/12/2026: "tenho que saber se estou analisando No-show ou Orçamentos"); a mesma escolha do Placar */
   const exF=rkFunil(),exFu=FUNIS.find(f=>f.id===exF),exDim=exFu?exFu.dim:'',exNome=exFu?exFu.nome:'';
-  const ex=S.ex;const cv=all.filter(l=>l.convDay!=null&&l.convType&&(!exDim||gTipo(l)===exDim));
+  const ex=S.ex;const cv=all.filter(l=>l.convDay!=null&&l.convType&&(!exDim||gTipo(l)===exDim)).concat(CARDS_SL.filter(l=>l._card&&cvTipo(l)&&cvDia(l)!=null&&(!S.unit||l._c.u===S.unit)&&(!exDim||l._c.f===exDim)));
   const inM=l=>dt(l.convDay).getMonth()===ex.m;
   const nD=new Date(2026,ex.m+1,0).getDate();
   const labs=ex.mode==='mes'?Array.from({length:nD},(_,k)=>String(k+1)):MES;
-  const bk=t=>{const a=Array.from({length:labs.length},()=>[]);for(const l of cv){if((l.convType==='ativo')!==(t==='ativo'))continue;const d=dt(l.convDay);if(ex.mode==='mes'&&d.getMonth()!==ex.m)continue;a[ex.mode==='mes'?d.getDate()-1:d.getMonth()].push(l)}return a};
+  const bk=t=>{const a=Array.from({length:labs.length},()=>[]);for(const l of cv){if((cvTipo(l)==='ativo')!==(t==='ativo'))continue;const d=dt(cvDia(l));if(ex.mode==='mes'&&d.getMonth()!==ex.m)continue;a[ex.mode==='mes'?d.getDate()-1:d.getMonth()].push(l)}return a};
   const bA=bk('ativo'),bO=bk('organico'),tA=bA.flat(),tO=bO.flat();const totC=tA.concat(tO);const totN=totC.length,totV=sum(totC);
   const DSEM=['dom','seg','ter','qua','qui','sex','sáb'],tipL=labs.map((_,i)=>ex.mode==='mes'?DSEM[new Date(2026,ex.m,i+1).getDay()]+', '+String(i+1).padStart(2,'0')+'/'+String(ex.m+1).padStart(2,'0'):MESL[i]+' de 2026');
   const hj=dt(0),hojeI=hj.getFullYear()!==2026?-1:ex.mode==='mes'?(hj.getMonth()===ex.m?hj.getDate()-1:-1):hj.getMonth();
@@ -2283,7 +2293,7 @@ async function carregar(fresco){const pm=recarregarMgr();
   for(const k of Object.keys(META))delete META[k];Object.assign(META,D.meta);
   troca(SYSTEM,['IA CRM','Sistema','Clinilink']);
   if(D.usuario){USERS.atendente=USERS.gestao=USERS.admin=D.usuario.nome;if(!carregar.feito)S.role=D.usuario.perfil==='admin'?'admin':'gestao'}
-  LEADS=D.leads;protegerLocais();rawRows=LEADS.length;merged=0;ENTRADAS=D.entradas||[];CARDS_SL=D.cardsSemLead||[];FUNIS=(D.funis||[]).slice().sort((a,b)=>(a.dim==='orcamento'?0:1)-(b.dim==='orcamento'?0:1));
+  LEADS=D.leads;protegerLocais();rawRows=LEADS.length;merged=0;ENTRADAS=D.entradas||[];CARDS_SL=D.cardsSemLead||[];for(const c of CARDS_SL)if(!c._card)c._cp=1;FUNIS=(D.funis||[]).slice().sort((a,b)=>(a.dim==='orcamento'?0:1)-(b.dim==='orcamento'?0:1));
   if(!carregar.feito){S.team=new Set(TEAM);S.ex.m=HOJE0[1]}else for(const t of TEAM)if(!S.team.has(t))S.team.add(t);
   await pm;carregar.feito=true;CARREGADO_EM=new Date();
 }
