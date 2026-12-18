@@ -242,17 +242,20 @@ const seg = (ms: number) => (ms >= 1000 ? `${f1(ms / 1000)} s` : `${f0(ms)} ms`)
 
 // ----------------------------------------------------------------------------------------------- principal
 
-export type Opcoes = { desde: number; ate: number; rotulo: string; fonte: { tipo: 'real' | 'demo'; origens: string[]; avisos: string[] } };
+/** passoAnterior: com ele, o "período anterior" é o mesmo trecho deslocado esse tanto para trás (períodos por dia do calendário:
+ *  hoje até agora x ontem até a mesma hora; 7 dias x os 7 dias antes). Sem ele, a janela logo antes, do mesmo tamanho. */
+export type Opcoes = { desde: number; ate: number; rotulo: string; fonte: { tipo: 'real' | 'demo'; origens: string[]; avisos: string[] }; passoAnterior?: number };
 
 export function analisar(todos: Evento[], o: Opcoes) {
   const duracao = o.ate - o.desde;
-  const antesDesde = o.desde - duracao;
+  const passoAnt = Math.max(duracao, o.passoAnterior ?? duracao);
+  const antesDesde = o.desde - passoAnt, antesAte = o.ate - passoAnt;
   const naJanela = todos.filter((e) => { const t = quando(e); return t >= o.desde && t <= o.ate; });
-  const naAnterior = todos.filter((e) => { const t = quando(e); return t >= antesDesde && t < o.desde; });
+  const naAnterior = todos.filter((e) => { const t = quando(e); return t >= antesDesde && t < antesAte; });
 
   const convsTodas = construirConversas(todos.filter((e) => quando(e) >= antesDesde - DIA && quando(e) <= o.ate), o.ate);
   const convs = convsTodas.filter((c) => c.inicio >= o.desde && c.inicio <= o.ate);
-  const convsAnt = convsTodas.filter((c) => c.inicio >= antesDesde && c.inicio < o.desde);
+  const convsAnt = convsTodas.filter((c) => c.inicio >= antesDesde && c.inicio < antesAte);
   const k = kpisDe(convs, naJanela);
   const temAnterior = convsAnt.length > 0;
   const kAnt: Kpis | null = temAnterior ? kpisDe(convsAnt, naAnterior) : null;

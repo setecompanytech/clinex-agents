@@ -65,10 +65,10 @@ export async function montarBI(periodo: Periodo, fonte: Fonte, agora = Date.now(
  * já guarda na memória 60 dias de eventos (o período + o anterior), então o período escolhido e o anterior a ele saem do mesmo histórico,
  * sem leitura nova no banco.
  */
-export async function montarBIJanela(desdeMs: number, ateMs: number, rotulo: string, agora = Date.now(), esperaMs?: number) {
+export async function montarBIJanela(desdeMs: number, ateMs: number, rotulo: string, agora = Date.now(), esperaMs?: number, passoAnterior?: number) {
   const janela = Math.max(HORA, ateMs - desdeMs);
-  const r = await eventosReais(agora, janela, desdeMs - janela - 12 * HORA, esperaMs);
-  return analisar(r.todos, { desde: desdeMs, ate: ateMs, rotulo, fonte: { tipo: 'real', origens: r.origens, avisos: r.avisos } });
+  const r = await eventosReais(agora, janela, desdeMs - Math.max(janela, passoAnterior ?? 0) - 12 * HORA, esperaMs);
+  return analisar(r.todos, { desde: desdeMs, ate: ateMs, rotulo, fonte: { tipo: 'real', origens: r.origens, avisos: r.avisos }, passoAnterior });
 }
 
 /**
