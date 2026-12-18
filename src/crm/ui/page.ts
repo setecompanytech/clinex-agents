@@ -257,7 +257,7 @@ ${parte_avisos}
 .fv-resumo b{font:800 18px "Segoe UI Variable Display","Segoe UI";color:var(--ink)}.fv-resumo .ruim b{color:var(--bad)}
 .fv-rot{display:inline-flex;gap:6px;align-items:center;color:var(--mut);font-size:12.5px;margin-left:auto}.fv-rot.ruim{color:var(--bad)}
 .fv-quadro{display:flex;gap:12px;overflow-x:auto;padding:2px 2px 14px;align-items:stretch;scroll-snap-type:x proximity}
-.fv-col{flex:1 0 268px;max-width:520px;scroll-snap-align:start;display:flex;flex-direction:column;border:1px solid var(--line);border-top:3px solid var(--ec);border-radius:16px;background:linear-gradient(180deg,color-mix(in srgb,var(--ec) 7%,var(--card2)),var(--card));max-height:calc(100vh - 250px);min-height:220px;transition:box-shadow .15s,border-color .15s}
+.fv-col{flex:1 0 268px;max-width:520px;scroll-snap-align:start;display:flex;flex-direction:column;border:1px solid var(--line);border-top:3px solid var(--ec);border-radius:16px;background:linear-gradient(180deg,color-mix(in srgb,var(--ec) 7%,var(--card2)),var(--card));max-height:calc(100vh - var(--fvtop,236px) - 30px);min-height:220px;transition:box-shadow .15s,border-color .15s}
 .fv-col.alvo{border-color:var(--ec);box-shadow:0 0 0 2px color-mix(in srgb,var(--ec) 55%,transparent),0 12px 34px color-mix(in srgb,var(--ec) 25%,transparent)}
 .fv-col>header{padding:12px 13px 8px}
 .fv-col-t{display:flex;align-items:center;justify-content:space-between;gap:8px}.fv-col-t b{font-size:13.5px;letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

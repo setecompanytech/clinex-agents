@@ -62,6 +62,22 @@ function fvCarregarCards() {
 function fvAtualizar() {
   return fvCarregarLista().then(fvCarregarCards).then(function () { if (S.aba === 'pipelines') desenhar(true); }).catch(function (e) { FV.erro = e.message; FV.carregando = false; if (S.aba === 'pipelines') desenhar(true); });
 }
+/* 18/12/2026: as colunas do kanban vão do topo do quadro até o fim da janela. Antes era 100vh - 250px fixos: dentro do painel (V2)
+   o quadro começa a ~125px do topo e as colunas cortavam ~110px antes do fim da tela. --fvtop = onde o quadro começa, medido a cada
+   mudança da tela e a cada redimensionamento (uma leitura de posição por quadro desenhado, sem custo perceptível). */
+var fvAltPend = false;
+function fvAjustarAltura() {
+  fvAltPend = false;
+  var q = document.querySelector('.fv-quadro'); if (!q) return;
+  var t = Math.max(0, Math.round(q.getBoundingClientRect().top + (window.scrollY || 0)));
+  if (document.documentElement.style.getPropertyValue('--fvtop') !== t + 'px') document.documentElement.style.setProperty('--fvtop', t + 'px');
+}
+function fvAgendarAltura() { if (fvAltPend) return; fvAltPend = true; requestAnimationFrame(fvAjustarAltura); }
+(function () {
+  var ligar = function () { try { new MutationObserver(fvAgendarAltura).observe(document.body, { childList: true, subtree: true }); } catch (e) { /* navegador antigo: fica o padrão */ } fvAgendarAltura(); };
+  if (document.body) ligar(); else document.addEventListener('DOMContentLoaded', ligar);
+  window.addEventListener('resize', fvAgendarAltura);
+})();
 /* Troca só o resumo e as colunas do kanban, sem refazer a tela (cabeçalho e filtros ficam como estão: nada pisca e o campo de busca não perde o cursor).
    Devolve false se a tela não está no formato esperado (carregando, outra aba): aí quem chamou redesenha tudo. */
 function fvRepintarKanban() {
