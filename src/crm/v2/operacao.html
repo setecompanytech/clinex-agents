@@ -954,7 +954,7 @@ const DICT=[
  {id:'cvh',nome:'Conversões (Painel geral)',como:'Leads que compareceram e pagaram no período, pela data da conversão',regra:'Ativos e orgânicos. Orçamento = pagou o orçamento; agendamento = compareceu e pagou'},
  {id:'txh',nome:'Taxa de conversão (Painel geral)',como:'Conversões do período ÷ leads recebidos no período, por tipo',regra:'Teto de 100%. Num dia só oscila muito: olhe também 7 e 30 dias'},
  {id:'vch',nome:'Valor convertido (Painel geral)',como:'Soma do valor pago pelos leads convertidos no período',regra:'Mesmo recorte das conversões'},
- {id:'mov',nome:'Placar do time',como:'Movimentos de etapa dos leads no período (Aberto → Negociação, Negociação → Agendado, Agendado → Convertido, Sem retorno/descarte). O que o paciente, o Clinilink ou o sistema moveram e as conversões contam para quem trabalha o lead (o responsável)',regra:'Mesma conta do ranking do Pipeline. Ordem: valor convertido (só Convertido ativo), depois movimentos. Gestão e integrações ficam fora'},
+ {id:'mov',nome:'Placar do time',como:'Um pipeline por vez (Orçamentos em aberto ou No-show). Cada número é um card que entrou naquela coluna do Kanban no período, contado uma vez por pessoa. Conta para quem arrastou o card; quando o card andou porque a pessoa mudou o lead, conta para quem mudou o lead. O que andou sozinho (o paciente respondeu, o Clinilink conferiu a conversão) conta para o responsável do card quando é resultado (respondeu, agendou, converteu); o resto automático fica em "Fora da equipe"',regra:'Converteu/Recuperou = cards que estão hoje na coluna de convertido e entraram nela no período (a mesma data do Mapa de conversão). Ordem: valor convertido, depois movimentos. Gestão e integrações ficam fora'},
  {id:'pc',nome:'1º contato',como:'Mediana de dias do D0 até a 1ª mensagem ou ligação',regra:'Quanto antes, mais responde'}];
 const dictOf=id=>DICT.find(d=>d.id===id);
 
@@ -1075,23 +1075,46 @@ function movRank(leads,w){const mv={};let mvN=0;const mvL=new Set(),US={};const 
   const fora=novo('Fora da equipe');fora.quem=[];
   for(const u of todos.filter(u=>!ehAtendente(u.n))){fora.quem.push(u.n);for(const k of ['a','b','c','d','lig','o','tot','conv','val'])fora[k]+=u[k];for(const k in u.S)u.S[k].forEach(id=>fora.S[k].add(id));u.L.forEach(id=>fora.L.add(id))}
   return{mv,mvN,mvL,rank,fora,org}}
+/* Placar pelo Kanban (pedido de 18/12/2026: "tem que analisar orçamentos com a opção de analisar no show também; tem que bater as colunas").
+   Um pipeline por vez e as colunas do próprio Kanban; cada número é um card que entrou naquela coluna no período. Os dados vêm do servidor
+   (api/pipelines/placar/dados, conta em src/crm/pipeline/placar.ts). Antes o placar lia o histórico do lead e misturava os dois pipelines. */
+const RKP={cache:{},busy:'',erro:''};
+const RKT={orcamento:{a:'Respondeu',b:'Agendou',c:'Converteu',d:'Perdeu',o:'Outros'},agendamento:{a:'Retomada',b:'Agendou',c:'Recuperou',d:'Perdeu',o:'Outros'}};
+function rkFunil(){const ids=FUNIS.map(f=>f.id);if(S.rkF===undefined){try{S.rkF=localStorage.getItem('clx-rkf')||''}catch(_){S.rkF=''}}if(ids.includes(S.rkF))return S.rkF;const o=FUNIS.find(f=>f.dim==='orcamento');return o?o.id:(ids[0]||'')}
+function rkSeg(fid){return FUNIS.length>1?`<div class="seg" role="group" aria-label="Qual pipeline">${FUNIS.map(f=>`<button data-rkf="${f.id}" class="${fid===f.id?'on':''}" type="button" aria-pressed="${fid===f.id}">${esc(f.nome)}</button>`).join('')}</div>`:''}
+function rkPlacar(w){const fid=rkFunil();if(!fid)return null;const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  const key=`funilId=${encodeURIComponent(fid)}&de=${ymd(dt(w?w[0]:-399))}&ate=${ymd(dt(w?w[1]:0))}${S.unit?'&unidade='+encodeURIComponent(S.unit):''}`;
+  const j=RKP.cache[key];
+  if(!j){if(RKP.busy!==key){RKP.busy=key;RKP.erro='';fetch(API_BASE+'api/pipelines/placar/dados?'+key,{credentials:'same-origin',cache:'no-store'}).then(r=>r.json().then(x=>{if(!r.ok)throw new Error(x.mensagem||('erro '+r.status));return x})).then(x=>{RKP.cache[key]=x;RKP.busy='';render()}).catch(e=>{RKP.busy='';RKP.erro=e.message||'erro';render()})}return{fid,carregando:true}}
+  const T=RKT[j.funil.dimensao]||RKT.orcamento,lst=g=>j.colunas[g]||[];
+  const cols=['a','b','c','d','o'].filter(g=>g==='o'||lst(g).length).map(g=>[g,T[g],g==='o'?'outras colunas de trabalho':'foi para '+lst(g).join(' ou ')]);
+  const G5=['a','b','c','d','o'];
+  const mk=x=>{const u={n:x.n,a:x.a.length,b:x.b.length,c:x.c.length,d:x.d.length,o:x.o.length,lig:0,tot:0,conv:x.c.length,val:x.val,L:new Set(),S:{},p:x.pessoa};for(const g of G5){u.S[g]=new Set(x[g]);x[g].forEach(id=>u.L.add(id))}u.tot=G5.reduce((t,g)=>t+u[g],0);return u};
+  const todos=j.linhas.map(mk),eq=u=>u.p&&ehAtendente(u.n);
+  const rank=todos.filter(eq).sort((a,b)=>b.val-a.val||b.tot-a.tot);
+  const fora={n:'Fora da equipe',a:0,b:0,c:0,d:0,o:0,lig:0,tot:0,conv:0,val:0,L:new Set(),S:{a:new Set(),b:new Set(),c:new Set(),d:new Set(),o:new Set()},quem:[]};
+  for(const u of todos.filter(u=>!eq(u))){fora.quem.push(u.n);for(const k of [...G5,'tot','conv','val'])fora[k]+=u[k];for(const k in u.S)u.S[k].forEach(id=>fora.S[k].add(id));u.L.forEach(id=>fora.L.add(id))}
+  return{fid,rank,fora,org:{n:j.org.n,v:j.org.v,ids:new Set(j.org.ids)},cols,dim:j.funil.dimensao,nome:j.funil.nome}}
 const MEDAL=['#f5b545','#aab4c8','#d98a52'];
 const iniNome=n=>String(n).split(/[\s(]+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase();
 /* pódio dos 3 primeiros + tabela de todos; vazio = aviso no lugar do pódio */
 /* R = resultado do movRank. Cada número do placar abre a lista dos leads por trás dele (enxugamento v4); a última linha soma tudo e as
    conversões (ativas + orgânicas) batem com o topo do Painel geral. */
 let RK_LAST=null;
-function rankCard(R,titulo,nota,cls){const rank=R.rank,fora=R.fora,org=R.org;RK_LAST=R;
+function rankCard(R,titulo,nota,cls){const seg=R.fid?rkSeg(R.fid):'';
+  if(R.carregando)return`<div class="card${cls?' '+cls:''}"><div class="bh"><div>${titulo}<p class="note">${nota}</p></div>${seg}</div><div class="rk-vazio">${RKP.erro?`<b>Não deu para carregar o placar</b><span class="note">${esc(RKP.erro)}. Atualize a página.</span>`:'<b>Carregando o placar do Kanban…</b><span class="note">Lendo as movimentações dos cards no período.</span>'}</div></div>`;
+  const rank=R.rank,fora=R.fora,org=R.org;RK_LAST=R;
   const totVal=Math.max(1,rank.reduce((t,u)=>t+u.val,0)+fora.val);const tot=k=>rank.reduce((t,u)=>t+u[k],0)+fora[k];
   /* coluna sem nenhum registro no período (hoje: Ligações, que ninguém registra no CRM) sai da tela; o Total continua = a soma */
-  const cols=RKCOL.filter(([k])=>!['lig','o'].includes(k)||tot(k)>0);
+  const cols=(R.cols||RKCOL).filter(([k])=>!['lig','o'].includes(k)||tot(k)>0);
   const cel=(i,k,v)=>v?`<button class="lk" data-rk="${i}|${k}" type="button" title="Ver os leads">${fInt(v)}</button>`:'<span class="note">0</span>';
   const linha=(u,i,cl,rot)=>`<tr class="${cl}"><td>${rot}</td><td>${i==='f'?`<b title="${esc((u.quem||[]).join(', '))}">Fora da equipe</b><div class="note">${esc((u.quem||[]).slice(0,4).join(', '))}${(u.quem||[]).length>4?'…':''}</div>`:`<span class="av">${esc(iniNome(u.n))}</span><b>${esc(u.n)}</b>`}</td>${cols.map(([k])=>`<td class="n">${cel(i,k,u[k])}</td>`).join('')}<td class="n"><b>${fInt(u.tot)}</b></td><td class="n">${fPct(u.conv,u.L.size)}</td><td class="n"><b>${fBRL(u.val)}</b></td><td><div class="vbar"><i style="width:${u.val/totVal*100}%;background:var(--ok)"></i></div></td></tr>`;
   const tabela=rank.length||fora.tot?`<div class="scroll"><table class="ftab rtab"><thead><tr><th>#</th><th>Usuário</th>${cols.map(([k,t,d])=>`<th class="n" title="${d}">${t}<div class="note" style="font-weight:500">${d}</div></th>`).join('')}<th class="n">Total</th><th class="n">Taxa</th><th class="n">Valor convertido</th><th style="width:9%">Part.</th></tr></thead><tbody>
    ${rank.map((u,i)=>linha(u,i,i<3?'top3':'',i<3?`<span class="mdl" style="--mc:${MEDAL[i]}">${i+1}</span>`:`<span class="note">${i+1}</span>`)).join('')}${fora.tot?linha(fora,'f','rk-fora','<span class="note">·</span>'):''}</tbody>
    <tfoot><tr><td></td><td><b>Total</b></td>${cols.map(([k])=>`<td class="n"><b>${fInt(tot(k))}</b></td>`).join('')}<td class="n"><b>${fInt(tot('tot'))}</b></td><td></td><td class="n"><b>${fBRL(tot('val'))}</b></td><td></td></tr></tfoot></table></div>
-   <p class="note mt">Conversões no período: <b>${fInt(tot('c'))}</b> ativas (${fBRL(tot('val'))}) + ${org.n?`<button class="lk" data-rk="org|c" type="button">${fInt(org.n)} orgânicas</button>`:'0 orgânicas'} (${fBRL(org.v)}) = <b>${fInt(tot('c')+org.n)}</b>, o mesmo número das Conversões do topo. Orgânica: o paciente foi direto à recepção, sem o comercial; não conta para ninguém. Total = a soma das colunas. Clique num número para ver os leads.</p>`:'';
-   return`<div class="card${cls?' '+cls:''}"><div class="bh"><div>${titulo}<p class="note">${nota}</p></div></div>
+   <p class="note mt">${R.fid?(R.dim==='agendamento'?`Recuperados no período: <b>${fInt(tot('c'))}</b> (${fBRL(tot('val'))}), cards que entraram em Recuperado no período`:`Conversões no período: <b>${fInt(tot('c'))}</b> ativas (${fBRL(tot('val'))}) + ${org.n?`<button class="lk" data-rk="org|c" type="button">${fInt(org.n)} orgânicas</button>`:'0 orgânicas'} (${fBRL(org.v)}) = <b>${fInt(tot('c')+org.n)}</b>, cards que entraram na coluna de convertido no período (a mesma data do Mapa de conversão). Orgânica: o paciente foi direto à recepção, sem o comercial; não conta para ninguém`)+`. Cada número é um card que entrou naquela coluna do Kanban de ${esc(R.nome)} no período. Total = a soma das colunas. Clique num número para ver os leads.`
+   :`Conversões no período: <b>${fInt(tot('c'))}</b> ativas (${fBRL(tot('val'))}) + ${org.n?`<button class="lk" data-rk="org|c" type="button">${fInt(org.n)} orgânicas</button>`:'0 orgânicas'} (${fBRL(org.v)}) = <b>${fInt(tot('c')+org.n)}</b>, o mesmo número das Conversões do topo. Orgânica: o paciente foi direto à recepção, sem o comercial; não conta para ninguém. Total = a soma das colunas. Clique num número para ver os leads.`}</p>`:'';
+   return`<div class="card${cls?' '+cls:''}"><div class="bh"><div>${titulo}<p class="note">${nota}</p></div>${seg}</div>
    ${rank.length?`<div class="podium">${[1,0,2].filter(i=>rank[i]).map(i=>{const u=rank[i];return`<div class="pod p${i+1}" style="--mc:${MEDAL[i]}">${i===0?`<svg class="crown" width="30" height="24" viewBox="0 0 24 20" fill="currentColor" aria-hidden="true"><path d="M2 17 0 5l6 5 6-9 6 9 6-5-2 12z"/></svg>`:''}<div class="avl">${esc(iniNome(u.n))}<span class="medal">${i+1}</span></div><b class="pn">${esc(u.n)}</b><div class="pv">${fBRL(u.val)}</div><div class="pm"><span><b>${fInt(u.conv)}</b> conversões</span><span><b>${fPct(u.conv,u.L.size)}</b> taxa</span><span><b>${fInt(u.tot)}</b> movimentos</span></div><div class="vbar"><i style="width:${u.val/totVal*100}%;background:var(--mc)"></i></div><div class="note">${fPct(u.val,totVal)} do valor convertido</div></div>`}).join('')}</div>`:'<div class="rk-vazio"><b>Ninguém movimentou leads neste período</b><span class="note">Quando a equipe responder, agendar ou converter, o ranking aparece aqui.</span></div>'}
    ${tabela}</div>`}
 
@@ -1176,7 +1199,7 @@ V.hoje=()=>{
    ${pqL.map(x=>`${pqL.length>1?`<div class="pqh"><b>${esc(x.f.nome)}</b><span class="note">${fInt(x.n)} em andamento · ${fK(x.v)}</span></div>`:''}<div class="prows">${pqRows(x)}</div>`).join('')}
    <p class="note mt">${FUNIS.length?`Colunas de trabalho: todos os cards, em qualquer período. Coluna de entrada e colunas finais: os cards que entraram nelas ${pqPer}, como no filtro de período do Kanban.`:'Os pipelines ainda não carregaram.'}</p></div>`;
   /* 4. Placar do time */
-  const placarH=rankCard(movRank(pool(),w),`<h2><span class="num">3</span>Placar do time · movimentações ${suf} ${info('mov')}</h2>`,'Só quem atende, por valor convertido; a mesma conta do Pipeline › Visão geral de movimentação. A conversão ativa vai para quem trabalha o lead. Total = a soma das colunas.','mt');
+  const placarH=rankCard(rkPlacar(w)||movRank(pool(),w),`<h2><span class="num">3</span>Placar do time · movimentações ${suf} ${info('mov')}</h2>`,'Só quem atende, por valor convertido. As colunas do Kanban do pipeline escolhido; a mesma conta do Pipeline › Visão geral de movimentação.','mt');
   return head(`${sau}, ${nm}`,`Painel geral · ${periodLabelOf(S.gp)}. Orçamentos e agendamentos separados em todos os números.`,
     `<div class="seg" role="group" aria-label="Período">${GPER.map(([k,t])=>`<button data-gp="${k}" class="${S.gp===k?'on':''}">${t}</button>`).join('')}</div>`+unitSel())+
   kpis+`<div class="grid g21 mt" style="align-items:start">${fila}${pipe}</div>`+placarH+limpezaH()};
@@ -1355,11 +1378,11 @@ V.funil=()=>{
   /* ranking = o Placar do Painel geral (enxugamento v4): todos os leads da unidade/responsável/estrelas/busca, movimentos no período.
      O "Filtrar por" (criação, agendamento, conversão) vale para a tabela e o mapa de calor, que olham só os leads do filtro. */
   const allR=base(null).filter(l=>(!S.pipIds||S.pipIds.has(l.id))&&(!q||l.name.toLowerCase().includes(q)||l.phone.includes(q)||l.exams.join(' ').toLowerCase().includes(q)||meta(l).cod.includes(q))&&(!pf.stars||meta(l).stars===+pf.stars));
-  const RK=movRank(allR,pw);const{mv,mvN,mvL}=movRank(all,pw);PF_ALL=all;
+  const RK=rkPlacar(pw)||movRank(allR,pw);const{mv,mvN,mvL}=movRank(all,pw);PF_ALL=all;
   const BYL={criacao:'criados',agendamento:'com agendamento marcado',conversao:'convertidos'}[pf.by]||'criados';
   const top=Object.entries(mv).sort((a,b)=>b[1]-a[1]).slice(0,6);
   /* "Quem está movimentando" no topo da aba (pedido de 16/12/2026); a tabela e o mapa de calor de etapas vêm depois */
-  const MOV=`${rankCard(RK,'<h2>Quem está movimentando</h2>','Só quem atende, por valor convertido: o mesmo Placar do Painel geral. A conversão ativa vai para quem trabalha o lead. Total = a soma das colunas.')}
+  const MOV=`${rankCard(RK,'<h2>Quem está movimentando</h2>','Só quem atende, por valor convertido: o mesmo Placar do Painel geral, com as colunas do Kanban do pipeline escolhido (os filtros de estrelas e busca não valem aqui).')}
    <div class="card" style="margin-top:16px"><div class="bh"><div><h2>Visão geral de movimentação</h2><p class="note">Leads ${BYL} ${pf.per==='tudo'?'em qualquer data':'no período'}: <button class="lk" data-pfall type="button"><b>${fInt(all.length)}</b></button>. Quantos deles foram de uma etapa para outra no período: ${fInt(mvN)} movimentações em ${fInt(mvL.size)} leads. A entrada inicial no kanban não conta. Leia da linha (de onde saiu) para a coluna (para onde foi).</p></div></div>
    <div class="scroll"><table class="ftab"><thead><tr><th>De</th><th></th><th>Para</th><th class="n">Leads</th><th style="width:34%">Volume</th><th class="n">% do total</th></tr></thead><tbody>${top.map(([k,n])=>{const[a,b]=k.split('|');const mx=Math.max(1,...top.map(x=>x[1]));return`<tr><td><i class="dot" style="background:${SCOL[a]}"></i><b>${a}</b></td><td class="note">→</td><td><i class="dot" style="background:${SCOL[b]}"></i><b>${b}</b></td><td class="n"><b>${fInt(n)}</b></td><td><div class="vbar"><i style="width:${n/mx*100}%;background:${SCOL[b]}"></i></div></td><td class="n note">${fPct(n,mvN)}</td></tr>`}).join('')||'<tr><td colspan="6" class="note">Nenhuma movimentação neste período.</td></tr>'}</tbody></table></div>
    <div class="bt" style="margin:18px 0 8px">Mapa de calor · linha = de onde saiu, coluna = para onde foi</div>
@@ -2004,8 +2027,9 @@ document.addEventListener('click',e=>{
   if(d.gp){S.gp=d.gp;return render()}
   if(d.limp){const x=LIMP.find(y=>y[0]===d.limp);return openList('Limpeza de dados · leads '+(x?x[1]:''),limpezaL(d.limp).slice().sort((a,b)=>b.value-a.value))}
   if(d.gk&&G_LAST){const T={rec:'Leads',conv:'Conversões',ca:'Conversões ativas',co:'Conversões orgânicas'}[d.gk];return openList(T+' '+G_LAST.suf,G_LAST.g.L[d.gk]||[])}
+  if(d.rkf){S.rkF=d.rkf;try{localStorage.setItem('clx-rkf',d.rkf)}catch(_){}return render()}
   if(d.rk&&RK_LAST){const[i,k]=d.rk.split('|');const R=RK_LAST,u=i==='org'?null:i==='f'?R.fora:R.rank[+i];const ids=u?u.S[k]:R.org.ids;if(!ids)return;
-    const col=(RKCOL.find(c=>c[0]===k)||[,'Conversões'])[1];return openList(`${u?(i==='f'?'Fora da equipe':short(u.n)):'Orgânicas'} · ${col}`,LEADS.filter(l=>ids.has(l.id)))}
+    const col=((R.cols||RKCOL).find(c=>c[0]===k)||[,'Conversões'])[1];const vis=new Set();return openList(`${u?(i==='f'?'Fora da equipe':short(u.n)):'Orgânicas'} · ${col}`,LEADS.concat(CARDS_SL).filter(l=>ids.has(l.id)&&!vis.has(l.id)&&vis.add(l.id)))}
   if(d.pfall!==undefined&&PF_ALL)return openList('Leads do filtro da Visão geral de movimentação',PF_ALL);
   if(d.pipq){S.pipQ=d.pipq;try{localStorage.setItem('clx-pipq',d.pipq)}catch(_){}return render()}
   if(d.pcol){const[fid,sid]=d.pcol.split('|');const f=FUNIS.find(x=>x.id===fid),c=f&&f.cols.find(x=>x.id===sid);if(!c)return;

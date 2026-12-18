@@ -21,6 +21,7 @@ import { ehCobertura, vinculosPorCard, type Vinculo } from '../mesmo-paciente.js
 import { PASSOS } from '../modelo.js';
 import { logMovimentacoes, painelExecutivo, relatorio } from './metricas.js';
 import { mapaConversao } from './mapa-conversao.js';
+import { placarDoFunil } from './placar.js';
 import { janelaDaQuery } from '../periodo.js';
 import { FunilError, type Atribuicao, type Dimensao, type Funil } from './tipos.js';
 import { responsaveis } from '../../lib/usuarios.js';
@@ -146,7 +147,7 @@ export function contatosDoLead(cardId: string): ContatoCard[] {
       const campos = m[3].split('\n').map((x) => { const i = x.indexOf(': '); return i > 0 ? { rotulo: x.slice(0, i).trim(), valor: x.slice(i + 2).trim() } : null; }).filter((x): x is { rotulo: string; valor: string } => !!x && !!x.valor).slice(0, 12);
       return { ...base, modelo: m[1], ...(m[2] ? { para: m[2] } : {}), ...(campos.length ? { campos } : {}) };
     }
-    const limpo = t.replace(/\bwamid\.\S+/g, '').replace(/\s*·\s*id\s*$/, '').trim().slice(0, 300);
+    const limpo = t.replace(/\bwamid\.\S+/g, '').replace(/\s*·\s*id\s*$/, '').replace(/\s*·\s*msg\s+[0-9a-f]{24}\b/g, '').trim().slice(0, 300);
     return { ...base, ...(limpo ? { observacao: limpo } : {}) };
   });
 }
@@ -424,6 +425,12 @@ pipelines.get('/mapa-conversao/dados', (req, res) => {
   res.json(mapaConversao(P(), q.mes, { funilId: q.funilId || undefined, unidade: q.unidade || undefined, responsavel: q.responsavel || undefined }));
 });
 pipelines.get('/relatorio/dados', (req, res) => { const { de, ate } = janela(req.query); res.json(relatorio(P(), funisDoPedido(req.query.funilId), de, ate)); });
+// Placar do time pelo Kanban de UM pipeline (Painel geral e Pipeline › Visão geral de movimentação): ver placar.ts
+pipelines.get('/placar/dados', (req, res) => {
+  const { de, ate } = janela(req.query);
+  const un = typeof req.query.unidade === 'string' && req.query.unidade ? req.query.unidade : undefined;
+  res.json(placarDoFunil(P(), estado.leads, achar(String(req.query.funilId ?? '')), de, ate, un));
+});
 pipelines.get('/log/dados', (req, res) => { const { de, ate } = janela(req.query); res.json(logMovimentacoes(P(), funisDoPedido(req.query.funilId), de, ate)); });
 pipelines.get('/:id/executivo', (req, res) => {
   res.json(painelExecutivo(P(), achar(req.params.id), janelaDaQuery(req.query, new Date()), new Date()));
