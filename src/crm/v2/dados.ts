@@ -13,7 +13,7 @@ import { MENSAGENS, MOTIVOS_DESCARTE, PASSOS } from '../modelo.js';
 import { responsaveis } from '../../lib/usuarios.js';
 import { atrasado, classeDaEtapa, diaDoPeriodo, diasNaEtapa, estrelas, etapaDe, valorExibido, visiveis } from '../pipeline/regras.js';
 import type { Atribuicao } from '../pipeline/tipos.js';
-import { TETO_SEM_RETORNO } from '../prazo-coluna.js';
+import { porQueParado, TETO_SEM_RETORNO } from '../prazo-coluna.js';
 /** dia em que o card entrou no pipeline (1º registro do histórico), relativo a hoje: "Leads" do Painel geral e a lista que o número abre */
 const entradaDoCard = (a: Atribuicao, hoje: string) => { const em = a.historico[0]?.em ?? a.enteredAt; return em ? diffDias(hoje, hojeDe(new Date(em))) : null; };
 
@@ -41,7 +41,8 @@ export type LeadV2 = {
   /** o card no Pipelines: dimensão, coluna, unidade e valor; fid/sid = funil e coluna; dp = dia que o filtro de período do kanban olha (null = coluna de trabalho, aparece sempre) */
   /** e0 = dia em que o card entrou no pipeline; st = estrelas do card (pelo valor, como no Kanban) */
   /** at = 1 quando o card passou do prazo da coluna e não saiu dela (a mesma regra do "N fora" do Kanban); dc = dias na coluna */
-  _c?: { f: string; col: string; u: string; v: number; fid: string; sid: string; dp: number | null; e0?: number | null; st?: number; at?: number; dc?: number } | null;
+  /** pq = por que o card acima do prazo continua na coluna (a regra da automação do prazo, em texto) */
+  _c?: { f: string; col: string; u: string; v: number; fid: string; sid: string; dp: number | null; e0?: number | null; st?: number; at?: number; dc?: number; pq?: string } | null;
   /** Card do Pipelines que não tem lead (ex.: cards do funil No-show): só entra na Jornada e nas listas dela. */
   _card?: boolean;
 };
@@ -146,7 +147,7 @@ export function umLeadV2(estado: Estado, l: Lead, agora: Date): LeadV2 {
       if (!e) continue;
       const dp = diaDoPeriodo(a, f);
       v._c = { f: f.dimensao, col: e.label, u: a.ultimoSnapshot.unidade || 'Sem unidade', v: valorExibido(a, estado.pipelines.extras[a.cardId]), fid: f.id, sid: e.id, dp: dp === null ? null : diffDias(hojeDe(agora), dp),
-        e0: entradaDoCard(a, hojeDe(agora)), st: estrelas(valorExibido(a, estado.pipelines.extras[a.cardId]), f.valorEstrela), at: atrasado(a, f, agora) ? 1 : 0, dc: diasNaEtapa(a, agora) };
+        e0: entradaDoCard(a, hojeDe(agora)), st: estrelas(valorExibido(a, estado.pipelines.extras[a.cardId]), f.valorEstrela), at: atrasado(a, f, agora) ? 1 : 0, dc: diasNaEtapa(a, agora), pq: porQueParado(f, a, l, agora) ?? undefined };
       return v;
     }
   }
@@ -170,6 +171,7 @@ export function dadosV2(estado: Estado, agora: Date, usuario: { nome: string; pe
   // Jornada do paciente = as colunas do Pipelines (pedido do usuário 04/12/2026: os números têm que bater com o Kanban e a lista tem que
   // trazer exatamente aqueles cards). Mesmos cards do Kanban (visiveis: sem os removidos), em qualquer período.
   const porCard = new Map(leads.flatMap((v, i) => (estado.leads[i].cardId ? [[estado.leads[i].cardId as string, v] as const] : [])));
+  const leadDoCard = new Map(estado.leads.filter((l) => l.cardId && !l.demo).map((l) => [l.cardId as string, l] as const));
   const cardsSemLead: LeadV2[] = [];
   for (const f of estado.pipelines.funis) {
     if (f.oculto || (f.dimensao !== 'orcamento' && f.dimensao !== 'agendamento')) continue;
@@ -180,7 +182,7 @@ export function dadosV2(estado: Estado, agora: Date, usuario: { nome: string; pe
       const x = estado.pipelines.extras[a.cardId];
       const valor = valorExibido(a, x);
       const dp = diaDoPeriodo(a, f);
-      const c = { f: f.dimensao, col: e.label, u: s.unidade || 'Sem unidade', v: valor, fid: f.id, sid: e.id, dp: dp === null ? null : diffDias(hoje, dp), e0: entradaDoCard(a, hoje), st: estrelas(valor, f.valorEstrela), at: atrasado(a, f, agora) ? 1 : 0, dc: diasNaEtapa(a, agora) };
+      const c = { f: f.dimensao, col: e.label, u: s.unidade || 'Sem unidade', v: valor, fid: f.id, sid: e.id, dp: dp === null ? null : diffDias(hoje, dp), e0: entradaDoCard(a, hoje), st: estrelas(valor, f.valorEstrela), at: atrasado(a, f, agora) ? 1 : 0, dc: diasNaEtapa(a, agora), pq: porQueParado(f, a, leadDoCard.get(a.cardId), agora) ?? undefined };
       const v = porCard.get(a.cardId);
       if (v) { if (!v._c) v._c = c; else cardsSemLead.push({ ...v, _c: c }); continue; } // o mesmo lead em dois funis conta nos dois
       const classe = classeDaEtapa(e.label);

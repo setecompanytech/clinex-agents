@@ -12,7 +12,7 @@ const { aplicar, criarLead, proximoPasso, somaDias, hojeDe } = await import('../
 const { funilDestino, ingerir } = await import('../src/crm/pipeline/ingestao.js');
 const { atrasado, funisPadrao, moverCard } = await import('../src/crm/pipeline/regras.js');
 const { alinharCardsELeads } = await import('../src/crm/sincroniaCardLead.js');
-const { prazoDasColunas } = await import('../src/crm/prazo-coluna.js');
+const { prazoDasColunas, porQueParado } = await import('../src/crm/prazo-coluna.js');
 type Estado = import('../src/crm/banco.js').Estado;
 type CardSnap = import('../src/crm/pipeline/tipos.js').CardSnap;
 type Lead = import('../src/crm/motor.js').Lead;
@@ -171,6 +171,16 @@ teste('teto do Sem Retorno (No-show): card sem lead também sai para Perdido', (
   const c = noshow({ comLead: false });
   prazoDasColunas(c.e, em('2026-12-18', '10:00'));
   assert.equal(prazoDasColunas(c.e, em('2026-12-26', '10:00')), 1); assert.equal(c.coluna(), 'Perdido');
+});
+
+teste('porQueParado: explica por que o card acima do prazo não andou (respondeu hoje, sem responsável) e some quando anda', () => {
+  const c = orcamento();
+  aplicar(c.l, { tipo: 'resposta', texto: 'Oi' } as never, em('2026-11-26', '08:00'));
+  const t = porQueParado(c.f, c.card(), c.l, AGORA)!;
+  assert.match(t, /Respondeu hoje às 8h/); assert.match(t, /SEM RESPONSÁVEL/);
+  const c2 = orcamento();
+  assert.match(porQueParado(c2.f, c2.card(), c2.l, em('2026-11-26', '16:00'))!, /8h às 15h/);
+  assert.equal(porQueParado(c2.f, c2.card(), c2.l, em('2026-11-18', '10:00')), null, 'dentro do prazo: sem justificativa');
 });
 
 void somaDias;

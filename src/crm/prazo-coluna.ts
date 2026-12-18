@@ -3,6 +3,7 @@ import { descartarPorPrazo, diaDoInstante, diffDias, encerrarPorPrazo, hojeDe, h
 import { chaveDaEtapa } from './noshow.js';
 import { atrasado, diaBRT, diasNaEtapa, etapaDe, moverCard } from './pipeline/regras.js';
 import { alinharCardsELeads } from './sincroniaCardLead.js';
+import type { Atribuicao, Funil } from './pipeline/tipos.js';
 
 /**
  * Prazo da coluna (pedido de 18/12/2026: "todos os leads de orçamentos em aberto e no-show batendo com a cadência; passou do prazo,
@@ -27,6 +28,39 @@ const fmtD = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
 export const TETO_SEM_RETORNO = 8;
 
 export type Espera = { cardId: string; motivo: 'conversando' | 'retorno combinado' | 'status' };
+
+const ROT: Record<string, string> = { aberto: 'Em aberto', sem_retorno: 'Sem retorno', negociacao: 'Em negociação', agendado: 'Agendado', convertido_ativo: 'Convertido ativo', convertido_organico: 'Convertido orgânico', descarte: 'Descarte' };
+
+/**
+ * Por que um card acima do prazo continua na coluna, em texto para a tela (pedido de 18/12/2026: "esse que tá aí, por que a automação
+ * não levou pra frente? tem que ter uma justificativa"). Segue as MESMAS regras do prazoDasColunas abaixo, na mesma ordem. null = o card
+ * não está acima do prazo.
+ */
+export function porQueParado(f: Funil, a: Atribuicao, l: Lead | undefined, agora: Date): string | null {
+  const e = etapaDe(f, a.stageId);
+  if (!e || a.caseStatus === 'removido') return null;
+  const hoje = hojeDe(agora), ns = f.dimensao === 'agendamento', lbl = norm(e.label);
+  const teto = (ns ? chaveDaEtapa(e.label) === 'semretorno' : /^sem retorno/.test(lbl)) && diasNaEtapa(a, agora) >= TETO_SEM_RETORNO;
+  if (!teto && !atrasado(a, f, agora)) return null;
+  if (!teto && !ns && !/nova tentativa|desconto|em negociacao/.test(lbl)) return `A coluna ${e.label} anda pela régua de mensagens, não pelo prazo: sai quando a próxima mensagem for enviada.`;
+  if (!teto && ns && chaveDaEtapa(e.label) !== 'retomada') return 'No No-show a automação do prazo só move a Retomada 1.';
+  if (!ns && !teto && !l) return 'Card sem lead no CRM: a automação não mexe nele. Mova o card à mão.';
+  if (l && !ns && !teto && (l.noShow || l.fonte === 'noshow')) return 'Lead do No-show num card de Orçamentos: a automação não mexe. Confira à mão.';
+  if (l) {
+    const r = [...l.eventos].reverse().find((x) => x.tipo === 'resposta');
+    if (r && diffDias(diaDoInstante(r.quando), hoje) <= 1) {
+      const quando = diaDoInstante(r.quando) === hoje ? 'hoje' : 'ontem';
+      return `Respondeu ${quando} às ${horaDe(new Date(r.quando)).h}h: a automação não tira da coluna quem está conversando. ${l.atendente ? `Responsável: ${l.atendente}, precisa responder.` : 'Está SEM RESPONSÁVEL: alguém precisa assumir o lead e responder.'}`;
+    }
+    if (l.retornoData && l.retornoData >= hoje) return `Retorno combinado com o paciente para ${fmtD(l.retornoData)}: espera a data.`;
+    const ok = teto ? l.status === 'sem_retorno' || l.status === 'negociacao' || l.status === 'aberto' || l.status === 'descarte'
+      : ns ? l.status === 'negociacao' : l.status === 'negociacao' || l.status === 'sem_retorno';
+    if (!ok) return `O lead está em ${ROT[l.status] ?? l.status} e o card em ${e.label}: card e lead desalinhados, a automação não mexe. Mova o card à mão.`;
+  }
+  const h = horaDe(agora).h;
+  if (h < 8 || h >= 15) return 'A automação do prazo roda das 8h às 15h: o card anda na próxima rodada, amanhã a partir das 8h.';
+  return 'Vai andar na próxima rodada da automação (roda várias vezes ao dia, das 8h às 15h).';
+}
 
 export function prazoDasColunas(est: Estado, agora: Date, esperas?: Espera[]): number {
   const hoje = hojeDe(agora), h = horaDe(agora).h;

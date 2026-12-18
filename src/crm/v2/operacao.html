@@ -677,6 +677,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--panel2)}tr.sel td{bac
 .jcard{padding:14px;overflow-x:auto}.jwrap{min-width:1020px}.jsvg{width:100%;height:auto;display:block;--ed:light-dark(#4347b5,#8f93ff)}
 .jsvg .je{fill:none;stroke:var(--ed);stroke-width:2.6}.jsvg .jr{fill:none;stroke:#e11d3f;stroke-width:2.6}.jsvg .ja{fill:var(--ed)}
 .jsvg .jt{font:600 15px Manrope,system-ui,sans-serif}.jsvg .jtt{font:800 18px Manrope,system-ui,sans-serif;letter-spacing:-.01em}.jsvg .jts{font:500 14px Manrope,system-ui,sans-serif}.jsvg .jtb{font:800 14px Manrope,system-ui,sans-serif}
+.pqw{margin-top:6px;padding:7px 10px;border-radius:9px;background:var(--warnb);color:var(--warn);font-size:12.5px;line-height:1.4;max-width:460px}.pqw b{color:inherit}
 .jsvg .jpzt{font:800 12.5px Manrope,system-ui,sans-serif;fill:var(--ink)}
 .jsvg .jl{font:600 14px Manrope,system-ui,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--panel);stroke-width:5px}
 .jsvg .jn.clk:hover rect:first-child{filter:brightness(1.12)}.jsvg .jn.clk{outline:none}.jsvg .jn.clk:focus-visible rect:first-child{stroke:var(--acc);stroke-width:4}
@@ -2056,7 +2057,8 @@ function miniMapa(leads){if(!leads.length)return'';
    coluna e quanto passou. É a mesma conta que faz o card piscar como "fora" (dias na coluna > prazo). */
 function cadDoCard(l){const f=l._c&&FUNIS.find(x=>x.id===l._c.fid);const c=f&&f.cols.find(x=>x.id===l._c.sid);return c&&c.cad?c.cad:null}
 function naColuna(l){if(!l._c||l._c.dc==null)return'';const n=l._c.dc,cad=cadDoCard(l);
-  return`<b style="color:var(--ink)">${fInt(n)} ${n===1?'dia':'dias'} na coluna</b> · desde ${fD(-n)}${cad?` · prazo ${cad} ${cad===1?'dia':'dias'}`+(n>cad?` · <span class="dn">${n-cad} ${n-cad===1?'dia':'dias'} acima</span>`:''):''}`}
+  return`<b style="color:var(--ink)">${fInt(n)} ${n===1?'dia':'dias'} na coluna</b> · desde ${fD(-n)}${cad?` · prazo ${cad} ${cad===1?'dia':'dias'}`+(n>cad?` · <span class="dn">${n-cad} ${n-cad===1?'dia':'dias'} acima</span>`:''):''}`+
+   (l._c.pq?`<div class="pqw"><b>Por que não andou:</b> ${esc(l._c.pq)}</div>`:'')}
 function openList(title,leads,ord){cur=null;if(ord===undefined&&/coluna do Pipeline/.test(title))ord='rec';LIST={title,leads,ord};FROMLIST=false;
   if(ord)leads=[...leads].sort((a,b)=>ord==='val'?b.value-a.value:ord==='ant'?a.d0-b.d0||b.value-a.value:b.d0-a.d0||b.value-a.value);$('#modal').innerHTML=`<div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start"><div><h2 style="font-size:20px">${esc(title)}</h2><p class="note" style="margin:2px 0 0">${fInt(leads.length)} leads · ${fBRL(sum(leads))} · ${((c)=>`<b>${fInt(c)}</b> já receberam mensagem · <b>${fInt(leads.length-c)}</b> sem mensagem`)(leads.filter(l=>ultimaMsg(l)).length)} · clique num lead para abrir o card</p></div><button class="btn sm" data-close aria-label="Fechar">✕</button></div>
   ${miniMapa(leads)}<div class="filters" style="margin:12px 0"><button class="btn pri" data-topipe ${leads.length?'':'disabled'}>Ver esses leads no Pipeline →</button>${ord?`<div class="seg" role="group" aria-label="Ordenar" style="margin-left:auto">${LORD.map(([v,t])=>`<button data-lord="${v}" class="${ord===v?'on':''}" aria-pressed="${ord===v}">${t}</button>`).join('')}</div>`:''}</div>
