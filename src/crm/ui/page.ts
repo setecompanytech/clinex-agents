@@ -2,6 +2,7 @@
 // Escuro por padrão (segue o sistema); o botão do topo alterna e lembra a escolha.
 
 import { parte_abas, parte_agente, parte_avisos, parte_base, parte_dados, parte_menu, parte_modais, parte_tabelas } from '../../ui/design.js';
+import { materializar } from '../../ui/materialize.js';
 
 export const css = `
 ${parte_base}
@@ -856,7 +857,7 @@ export const pagina = `<!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:,">
 <title>Clinex · CRM</title>
-<style>${css}</style></head><body>
+<style>${css}</style>${materializar(css)}</head><body>
 <div class="app">
   <aside class="side">
     <div class="logo"><b>clinex</b><span>CRM</span></div>

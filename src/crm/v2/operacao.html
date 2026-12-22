@@ -2154,23 +2154,23 @@ const RD_FONT='https://fonts.googleapis.com/css2?family=Fira+Sans:wght@400;500;6
 const RD_TIT={conv:['Conversão do dia','Quanto entrou, de onde veio e quem converteu'],funil:['Funil dos pipelines','Quantos estão em cada coluna e quantos saíram no dia'],msgs:['Mensagens e movimentações','O que foi disparado, o que foi movido e por quem'],aq:['Funil de aquisição','Quem veio dos anúncios até a consulta: mensagem, agendamento, pagamento e atendimento']};
 const RD_ABAS=['conv','funil','msgs','aq'];
 const RD_CSS=`
-.rdw{display:grid;grid-template-columns:minmax(0,1080px) 272px;gap:20px;justify-content:start;align-items:start;padding:2px 0 28px}
-.rdw .rdfx{position:sticky;top:78px;max-width:none;max-height:calc(100vh - 92px);overflow:auto;scrollbar-width:thin}
-.rdfx .rdbar{height:6px}
-.rdfx .rdfxin{padding:14px 16px 8px}
-.rdfx .rdfxh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;border-bottom:2px solid var(--rr);padding-bottom:8px;margin-bottom:14px}
+.rdw{display:grid;grid-template-columns:minmax(0,1080px) 296px;gap:20px;justify-content:start;align-items:start;padding:2px 0 28px}
+.rdw .rdfx{position:sticky;top:74px;max-width:none;max-height:calc(100vh - 84px);overflow:auto;scrollbar-width:thin}
+.rdfx .rdbar{height:5px}
+.rdfx .rdfxin{padding:10px 14px 4px}
+.rdfx .rdfxh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;border-bottom:2px solid var(--rr);padding-bottom:6px;margin-bottom:8px}
 .rdfx .rdfxh b{color:var(--rr);font-weight:800;letter-spacing:.16em;font-size:14px}
 .rdfx .rdfxh span{font-size:11.5px;color:var(--rm);text-align:right}
-.rdfx h4{margin:0 0 8px;font-size:13px;font-weight:700;color:var(--rn)}
-.rdfx .rdfnb{margin-bottom:18px}
-.rdfx .rdfr{display:grid;grid-template-columns:104px minmax(0,1fr);gap:10px;align-items:center}
+.rdfx h4{margin:0 0 5px;font-size:12.5px;font-weight:700;color:var(--rn)}
+.rdfx .rdfnb{margin-bottom:10px}
+.rdfx .rdfr{display:grid;grid-template-columns:92px minmax(0,1fr);gap:10px;align-items:center;min-height:29px}
 .rdfx .rdfr+.rdfr{margin-top:2px}
-.rdfx .rdftr{height:38px;display:grid;place-items:center;color:#fff}
-.rdfx .rdftr b{font-size:15px;font-weight:700}
-.rdfx .rdfl{display:grid;line-height:1.2;min-width:0}
-.rdfx .rdfl span{font-size:12.5px;font-weight:600}
-.rdfx .rdfl small{font-size:11px;color:var(--rm)}
-.rdfx .rdfnn{font-size:11px;color:var(--rm);margin:8px 0 0;line-height:1.35}
+.rdfx .rdftr{height:29px;display:grid;place-items:center;color:#fff}
+.rdfx .rdftr b{font-size:13.5px;font-weight:700}
+.rdfx .rdfl{display:grid;line-height:1.15;min-width:0}
+.rdfx .rdfl span{font-size:12px;font-weight:600}
+.rdfx .rdfl small{font-size:10.5px;color:var(--rm);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rdfx .rdfnn{font-size:10.5px;color:var(--rm);margin:5px 0 0;line-height:1.3}
 .rdfx .rdfnbtn{all:unset;box-sizing:border-box;cursor:pointer;display:block;width:100%;text-align:center;padding:9px;border:1px dashed var(--rl);color:var(--rr);font-weight:700;font-size:12.5px;border-radius:2px}
 .rdfx .rdfnbtn:hover{background:var(--rg)}
 @media screen and (max-width:1180px){.rdw{grid-template-columns:minmax(0,1fr)}.rdw .rdfx{display:none}}
@@ -2393,7 +2393,7 @@ function rdFolha(t,j,corpo){return`<section class="rdp"><div class="rdbar"></div
 const RD_FNC=['#F40000','#D90000','#B50000','#920000','#700000'];
 function rdFunilDes(nome,deg,nota){const n=deg.length,w=i=>1-i*(.6/n);
   return`<div class="rdfnb"><h4>${esc(nome)}</h4><div class="rdfn">${deg.map((d,i)=>{const a=(1-w(i))/2*100,b=(1-w(i+1))/2*100;
-    return`<div class="rdfr"><div class="rdftr" style="background:${RD_FNC[Math.min(i,RD_FNC.length-1)]};clip-path:polygon(${a.toFixed(1)}% 0,${(100-a).toFixed(1)}% 0,${(100-b).toFixed(1)}% 100%,${b.toFixed(1)}% 100%)"><b>${d.lk}</b></div><div class="rdfl"><span>${esc(d.t)}</span>${d.s?`<small>${d.s}</small>`:''}</div></div>`}).join('')}</div>${nota?`<p class="rdfnn">${nota}</p>`:''}</div>`}
+    return`<div class="rdfr"><div class="rdftr" style="background:${RD_FNC[Math.min(i,RD_FNC.length-1)]};clip-path:polygon(${a.toFixed(1)}% 0,${(100-a).toFixed(1)}% 0,${(100-b).toFixed(1)}% 100%,${b.toFixed(1)}% 100%)"><b>${d.lk}</b></div><div class="rdfl" title="${esc(d.t)}${d.s?' · '+esc(String(d.s).replace(/<[^>]+>/g,' ')):''}"><span>${esc(d.t)}</span>${d.s?`<small>${d.s}</small>`:''}</div></div>`}).join('')}</div>${nota?`<p class="rdfnn">${nota}</p>`:''}</div>`}
 function rdFunis(){const kd=rdKey('conv'),j=RD.cache[kd],ka=rdKey('aq'),g=RD.cache[ka],out=[];if(!j&&!RD.erro[kd])rdBuscar('conv');
   if(j){const M=j.mensagens||{tipos:[]},C=j.conversao,Fs=j.funil||[];
     const ent=(dim,re)=>Fs.filter(p=>p.dimensao===dim).flatMap(p=>p.colunas.filter(c=>re.test(rdRot(c.label))).flatMap(c=>c.entraram));
@@ -2406,7 +2406,7 @@ function rdFunis(){const kd=rdKey('conv'),j=RD.cache[kd],ka=rdKey('aq'),g=RD.cac
      {t:'Entraram no pipeline',lk:rdLk(fInt(novos.length),'Orçamentos · entraram no pipeline no dia',novos),s:'novos cards no dia'},
      {t:'Em negociação',lk:rdLk(fInt(neg.ids.length),'Orçamentos · em negociação ('+fim+')',neg.ids),s:fBRL(neg.v)+' · '+fim},
      {t:'Agendado',lk:rdLk(fInt(agd.ids.length),'Orçamentos · agendados ('+fim+')',agd.ids),s:fBRL(agd.v)+' · '+fim},
-     {t:'Convertido',lk:rdLk(fInt(C.total.n),'Convertidos no dia (ativo + orgânico)',C.total.ids),s:fBRL(C.total.v)+'<br>ativo '+fInt(C.ativo.n)+' · orgânico '+fInt(C.organico.n)}]));
+     {t:'Convertido',lk:rdLk(fInt(C.total.n),'Convertidos no dia (ativo + orgânico)',C.total.ids),s:fBRL(C.total.v)+' · '+fInt(C.ativo.n)+' ativo · '+fInt(C.organico.n)+' org.'}]));
     if(Fs.some(p=>p.dimensao==='agendamento')){const fal=ent('agendamento',/^no.?show/i),envN=msg(true,'disparadas'),respN=msg(true,'responderam'),reag=ent('agendamento',/^agendad/i),R=C.recuperado||{n:0,v:0,ids:[]};
       out.push(rdFunilDes('No-show',[
        {t:'Faltaram',lk:rdLk(fInt(fal.length),'No-show · entraram no dia',fal),s:'entraram no No-show'},
@@ -2420,8 +2420,8 @@ function rdFunis(){const kd=rdKey('conv'),j=RD.cache[kd],ka=rdKey('aq'),g=RD.cac
     out.push(rdFunilDes('Aquisição',[
      {t:'Mandaram mensagem',lk:rdLk(fInt(t.pessoas||0),'Vieram do anúncio e mandaram mensagem',idx('mensagem'),'aq'),s:'vieram do anúncio'},
      {t:'Agendamentos',lk:rdLk(fInt(nAg),'Agendaram no dia',idx('agendou'),'aq'),s:fInt(t.agendaram||0)+(t.agendaram===1?' conversa':' conversas')+(t.pessoas?' · '+rdPct(t.agendaram,t.pessoas):'')},
-     {t:'Pagaram na clínica',lk:rdLk(fInt(t.pagaram||0),'Pagaram na clínica no dia',idx('pagou'),'aq'),s:t.agendaram?rdPct(t.pagaram,t.agendaram)+' das conversas que agendaram':''},
-     {t:'Atendidos pelo médico',lk:rdLk(fInt(t.atendidos||0),'Atendidos pelo médico no dia',idx('atendido'),'aq'),s:(t.pagaram?rdPct(t.atendidos,t.pagaram)+' de quem pagou · ':'')+fBRL(t.receita||0)}],
+     {t:'Pagaram na clínica',lk:rdLk(fInt(t.pagaram||0),'Pagaram na clínica no dia',idx('pagou'),'aq'),s:t.agendaram?rdPct(t.pagaram,t.agendaram)+' de quem agendou':''},
+     {t:'Atendidos pelo médico',lk:rdLk(fInt(t.atendidos||0),'Atendidos pelo médico no dia',idx('atendido'),'aq'),s:fBRL(t.receita||0)+(t.pagaram?' · '+rdPct(t.atendidos,t.pagaram)+' de quem pagou':'')}],
      (t.pessoas?fInt(t.atendidos||0)+' de '+fInt(t.pessoas)+' que mandaram mensagem foram atendidos ('+rdPct(t.atendidos,t.pessoas)+'). ':'')+'Sem filtro de unidade e usuário.'))}
   else if(g&&g.aviso)out.push('<div class="rdfnb"><h4>Aquisição</h4><p class="rdfnn">Precisa do banco do painel, que não está configurado aqui.</p></div>');
   else out.push(`<div class="rdfnb"><h4>Aquisição</h4><p class="rdfnn">${RD.erro[ka]?'Não carregou.':'Carregando…'}</p></div>`);
@@ -2966,7 +2966,7 @@ function recep(per){const X=RD[per];if(!X||!X.ok){carregarRecep(per);return null
 /* ---------- ponte com o CRM ---------- */
 const crm=$('#crm');
 /* o CRM avisa a tela e a aba em que está (#crm/funil-mapa): recarregar volta para lá */
-window.CLX_ROTA=r=>{const m=crmAtual();S.crmRota=r;if(S.view==='crm'){try{history.replaceState(null,'','#crm/'+r)}catch(_){}if(crmAtual()!==m)renderNav()}};
+window.CLX_ROTA=r=>{const m=crmAtual();S.crmRota=r;if(String(r).split('-')[0]!=='relatorios')S.crmUlt=r;if(S.view==='crm'){try{history.replaceState(null,'','#crm/'+r)}catch(_){}if(crmAtual()!==m)renderNav()}};
 fetch('/painel/eu',{credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(u=>{if(!u)return;S.nome=u.nome;S.admin=!!(u.master||u.perfil==='admin');if(S.view==='config'){renderNav();paint()}const w=$('.who');if(w){const pf={admin:'Administrador',gestao:'Gestão',atendente:'Atendente',leitura:'Somente leitura'}[u.perfil]||'';w.title=u.nome+(pf?' · '+pf:'')+' · Clinex';w.innerHTML='<span class="who-av" aria-hidden="true">'+esc(iniciais(u.nome))+'</span><span class="who-t"><b>'+esc(u.nome)+'</b>'+esc(pf)+' · Clinex</span>'}}).catch(()=>{});
 const src=$('#crm-src').textContent.replace(/@@\/script/g,'</script');
 window.CLX_MENU_FORA=true;crm.srcdoc=src;
@@ -3001,7 +3001,7 @@ const CRM_SUBS0=[['hoje','Painel geral'],['funil','Pipeline'],['fluxo','Jornada 
 const crmSubs=()=>S.crmMenu||CRM_SUBS0;
 function crmAtual(){return String(S.crmRota||'hoje').split('-')[0]}
 window.CLX_MENU=itens=>{if(JSON.stringify(itens)===JSON.stringify(S.crmMenu))return;S.crmMenu=itens;if(S.view==='crm')renderNav()};
-function crmIr(v){S.crmRota=v;window.CLX_ALVO={h:v,lead:null};if(S.view!=='crm')go('crm');else{try{history.replaceState(null,'','#crm/'+v)}catch(_){}renderNav()}
+function crmIr(v){S.crmRota=v;if(String(v).split('-')[0]!=='relatorios')S.crmUlt=v;window.CLX_ALVO={h:v,lead:null};if(S.view!=='crm')go('crm');else{try{history.replaceState(null,'','#crm/'+v)}catch(_){}renderNav()}
   try{if(S.ready)crm.contentWindow.postMessage({clinex:'rota',h:v},'*')}catch(_){}}
 /* menu (22/12/2026): Relatórios como item próprio logo abaixo do CRM Ativo; submenus com ícone; o submenu desliza quando o grupo abre */
 const SUBI={visao:'pie',conversas:'chat',funil:'fun'},CRMI={hoje:'pain',funil:'board',fluxo:'flow',regua:'cal',ia:'bot'},CFGI={usuarios:'usr',logs:'lst',crmcfg:'sld'};
@@ -3379,6 +3379,7 @@ function paint(){if(S.view==='crm')return;INST.forEach(c=>{try{c.destroy()}catch
 /* ---------- eventos ---------- */
 document.addEventListener('click',e=>{if(e.target.classList.contains('fmask')){S.cmo=null;S.fmo=null;S.cpo=null;return paint()}const lr=e.target.closest('tr[data-lgi]');if(lr){const i=+lr.dataset.lgi;S.lgo=S.lgo===i?null:i;return paint()}const cr=e.target.closest('tr[data-cv]');if(cr){S.cmo=cr.dataset.cv;paint();const b=$('.cdchat');if(b)b.scrollTop=0;return}const tr=e.target.closest('tr[data-fad]');if(tr&&!e.target.closest('button')){const FD=fdata();if(!FD)return;const a=FD.ads[+tr.dataset.fad];if(!a)return;S.fmo={k:'all',n:a.m,t:a.n,ad:a.n,ch:a.ch,sub:a.m+' mandaram mensagem · '+a.ag+' agendaram no período'+(a.tag!=='campanha'?' · '+a.tag:'')};return paint()}const t=e.target.closest('button,a');if(!t)return;const d=t.dataset;
   if(d.crmv)return crmIr(d.crmv);
+  if(d.go==='crm'&&window.CLX_MENU_FORA&&(S.view!=='crm'||crmAtual()==='relatorios'))return crmIr(S.crmUlt||'hoje');
   if(d.go){if(d.sub)S.sub=d.sub;return go(d.go)}
   if(d.cpnew!==undefined){S.cpo={c:{}};return paint()}
   if(d.cped!==undefined){const x=(CUST.d.campanhas||[])[+d.cped];if(x){S.cpo={c:JSON.parse(JSON.stringify(x.campanha)),links:x.links};paint()}return}

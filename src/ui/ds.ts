@@ -10,6 +10,7 @@ import { graficos4 } from './graficos4.js';
 import { shellCss, shellJs } from './shell.js';
 import { selectModerno } from './selectModerno.js';
 import { dataModerna } from './dataModerna.js';
+import { materializar } from './materialize.js';
 
 /**
  * Design system do Clinex, servido para os módulos que não são o CRM (Hub, Agente receptivo).
@@ -40,7 +41,7 @@ export function paginaModulo(p: PaginaModulo): string {
 <meta name="robots" content="noindex, nofollow"><link rel="icon" href="data:,">
 <title>Clinex · ${p.titulo}</title>
 <link rel="stylesheet" href="/painel/ds.css?v=${VERSAO}">
-${p.css ? `<style>${p.css}</style>` : ''}</head>
+${p.css ? `<style>${p.css}</style>` : ''}${materializar(dsCss + '\n' + (p.css ?? ''))}</head>
 <body data-modulo="${p.modulo}" data-ativo="${p.ativo}"${p.agente === false ? '' : ` data-agente="/painel/${p.modulo}/agente"`}${p.bodyClass ? ` class="${p.bodyClass}"` : ''}>
 <div class="app">
   <aside class="side">
