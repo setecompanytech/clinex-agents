@@ -127,8 +127,11 @@ tr:last-child td{border:0}
 #toast.on{opacity:1}
 #crm{position:fixed;inset:0;width:100%;height:100%;border:0;background:var(--bg)}
 body:not(.crm) #crm{left:-99999px;width:1280px;height:800px;pointer-events:none;visibility:hidden}
-body.crm aside,body.crm main{display:none}
-body.crm #app{display:block}
+body.crm main{display:none}
+/* CRM com o menu da plataforma (pedido de 22/12/2026): no computador o menu de fora fica e o CRM ocupa o resto, sem o menu dele;
+   no celular o CRM continua na tela toda, com a gaveta dele */
+@media(min-width:861px){body.crm #crm{left:var(--rail);width:calc(100% - var(--rail))}#side .subnav.crmsub{max-height:calc(var(--o) * 320px)}}
+@media(max-width:860px){body.crm aside{display:none}body.crm #app{display:block}}
 @media(max-width:1180px){.fronts,.g2{grid-template-columns:1fr}.g4{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:860px){
  #app{grid-template-columns:1fr}
@@ -750,6 +753,8 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--panel2)}tr.sel td{bac
 .mpd:not(.fora):not(.fut):hover:not(:disabled){box-shadow:0 4px 5px 0 rgba(0,0,0,.12),0 1px 10px 0 rgba(0,0,0,.10),0 2px 4px -1px rgba(0,0,0,.16)}
 .mpd.sel:not(.fora):not(.fut){border-color:var(--ink);box-shadow:0 0 0 2px var(--ink)}
 .mpk>div,.mpk>button{box-shadow:0 1px 3px rgba(0,0,0,.08)}
+html.emb #side,html.emb .burger,html.emb .scrim{display:none!important}
+html.emb #app{grid-template-columns:minmax(0,1fr)!important}
 /* modais com cara de sistema (pedido de 22/12/2026): cantos de 2 px e sombra do Materialize, faixa de título fixa no topo,
    botões, campos, pílulas e tabelas retos */
 #ov{background:rgba(16,18,27,.58);backdrop-filter:none}
@@ -2395,7 +2400,7 @@ function rdFunis(){const kd=rdKey('conv'),j=RD.cache[kd],ka=rdKey('aq'),g=RD.cac
      {t:'Pagaram',lk:rdLk(fInt(t.pagaram||0),'Pagaram na clínica no dia',idx('pagou'),'aq'),s:'na clínica'},
      {t:'Atendidos',lk:rdLk(fInt(t.atendidos||0),'Atendidos pelo médico no dia',idx('atendido'),'aq'),s:fBRL(t.receita||0)+' de receita'}],'Aquisição não usa os filtros de unidade e usuário.'))}
   else if(!g)out.push(`<div class="rdfnb"><h4>Aquisição</h4>${RD.busy[ka]?'<p class="rdfnn">Carregando…</p>':'<button class="rdfnbtn" data-rdaqload type="button">Ver o funil de aquisição</button>'}</div>`);
-  return`<aside class="rdp rdfx" aria-label="Funis do dia"><div class="rdbar"></div><div class="rdfxin"><div class="rdfxh"><b>FUNIS</b><span>${rdDDMM(RD.dia)}${RD.un?' · '+esc(rdUn(RD.un)):''}${RD.us?' · '+esc(rdNome(RD.us)):''}</span></div>${j?'':`<p class="rdfnn">${RD.erro[kd]?'Os funis não carregaram.':'Carregando…'}</p>`}${out.join('')}</div></aside>`}
+  return`<div class="rdp rdfx" role="complementary" aria-label="Funis do dia"><div class="rdbar"></div><div class="rdfxin"><div class="rdfxh"><b>FUNIS</b><span>${rdDDMM(RD.dia)}${RD.un?' · '+esc(rdUn(RD.un)):''}${RD.us?' · '+esc(rdNome(RD.us)):''}</span></div>${j?'':`<p class="rdfnn">${RD.erro[kd]?'Os funis não carregaram.':'Carregando…'}</p>`}${out.join('')}</div></div>`}
 V.relatorios=()=>{rdEstilo();if(!RD.dia)RD.dia=escHoje();RD.reg=[];const t=RD_ABAS.includes(S.tab.relatorios)?S.tab.relatorios:'conv';
   const key=rdKey(t),j=RD.cache[key],err=RD.erro[key];if(!j&&!err)rdBuscar(t);
   const corpo=err?`<div class="rdload"><b>Não deu para carregar o relatório</b>${esc(err)} <button class="btn sm" data-rdretry type="button">Tentar de novo</button></div>`
@@ -2472,12 +2477,15 @@ function rdPaginar(d){const B=d.body,pags=[];
     s.remove()}
   pags.forEach((p,i)=>{p.querySelector('.rdpn').textContent='Página '+(i+1)+' de '+pags.length})}
 
+/* menu da plataforma (22/12/2026): no computador as telas do CRM ficam em CRM interno › …, no menu de fora, e este menu some */
+try{if(parent!==window&&parent.CLX_MENU_FORA){const mq=parent.matchMedia('(min-width:861px)'),ap=()=>document.documentElement.classList.toggle('emb',mq.matches);ap();mq.addEventListener('change',ap)}}catch(_){}
 function renderNav(){
   const items=[];let pend=null;
   for(const n of NAV){if(n.sec){pend=n;continue}if(!n.r.includes(S.role)||n.oculto)continue;if(pend){items.push(`<div class="navsec"><span>${pend.sec}</span></div>`);pend=null}
     let badge=0;
     items.push(`<button class="nv ${S.view===n.id?'on':''}" data-v="${n.id}" title="${n.t}">${ico(n.i)}<span>${n.t}</span>${badge?`<span class="badge">${badge}</span>`:''}</button>`)}
   $('#nav').innerHTML=items.join('');
+  try{if(parent!==window&&parent.CLX_MENU)parent.CLX_MENU(NAV.filter(n=>n.id&&!n.oculto&&n.r.includes(S.role)).map(n=>[n.id,n.t]))}catch(_){}
   const BASE='https://clinex-agentes-ia.vercel.app/painel/';
   $('#mods').innerHTML=`<div class="navsec"><span>Clinex</span></div><button class="nv" data-home type="button" title="Minha operação geral">${ico('home')||''}<span>Minha operação geral</span></button>`;
   /* cartão do usuário: círculo com as iniciais (é o que aparece com o menu recolhido) e o "Conectado como" ao lado */
@@ -2828,10 +2836,10 @@ function recep(per){const X=RD[per];if(!X||!X.ok){carregarRecep(per);return null
 /* ---------- ponte com o CRM ---------- */
 const crm=$('#crm');
 /* o CRM avisa a tela e a aba em que está (#crm/funil-mapa): recarregar volta para lá */
-window.CLX_ROTA=r=>{S.crmRota=r;if(S.view==='crm')try{history.replaceState(null,'','#crm/'+r)}catch(_){}};
+window.CLX_ROTA=r=>{const m=crmAtual();S.crmRota=r;if(S.view==='crm'){try{history.replaceState(null,'','#crm/'+r)}catch(_){}if(crmAtual()!==m)renderNav()}};
 fetch('/painel/eu',{credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(u=>{if(!u)return;S.nome=u.nome;S.admin=!!(u.master||u.perfil==='admin');if(S.view==='config'){renderNav();paint()}const w=$('.who');if(w){const pf={admin:'Administrador',gestao:'Gestão',atendente:'Atendente',leitura:'Somente leitura'}[u.perfil]||'';w.title=u.nome+(pf?' · '+pf:'')+' · Clinex';w.innerHTML='<span class="who-av" aria-hidden="true">'+esc(iniciais(u.nome))+'</span><span class="who-t"><b>'+esc(u.nome)+'</b>'+esc(pf)+' · Clinex</span>'}}).catch(()=>{});
 const src=$('#crm-src').textContent.replace(/@@\/script/g,'</script');
-crm.srcdoc=src;
+window.CLX_MENU_FORA=true;crm.srcdoc=src;
 function ask(){if(!crm.contentWindow)return;[...new Set(['7',hkey()])].forEach(per=>crm.contentWindow.postMessage({clinex:'getMetrics',per},'*'))}
 function sendTheme(){if(crm.contentWindow&&document.documentElement.dataset.theme)crm.contentWindow.postMessage({clinex:'theme',dark:isDark()},'*')}
 window.addEventListener('message',e=>{const d=e.data||{};
@@ -2842,7 +2850,7 @@ window.addEventListener('message',e=>{const d=e.data||{};
   else if(d.clinex==='theme'){document.documentElement.dataset.theme=d.dark?'dark':'light';renderNav()}});
 
 /* ---------- navegação ---------- */
-function go(v){if(v==='crm'){escondeEmb();S.view='crm';try{history.replaceState(null,'','#crm'+(S.crmRota?'/'+S.crmRota:''))}catch(_){}document.body.classList.add('crm');crm.removeAttribute('tabindex');return pglFora()}
+function go(v){if(v==='crm'){escondeEmb();S.view='crm';try{history.replaceState(null,'','#crm'+(S.crmRota?'/'+S.crmRota:''))}catch(_){}document.body.classList.add('crm');crm.removeAttribute('tabindex');$('#side').classList.remove('open');$('#scrim').classList.remove('on');renderNav();return pglFora()}
   S.view=v;document.body.classList.remove('crm');crm.setAttribute('tabindex','-1');try{history.replaceState(null,'','#'+v+(v==='canais'&&S.sub!=='visao'?'/'+S.sub:'')+(v==='config'&&S.csub!=='usuarios'?'/'+S.csub:''))}catch(_){}
   $('#side').classList.remove('open');$('#scrim').classList.remove('on');if(S.ready)ask();renderNav();paint();window.scrollTo(0,0);pglFora()}
 /* carregamento entre telas: título e passos de cada tela de fora; no CRM quem diz é o próprio CRM (CLX_PGLNOW, a tela aberta lá) */
@@ -2857,7 +2865,15 @@ const PGL_TXT={home:['Minha operação geral',['Lendo os números da Amanda','So
 function pglFora(){try{if(!window.CLX_PGL)return;if(S.view==='crm'){const w=crm.contentWindow;if(w&&w.CLX_PGLNOW)w.CLX_PGLNOW();return}
   const k=S.view==='canais'?S.sub:S.view==='config'?S.csub:S.view,n=NAVI.find(x=>x[0]===S.view),x=PGL_TXT[k]||[n?n[1]:'a tela',null],p=$('#page');
   CLX_PGL.show({titulo:x[0],passos:x[1],left:p?p.getBoundingClientRect().left:0,pendente:()=>!!document.querySelector('#page .skl,#page .ldc')||Object.keys(EMBF).some(id=>{const f=EMBF[id].f;return f.style.display!=='none'&&!f.dataset.ok})})}catch(_){}}
-function renderNav(){widTema();$('#nav').innerHTML=NAVI.map(([k,t,i])=>`<button class="nv ${S.view===k?'on':''}" data-go="${k}" type="button" title="${t}" ${S.view===k?'aria-current="page"':''}>${ico(i)}<span>${t}</span></button>`+(k==='canais'&&S.view==='canais'?`<div class="subnav">${SUBS.map(([sk,st])=>`<button class="nv sb ${S.sub===sk?'on':''}" data-sub="${sk}" type="button" title="${st}">${st}</button>`).join('')}</div>`:'')+(k==='config'&&S.view==='config'?`<div class="subnav">${csubs().map(([sk,st])=>`<button class="nv sb ${S.csub===sk?'on':''}" data-csub="${sk}" type="button" title="${st}">${st}</button>`).join('')}</div>`:'')).join('')+
+/* CRM interno › submenu (pedido de 22/12/2026): as telas do CRM no menu da plataforma, igual à Aquisição de clientes. A lista vem do
+   próprio CRM (CLX_MENU: só o que o perfil pode ver); até ele carregar, a lista padrão. Para voltar ao menu do CRM: CLX_MENU_FORA=false */
+const CRM_SUBS0=[['hoje','Painel geral'],['funil','Pipeline'],['fluxo','Jornada do paciente'],['relatorios','Relatórios'],['regua','Régua de contato']];
+const crmSubs=()=>S.crmMenu||CRM_SUBS0;
+function crmAtual(){return String(S.crmRota||'hoje').split('-')[0]}
+window.CLX_MENU=itens=>{if(JSON.stringify(itens)===JSON.stringify(S.crmMenu))return;S.crmMenu=itens;if(S.view==='crm')renderNav()};
+function crmIr(v){S.crmRota=v;window.CLX_ALVO={h:v,lead:null};if(S.view!=='crm')go('crm');else{try{history.replaceState(null,'','#crm/'+v)}catch(_){}renderNav()}
+  try{if(S.ready)crm.contentWindow.postMessage({clinex:'rota',h:v},'*')}catch(_){}}
+function renderNav(){widTema();$('#nav').innerHTML=NAVI.map(([k,t,i])=>`<button class="nv ${S.view===k?'on':''}" data-go="${k}" type="button" title="${t}" ${S.view===k?'aria-current="page"':''}>${ico(i)}<span>${t}</span></button>`+(k==='canais'&&S.view==='canais'?`<div class="subnav">${SUBS.map(([sk,st])=>`<button class="nv sb ${S.sub===sk?'on':''}" data-sub="${sk}" type="button" title="${st}">${st}</button>`).join('')}</div>`:'')+(k==='crm'&&S.view==='crm'&&window.CLX_MENU_FORA?`<div class="subnav crmsub">${crmSubs().map(([sk,st])=>`<button class="nv sb ${crmAtual()===sk?'on':''}" data-crmv="${sk}" type="button" title="${st}">${st}</button>`).join('')}</div>`:'')+(k==='config'&&S.view==='config'?`<div class="subnav">${csubs().map(([sk,st])=>`<button class="nv sb ${S.csub===sk?'on':''}" data-csub="${sk}" type="button" title="${st}">${st}</button>`).join('')}</div>`:'')).join('')+
  `<div class="sp"></div><a class="nv" href="${BASE}assistente" target="_blank" rel="noopener" title="Agente Clinex (abre em outra aba)">${ico('bot')}<span>Agente Clinex</span><span class="ext">${ico('ext',14)}</span></a><button class="nv" data-out type="button" title="Sair">${ico('out')}<span>Sair</span></button>`;
  const tb=$('#thBtn'),tt=isDark()?'Tema claro':'Tema escuro';tb.title=tt;tb.innerHTML=`${ico('sun')}<span>${tt}</span>`}
 /* cartão do usuário no rodapé do menu: círculo com as iniciais (é o que aparece com o menu recolhido) e nome/perfil ao lado */
@@ -3227,6 +3243,7 @@ function paint(){if(S.view==='crm')return;INST.forEach(c=>{try{c.destroy()}catch
 
 /* ---------- eventos ---------- */
 document.addEventListener('click',e=>{if(e.target.classList.contains('fmask')){S.cmo=null;S.fmo=null;S.cpo=null;return paint()}const lr=e.target.closest('tr[data-lgi]');if(lr){const i=+lr.dataset.lgi;S.lgo=S.lgo===i?null:i;return paint()}const cr=e.target.closest('tr[data-cv]');if(cr){S.cmo=cr.dataset.cv;paint();const b=$('.cdchat');if(b)b.scrollTop=0;return}const tr=e.target.closest('tr[data-fad]');if(tr&&!e.target.closest('button')){const FD=fdata();if(!FD)return;const a=FD.ads[+tr.dataset.fad];if(!a)return;S.fmo={k:'all',n:a.m,t:a.n,ad:a.n,ch:a.ch,sub:a.m+' mandaram mensagem · '+a.ag+' agendaram no período'+(a.tag!=='campanha'?' · '+a.tag:'')};return paint()}const t=e.target.closest('button,a');if(!t)return;const d=t.dataset;
+  if(d.crmv)return crmIr(d.crmv);
   if(d.go){if(d.sub)S.sub=d.sub;return go(d.go)}
   if(d.cpnew!==undefined){S.cpo={c:{}};return paint()}
   if(d.cped!==undefined){const x=(CUST.d.campanhas||[])[+d.cped];if(x){S.cpo={c:JSON.parse(JSON.stringify(x.campanha)),links:x.links};paint()}return}
