@@ -733,6 +733,12 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--panel2)}tr.sel td{bac
 .modal:has(.mpkd),.modal:has(.mpkd) .btn,.mpkd>div,.mpbox,.mpdh .seg,.mpdh .seg button{border-radius:0}
 /* mais largo para as laterais (pedido de 15/12/2026) */
 .modal:has(.mpkd){width:min(1240px,100%)}.modal:has(.mpkd) .mpit{max-width:560px}
+/* Mapa de conversão com cara de Materialize (pedido de 22/12/2026: "bordas menos arredondadas"): cantos de 2 px e sombra de cartão */
+.card:has(.mpcal),.mpd,.mpw,.mpk>div,.mpk>button,.mpleg i,.mpnav .btn,.mpres .btn,.mpres .seg,.mpres .seg button{border-radius:2px}
+.mpd:not(.fora):not(.fut){border-color:transparent;box-shadow:0 2px 2px 0 rgba(0,0,0,.10),0 3px 1px -2px rgba(0,0,0,.08),0 1px 5px 0 rgba(0,0,0,.10)}
+.mpd:not(.fora):not(.fut):hover:not(:disabled){box-shadow:0 4px 5px 0 rgba(0,0,0,.12),0 1px 10px 0 rgba(0,0,0,.10),0 2px 4px -1px rgba(0,0,0,.16)}
+.mpd.sel:not(.fora):not(.fut){border-color:var(--ink);box-shadow:0 0 0 2px var(--ink)}
+.mpk>div,.mpk>button{box-shadow:0 1px 3px rgba(0,0,0,.08)}
 .mptab tr.on td{background:color-mix(in srgb,var(--e-conv) 12%,transparent)}
 @media(max-width:860px){.mpcal{grid-template-columns:repeat(7,minmax(0,1fr))}.mpw,.mph.w{display:none}.mpd{min-height:58px;padding:6px}.mpv{display:none}.mpx{font-size:16px}}
 
@@ -903,7 +909,7 @@ function stageAt(l,t){ // foto do fim do dia t
   return'Em aberto'}
 
 /* ================= ESTADO ================= */
-const S={role:'admin',view:'hoje',gp:'hoje',anBy:'pessoa',dispK:'val',recTipo:'orcamento',tab:{regua:'regua',config:'saude',ia:'controle'},iaT:{1:{on:true,h:'08:30',min:'',max:'',u:''},10:{on:true,h:'08:30',min:'',max:'',u:''},2:{on:true,h:'11:30',min:'',max:'',u:''},3:{on:true,h:'16:00',min:'',max:'',u:''},4:{on:true,h:'16:00',min:'',max:'',u:''}},iaG:{ini:8,fim:19,rod:20,dia:1000,disj:true,days:[0,1,1,1,1,1,0]},iaLog:[],iaLast:null,period:'30',unit:'',person:'',hojeTab:'hoje',mine:false,leadQ:'',leadStage:'',leadPage:0,funQ:'',pf:{by:'criacao',per:'tudo',sort:'valor',stars:''},hf:'tudo',pipTab:'kanban',ex:{mode:'mes',m:10,metric:'qtd'},team:new Set(TEAM),includeTests:false,sortK:'rec',sortD:-1,msgFilter:'',fluxoTab:'leads',fluxoView:'mapa',ia:'ligada',tech:{credito:0,clinilink:0},pend:0};
+const S={role:'admin',view:'hoje',gp:'hoje',anBy:'pessoa',dispK:'val',recTipo:'orcamento',tab:{regua:'regua',config:'saude',ia:'controle',relatorios:'conv'},iaT:{1:{on:true,h:'08:30',min:'',max:'',u:''},10:{on:true,h:'08:30',min:'',max:'',u:''},2:{on:true,h:'11:30',min:'',max:'',u:''},3:{on:true,h:'16:00',min:'',max:'',u:''},4:{on:true,h:'16:00',min:'',max:'',u:''}},iaG:{ini:8,fim:19,rod:20,dia:1000,disj:true,days:[0,1,1,1,1,1,0]},iaLog:[],iaLast:null,period:'30',unit:'',person:'',hojeTab:'hoje',mine:false,leadQ:'',leadStage:'',leadPage:0,funQ:'',pf:{by:'criacao',per:'tudo',sort:'valor',stars:''},hf:'tudo',pipTab:'kanban',ex:{mode:'mes',m:10,metric:'qtd'},team:new Set(TEAM),includeTests:false,sortK:'rec',sortD:-1,msgFilter:'',fluxoTab:'leads',fluxoView:'mapa',ia:'ligada',tech:{credito:0,clinilink:0},pend:0};
 const USERS={atendente:'',gestao:'',admin:''};
 const PERIODS=[['hoje','Hoje'],['7','7 dias'],['30','30 dias'],['mes','Este mês'],['tudo','Tudo']];
 function win(p){return p==='hoje'?[0,0]:p==='7'?[-6,0]:p==='tudo'?[-59,0]:[-29,0]}
@@ -915,6 +921,7 @@ const IC={
 home:'<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
 board:'<rect x="3" y="3" width="5" height="18" rx="1.5"/><rect x="10" y="3" width="5" height="12" rx="1.5"/><rect x="17" y="3" width="4" height="8" rx="1.5"/>',
 flow:'<rect x="3" y="3" width="6" height="6" rx="1.5"/><rect x="15" y="15" width="6" height="6" rx="1.5"/><path d="M9 6h4a2 2 0 0 1 2 2v7"/>',
+rel:'<path d="M6 2h9l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z"/><path d="M14 2v5h5M8 18v-3M12 18v-6M16 18v-4"/>',
 cal:'<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/>',
 chart:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
 users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5c2.2.7 3.5 2.6 3.5 5.5"/>',
@@ -937,6 +944,7 @@ const NAV=[
  {id:'hoje',t:'Painel geral',i:'home',r:ALL},
  {id:'funil',t:'Pipeline',i:'board',r:ALL},
  {id:'fluxo',t:'Jornada do paciente',i:'flow',r:ALL},
+ {id:'relatorios',t:'Relatórios',i:'rel',r:ALL},
  {id:'regua',t:'Régua de contato',i:'cal',r:ALL},
  {sec:'Gestão'},
  {id:'ia',t:'IA Manager',i:'bot',r:GA},
@@ -946,6 +954,7 @@ const NAV=[
 const META={1:'Aprovada',2:'Aprovada',3:'Aprovada',4:'Aprovada',9:'Pendente',10:'Aprovada',11:'Pendente'};
 const TABS={
  regua:[['regua','Régua D0 a D8'],['mensagens','Templates Meta'],['regras','Regras de ouro']],
+ relatorios:[['conv','Conversões do dia'],['funil','Funil dos pipelines'],['msgs','Mensagens e movimentações'],['aq','Funil de aquisição']],
  config:[['saude','Saúde dos dados'],['equipe','Equipe comercial'],['msgs','Templates Meta'],['prazos','Prazos e automações'],['dic','Dicionário'],['log','Log de movimentações']]};
 const canSee=v=>{const n=NAV.find(x=>x.id===v);return !!n&&n.r.includes(S.role)};
 
@@ -2078,6 +2087,306 @@ function showDict(id){const d=dictOf(id);cur=null;$('#modal').innerHTML=`<div st
 /* ================= NAVEGAÇÃO, RENDER E EVENTOS ================= */
 const isDark=()=>document.documentElement.dataset.theme?document.documentElement.dataset.theme==='dark':matchMedia('(prefers-color-scheme: dark)').matches;
 function renderTopbar(){$('#topbar').innerHTML=`<button class="ibtn burger" data-burger aria-label="Abrir menu">${ico('menu')}</button><button class="sbtn" data-search>${ico('search',16)}<span>Buscar lead, telefone ou exame</span><kbd>Ctrl K</kbd></button><div class="sp"></div><button class="btn pri" id="newbtn" data-newlead>${ico('plus',16)}<span>Novo lead</span></button><button class="ibtn" data-theme aria-label="Alternar tema claro e escuro">${ico(isDark()?'sun':'moon')}</button>`}
+/* ---------- RELATÓRIOS ----------
+   Pedido de 22/12/2026: menu Relatórios logo abaixo da Jornada do paciente, com Conversões do dia, Funil dos pipelines, Mensagens e
+   movimentações e Funil de aquisição, no visual do modelo "CLINEX - Modelo de relatorio diario do CRM.pdf" e com Exportar PDF igual a ele
+   (A4, barra vermelha no topo, rodapé com "Página X de N"). Dados: api/pipelines/relatorios/diario (src/crm/pipeline/relatorio-diario.ts,
+   com as regras e conferências do modelo) e api/pipelines/relatorios/aquisicao (o mesmo cálculo da tela Aquisição de clientes › Funil de
+   aquisição). A folha tem cores fixas (papel branco, como o PDF) também no tema escuro. Clicar num número abre os cards por trás dele. */
+const RD={dia:'',un:'',us:'',cache:{},busy:{},erro:{},reg:[],pr:false,filtros:null};
+const RD_LOGO='data:image/png;base64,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';
+const RD_FONT='https://fonts.googleapis.com/css2?family=Fira+Sans:wght@400;500;600;700&display=swap';
+const RD_TIT={conv:['Conversão do dia','Quanto entrou, de onde veio e quem converteu'],funil:['Funil dos pipelines','Quantos estão em cada coluna e quantos saíram no dia'],msgs:['Mensagens e movimentações','O que foi disparado, o que foi movido e por quem'],aq:['Funil de aquisição','Quem veio dos anúncios até a consulta: mensagem, agendamento, pagamento e atendimento']};
+const RD_ABAS=['conv','funil','msgs','aq'];
+const RD_CSS=`
+.rdw{display:flex;justify-content:center;padding:2px 0 28px}
+.rdp{--rr:#D90000;--rb:#F40000;--rn:#2B2D42;--rg:#EDF1F3;--rl:#C9CFD6;--rm:#5D6170;--rv:#1E8A4C;background:#fff;color:#2B2D42;font-family:'Fira Sans',system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;font-size:13.5px;line-height:1.35;color-scheme:light}
+.rdw .rdp{width:100%;max-width:1080px;border-radius:2px;overflow:hidden;box-shadow:0 2px 2px 0 rgba(0,0,0,.10),0 3px 1px -2px rgba(0,0,0,.08),0 1px 5px 0 rgba(0,0,0,.12)}
+.rdp *{box-sizing:border-box}
+.rdp .rdbar{height:14px;background:var(--rb)}
+.rdp .rdin{padding:22px 34px 8px}
+.rdp .rdtopo{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;margin:6px 0 16px}
+.rdp .rdlogo{height:2.75em;width:auto;display:block;margin-top:.5em}
+.rdp .rdtt{text-align:right}
+.rdp .rdk{color:var(--rr);font-weight:700;font-size:.8em;letter-spacing:.12em}
+.rdp .rdtt h2{margin:.12em 0 0;font-size:2.15em;font-weight:700;letter-spacing:-.005em;color:var(--rn);line-height:1.12}
+.rdp .rdtt p{margin:.15em 0 0;color:var(--rm);font-size:1.08em}
+.rdp .rdmini{margin:4px 0 12px;align-items:center}.rdp .rdmini .rdlogo{height:1.9em;margin:0}.rdp .rdmini b{font-size:1.25em}
+.rdp .rdfil{display:flex;flex-wrap:wrap;align-items:center;gap:.6em 1em;margin:0 0 18px}
+.rdp .rdpill{display:inline-flex;align-items:center;gap:.45em;border:1.5px solid var(--rl);border-radius:2px;padding:.3em .75em;color:var(--rm);font-size:1.08em;background:#fff;min-height:2.3em}
+.rdp .rdpill b,.rdp .rdpill select,.rdp .rdpill input{color:var(--rn);font-weight:700;font-family:inherit;font-size:1em}
+.rdp .rdpill select,.rdp .rdpill input{border:0;background:transparent;padding:0;outline:0;cursor:pointer;max-width:260px;color-scheme:light}
+.rdp .rdpill:focus-within{border-color:var(--rn)}
+.rdp .rdpill.off{opacity:.55}
+.rdp .rdger{margin-left:auto;color:#915E11;font-weight:600;font-size:1em}
+.rdp .rdkpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.85em;margin-bottom:1.2em}
+.rdp .rdkpi{background:var(--rg);border-radius:2px;padding:1em 1.1em;min-height:7.6em}
+.rdp .rdkpi>span{display:block;font-size:1.04em;color:#3d4052}
+.rdp .rdkpi>b{display:block;font-size:2.15em;font-weight:700;line-height:1.15;margin:.12em 0 .1em;white-space:nowrap}
+.rdp .rdkpi>small{display:block;font-size:1.02em;color:#3d4052}
+.rdp .rdkpi.red{background:var(--rr);color:#fff}.rdp .rdkpi.red>span,.rdp .rdkpi.red>small{color:#fff}
+.rdp h3{font-size:1.42em;font-weight:700;margin:1.25em 0 .5em;color:var(--rn)}
+.rdp .rdcont{font-weight:500;color:var(--rm);font-size:.75em}
+.rdp .rdsplit{display:flex;height:2.6em;border-radius:2px;overflow:hidden;background:#C3CAD3;font-weight:700;font-size:1.08em}
+.rdp .rdsplit>div{display:flex;align-items:center;padding:0 1em;white-space:nowrap;overflow:hidden}
+.rdp .rdsplit .a{background:var(--rn);color:#fff}.rdp .rdsplit .o{background:#C3CAD3;color:var(--rn);flex:1}
+.rdp table.rdt{width:100%;border-collapse:collapse;font-size:1.04em;margin:0}
+.rdp table.rdt th{background:var(--rr);color:#fff;font-weight:700;font-size:1em;text-align:left;padding:.5em .75em;border:0;white-space:nowrap;letter-spacing:0;vertical-align:middle}
+.rdp table.rdt thead tr+tr th{padding-top:.1em}
+.rdp table.rdt th.c{text-align:center}.rdp table.rdt th.g{border-left:2px solid #fff;border-right:2px solid #fff;border-bottom:2px solid #fff}
+.rdp table.rdt td{padding:.5em .75em;border:0;vertical-align:middle;color:var(--rn)}
+.rdp table.rdt tbody tr:nth-child(odd) td{background:var(--rg)}.rdp table.rdt tbody tr:nth-child(even) td{background:#fff}
+.rdp table.rdt tbody tr.sub td{background:#fff;color:var(--rm);padding-top:.8em}
+.rdp table.rdt tfoot td{background:var(--rn);color:#fff;font-weight:700}
+.rdp table.rdt td.n,.rdp table.rdt th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rdp table.rdt td.nm{font-weight:700;white-space:nowrap}
+.rdp .rdmut{color:#9aa0ab}.rdp .rdred{color:var(--rr);font-weight:700}
+.rdp .rdnote{color:var(--rm);font-size:.94em;margin:.45em 0 0}
+.rdp .rdok{color:var(--rv);font-weight:600}
+.rdp .rdbc{white-space:nowrap}
+.rdp .rdbarra{display:inline-block;vertical-align:middle;width:7.5em;height:1.05em;margin-right:.5em}
+.rdp .rdbarra i{display:block;height:100%;border-radius:1px;min-width:3px}
+.rdp .rdpara div{white-space:nowrap}
+.rdp .rdoq{display:grid;grid-template-columns:repeat(2,minmax(0,max-content));gap:.15em 1.4em}
+.rdp .rdoq span{white-space:nowrap}.rdp .rdoq i{color:var(--rm);font-style:normal}
+.rdp .rdatt{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.85em}
+.rdp .rdatt>div{border:1.5px solid #EC8686;border-radius:2px;padding:.8em 1em;min-height:5.6em}
+.rdp .rdatt b{display:block;color:var(--rr);font-size:1.75em;line-height:1.1}
+.rdp .rdatt span{display:block;color:#3d4052;font-size:1.04em}
+.rdp .rdrec{display:grid;grid-template-columns:1fr 1fr;gap:.85em;margin-bottom:.4em}
+.rdp .rdrec>div{background:var(--rg);border-radius:2px;padding:1em 1.1em}
+.rdp .rdrec b{display:block;font-size:2em;line-height:1.15;margin:.1em 0}
+.rdp .rdrec span{color:#3d4052}.rdp .rdrec small{display:block;color:var(--rm);font-size:.98em}
+.rdp .rdprog{height:.55em;border-radius:2px;background:#d5dbe2;margin-top:.6em;overflow:hidden}.rdp .rdprog i{display:block;height:100%;background:var(--rv)}
+.rdp .rdft{display:flex;justify-content:space-between;border-top:1.5px solid var(--rl);margin:22px 34px 0;padding:10px 0 16px;color:var(--rm);font-size:.94em}
+.rdp button.rdlk{all:unset;cursor:pointer;color:inherit;font:inherit;border-bottom:1px dashed currentColor;line-height:1.1}
+.rdp button.rdlk:hover{opacity:.8}.rdp button.rdlk:focus-visible{outline:2px solid #3b7be0;outline-offset:2px;border-radius:2px}
+.rdp tr.rdclick{cursor:pointer}.rdp tr.rdclick:hover td{background:#e3e8ee}
+.rdp details.rdreg{margin:18px 0 0;color:var(--rm)}.rdp details.rdreg summary{cursor:pointer;font-weight:600;color:var(--rn)}.rdp details.rdreg li{margin:.25em 0}
+.rdp .rdload{padding:56px 0;text-align:center;color:var(--rm)}.rdp .rdload b{display:block;color:var(--rn);font-size:1.2em;margin-bottom:4px}
+.rdexp{display:flex;gap:8px;flex-wrap:wrap}
+@media (max-width:900px){.rdp .rdkpis,.rdp .rdatt{grid-template-columns:repeat(2,minmax(0,1fr))}.rdp .rdtopo{flex-direction:column}.rdp .rdtt{text-align:left}.rdp .rdin{padding:18px 16px 8px}.rdw .rdp{overflow-x:auto}}
+`;
+/* folha A4 do PDF (só no documento de impressão): cada página com a barra vermelha, o cabeçalho e o rodapé numerado */
+const RD_PRINT=`
+@page{size:A4;margin:0}
+html,body{margin:0;padding:0;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.rdp{font-size:11.6px}
+.rdpage{width:210mm;height:296.6mm;overflow:hidden;display:flex;flex-direction:column;break-after:page;page-break-after:always;position:relative;background:#fff}
+.rdpage:last-child{break-after:auto;page-break-after:auto}
+.rdpage .rdbar{height:4.2mm;flex:none}
+.rdpage .rdin{flex:1;min-height:0;display:flex;flex-direction:column;padding:7mm 15mm 0}
+.rdpage .rdbody{flex:1;min-height:0;overflow:hidden}
+.rdpage .rdft{flex:none;margin:0 15mm;padding:3mm 0 8mm}
+.rdpage h3:first-child{margin-top:.2em}
+.rdsrc{display:none}
+`;
+const rdDDMM=d=>d?d.split('-').reverse().join('/'):'';
+const rdKey=t=>t==='aq'?'aq|'+RD.dia:'d|'+RD.dia+'|'+RD.un+'|'+RD.us;
+const RD_MIN=new Set(['da','de','do','das','dos','e']);
+const rdNome=n=>n==='Sistema'?'Sistema (automático)':short(String(n||'')).toLowerCase().split(' ').map((w,i)=>i&&RD_MIN.has(w)?w:w.charAt(0).toUpperCase()+w.slice(1)).join(' ');
+const rdUn=u=>{const m=/^CLINEX\s+(.+)$/i.exec(u||'');if(!m)return u||'Sem unidade';return'CLINEX '+m[1].toLowerCase().replace(/(^|\s)\S/g,c=>c.toUpperCase()).replace('Telegrafo','Telégrafo')};
+/* rótulo da coluna como no modelo: "CONVERTIDO - ORGANICO" vira "Convertido orgânico" (rótulos em caixa alta do Pipeline) */
+const rdRot=s=>{s=String(s||'');if(s!==s.toUpperCase()||!/[A-ZÀ-Ý]/.test(s))return s;const x=s.toLowerCase().replace(/\s+-\s+/g,' ').replace(/organico/g,'orgânico').replace(/negociacao/g,'negociação');return x.charAt(0).toUpperCase()+x.slice(1)};
+const rdPac=n=>n===1?'1 paciente':fInt(n)+' pacientes';
+const rdPct=(a,b)=>b>0?fP(a/b*100):'—';
+const rdHora=iso=>{try{return new Date(iso).toLocaleTimeString('pt-BR',{timeZone:'America/Belem',hour:'2-digit',minute:'2-digit'})}catch(_){return''}};
+/* número que abre os cards por trás dele (no PDF sai como texto) */
+function rdLk(txt,t,ids,k){if(RD.pr||!ids||!ids.length)return txt;const i=RD.reg.push({t,ids,k:k||'card'})-1;return`<button type="button" class="rdlk" data-rd="${i}" title="Ver quem">${txt}</button>`}
+function rdUrl(t){return t==='aq'?'api/pipelines/relatorios/aquisicao?dia='+RD.dia:'api/pipelines/relatorios/diario?dia='+RD.dia+(RD.un?'&unidade='+encodeURIComponent(RD.un):'')+(RD.us?'&usuario='+encodeURIComponent(RD.us):'')}
+/* busca uma vez por dia e filtro; devolve a promessa (o Exportar espera os dados que faltam) */
+function rdBuscar(t){const key=rdKey(t);if(RD.cache[key])return Promise.resolve(RD.cache[key]);if(RD.busy[key])return RD.busy[key];delete RD.erro[key];
+  const p=fetch(API_BASE+rdUrl(t),{credentials:'same-origin',cache:'no-store'}).then(r=>r.json().then(j=>{if(!r.ok)throw new Error(j.mensagem||('erro '+r.status));return j}))
+   .then(j=>{RD.cache[key]=j;delete RD.busy[key];if(t!=='aq')RD.filtros=j.filtros;if(S.view==='relatorios')render();return j})
+   .catch(e=>{delete RD.busy[key];RD.erro[key]=e.message||'erro';if(S.view==='relatorios')render();throw e});
+  RD.busy[key]=p;p.catch(()=>{});return p}
+function rdEstilo(){if(document.getElementById('rdcss'))return;const l=document.createElement('link');l.rel='stylesheet';l.href=RD_FONT;document.head.appendChild(l);const s=document.createElement('style');s.id='rdcss';s.textContent=RD_CSS;document.head.appendChild(s)}
+
+/* cabeçalho da folha (logo, título e filtros) */
+function rdTopo(t,j){const[ti,su]=RD_TIT[t];return`<div class="rdtopo"><img class="rdlogo" src="${RD_LOGO}" alt="Clinex"><div class="rdtt"><div class="rdk">RELATÓRIO DIÁRIO · CRM</div><h2>${ti}</h2><p>${su}</p></div></div>${rdFiltros(t,j)}`}
+function rdFiltros(t,j){const aq=t==='aq',ger=j&&j.geradoEm?(RD.dia===escHoje()?'Atualizado às ':'Gerado às ')+rdHora(j.geradoEm):'';
+  if(RD.pr)return`<div class="rdfil"><span class="rdpill">Dia <b>${rdDDMM(RD.dia)}</b></span>${aq?'':`<span class="rdpill">Unidade <b>${esc(RD.un?rdUn(RD.un):'Todas')}</b></span><span class="rdpill">Usuário <b>${esc(RD.us?rdNome(RD.us):'Todos')}</b></span>`}<span class="rdger">${ger}</span></div>`;
+  const f=RD.filtros||{unidades:[],equipe:[]};
+  return`<div class="rdfil"><label class="rdpill">Dia <input type="date" data-rdf="dia" value="${RD.dia}" max="${escHoje()}" aria-label="Dia do relatório"></label>
+   ${aq?`<span class="rdpill off" title="O funil de aquisição não separa por unidade nem por usuário">Unidade <b>Todas</b></span><span class="rdpill off" title="O funil de aquisição não separa por unidade nem por usuário">Usuário <b>Todos</b></span>`
+   :`<label class="rdpill">Unidade <select data-rdf="un" aria-label="Unidade"><option value="">Todas</option>${f.unidades.map(u=>`<option value="${esc(u)}" ${RD.un===u?'selected':''}>${esc(rdUn(u))}</option>`).join('')}</select></label><label class="rdpill">Usuário <select data-rdf="us" aria-label="Usuário"><option value="">Todos</option>${f.equipe.map(u=>`<option value="${esc(u)}" ${RD.us===u?'selected':''}>${esc(rdNome(u))}</option>`).join('')}</select></label>`}
+   <span class="rdger">${ger}</span></div>`}
+const rdBloco=(html,cls)=>`<div class="rdblk${cls?' '+cls:''}">${html}</div>`;
+
+/* 1. CONVERSÃO DO DIA */
+function rdConv(j){const c=j.conversao,T=c.total,A=c.ativo,O=c.organico,tx=c.taxa,out=[];
+  out.push(rdBloco(`<div class="rdkpis">
+   <div class="rdkpi red"><span>Convertido no dia</span><b>${rdLk(fBRL(T.v),'Convertido no dia (ativo + orgânico)',T.ids)}</b><small>${rdPac(T.n)} · ontem: ${fBRL(c.ontem.v)}</small></div>
+   <div class="rdkpi"><span>Ativo</span><b>${rdLk(fBRL(A.v),'Convertido ativo no dia',A.ids)}</b><small>${rdPac(A.n)}</small></div>
+   <div class="rdkpi"><span>Orgânico</span><b>${rdLk(fBRL(O.v),'Convertido orgânico no dia',O.ids)}</b><small>${rdPac(O.n)}</small></div>
+   <div class="rdkpi"><span>Taxa de conversão</span><b>${tx.chegaram?rdLk(rdPct(tx.convertidos,tx.chegaram),'Cards que chegaram ao fim no dia (convertidos, descarte e sem retorno)',tx.ids):'—'}</b><small>${fInt(tx.convertidos)} de ${fInt(tx.chegaram)} que chegaram ao fim</small></div></div>`));
+  const pa=T.v>0?Math.round(A.v/T.v*100):0;
+  out.push(rdBloco(`<h3>Ativo e orgânico</h3>${T.v>0?`<div class="rdsplit">${A.v>0?`<div class="a" style="width:${pa}%">${pa>=14?'Ativo '+pa+'%':''}</div>`:''}<div class="o">${100-pa>=14?'Orgânico '+(100-pa)+'%':''}</div></div>`:`<div class="rdsplit"><div class="o">Nenhuma conversão no dia</div></div>`}`));
+  const L=c.linhas,sum=(k,q)=>L.reduce((s,x)=>s+x[k][q],0),movT=L.reduce((s,x)=>s+x.movs,0);
+  const fecha=sum('ativo','v')===A.v&&sum('organico','v')===O.v&&sum('total','v')===T.v&&sum('total','n')===T.n;
+  const qv=(x,k,t)=>`<td class="n">${rdLk(fInt(x[k].n),t,x[k].ids)}</td><td class="n">${fBRL(x[k].v)}</td>`;
+  out.push(rdBloco(`<h3>Quanto cada um converteu</h3><table class="rdt"><thead><tr><th rowspan="2">Usuário</th><th colspan="2" class="c g">Ativo</th><th colspan="2" class="c g">Orgânico</th><th colspan="2" class="c g">Total</th><th rowspan="2" class="n">Movimentações</th></tr><tr><th class="n">Qtd.</th><th class="n">Valor</th><th class="n">Qtd.</th><th class="n">Valor</th><th class="n">Qtd.</th><th class="n">Valor</th></tr></thead><tbody>
+   ${L.map(x=>{const n=rdNome(x.nome);return`<tr><td class="nm">${esc(n)}</td>${qv(x,'ativo',n+' · convertido ativo')}${qv(x,'organico',n+' · convertido orgânico')}<td class="n">${rdLk(fInt(x.total.n),n+' · convertido no dia',x.total.ids)}</td><td class="n"><b>${fBRL(x.total.v)}</b></td><td class="n">${rdLk(fInt(x.movs),n+' · movimentações do dia',j.movimentacoes.lista.map((m,i)=>(m.quem||'Sistema')===x.nome?i:-1).filter(i=>i>=0),'mov')}</td></tr>`}).join('')||'<tr><td colspan="8" class="rdmut">Ninguém da equipe no filtro.</td></tr>'}
+   </tbody><tfoot><tr><td>Total</td><td class="n">${fInt(sum('ativo','n'))}</td><td class="n">${fBRL(sum('ativo','v'))}</td><td class="n">${fInt(sum('organico','n'))}</td><td class="n">${fBRL(sum('organico','v'))}</td><td class="n">${fInt(sum('total','n'))}</td><td class="n">${fBRL(sum('total','v'))}</td><td class="n">${fInt(movT)}</td></tr></tfoot></table>
+   <p class="rdnote">O ativo conta para quem trabalha o lead (responsável do card), como no Placar. O orgânico conta para quem moveu o card para Convertido orgânico. A linha Sistema só recebe o que foi movido sem ninguém.${c.recuperado.n?` No-show recuperado no dia: ${rdLk(fInt(c.recuperado.n),'No-show recuperado no dia',c.recuperado.ids)} (${fBRL(c.recuperado.v)}), fica fora do total e aparece no Funil dos pipelines.`:''}${fecha?'':' <b class="rdred">Atenção: a soma das linhas não fechou com o total.</b>'}</p>`));
+  out.push(rdBloco(`<h3>Por unidade</h3><table class="rdt"><thead><tr><th>Unidade</th><th class="n">Ativo</th><th class="n">Orgânico</th><th class="n">Total</th></tr></thead><tbody>${c.unidades.map(u=>`<tr><td class="nm">${esc(rdUn(u.unidade))}</td><td class="n">${rdLk(fBRL(u.ativo.v),rdUn(u.unidade)+' · ativo',u.ativo.ids)}</td><td class="n">${rdLk(fBRL(u.organico.v),rdUn(u.unidade)+' · orgânico',u.organico.ids)}</td><td class="n"><b>${rdLk(fBRL(u.total.v),rdUn(u.unidade)+' · total',u.total.ids)}</b></td></tr>`).join('')||'<tr><td colspan="4" class="rdmut">Nenhuma conversão no dia.</td></tr>'}</tbody></table>`));
+  const at=j.atencao,hoje=RD.dia===escHoje(),late=rdAtrasados();
+  out.push(rdBloco(`<h3>Precisa de atenção</h3><div class="rdatt">
+   <div><b>${rdLk(fInt(at.semMovimentacao.length),'Usuários sem nenhuma movimentação no dia',at.semMovimentacao.map(rdNome),'nomes')}</b><span>${at.semMovimentacao.length===1?'usuário':'usuários'} sem nenhuma movimentação</span></div>
+   <div><b>${rdLk(fInt(at.falhas.length),'Mensagens que falharam no envio',at.falhas,'lead')}</b><span>${at.falhas.length===1?'mensagem que falhou':'mensagens que falharam'} no envio</span></div>
+   <div><b>${rdLk(fInt(late.length),'Próximos contatos vencidos'+(hoje?'':' (situação de agora)'),late,'v2')}</b><span>próximos contatos vencidos${hoje?'':' (agora)'}</span></div>
+   <div><b>${rdLk(fInt(at.parados.length),'Cards parados há mais de 7 dias na mesma coluna de trabalho',at.parados)}</b><span>cards parados há mais de 7 dias</span></div></div>`));
+  return out.join('')}
+/* próximos contatos vencidos: o mesmo número de "Passos atrasados" do Painel geral (passo da equipe com prazo antes de hoje), no filtro do relatório */
+function rdAtrasados(){return LEADS.filter(l=>(S.includeTests||!l.isTest)&&ACTIVE.includes(l.stage)&&(!RD.un||l.unit===RD.un)&&(!RD.us||l.resp===RD.us)).filter(l=>{const s=nextStep(l);return s&&!s.auto&&s.due<0})}
+
+/* 2. FUNIL DOS PIPELINES */
+function rdFunil(j){return j.funil.map(p=>{const W=p.colunas.filter(c=>!c.final),F=p.colunas.filter(c=>c.final),mx=Math.max(1,...p.colunas.map(c=>c.agora.length));
+  const cor=c=>c.classe==='perda'?'#B9BFC8':c.final?'var(--rv)':'var(--rn)',nome=c=>rdRot(c.label)+' · '+p.nome;
+  const bar=c=>`<span class="rdbarra"><i style="width:${c.agora.length?Math.max(3,c.agora.length/mx*100):0}%;background:${cor(c)}"></i></span>`;
+  const lin=c=>`<tr><td class="nm">${esc(rdRot(c.label))}</td><td class="rdbc">${bar(c)}<b>${rdLk(fInt(c.agora.length),nome(c)+(c.final?' · chegaram no dia':' · no fim do dia'),c.agora)}</b></td>
+   <td class="n">${c.entraram.length?'+'+rdLk(fInt(c.entraram.length),nome(c)+' · entraram no dia',c.entraram):'0'}</td>
+   <td class="n">${c.final?'<span class="rdmut">–</span>':c.sairam.length?`<span class="rdred">${rdLk(fInt(c.sairam.length),nome(c)+' · saíram no dia',c.sairam)}</span>`:'<span class="rdmut">0</span>'}</td>
+   <td class="rdpara">${c.final||!c.para.length?'<span class="rdmut">–</span>':c.para.map(x=>`<div><b>${rdLk(fInt(x.ids.length),rdRot(c.label)+' → '+rdRot(x.para),x.ids)}</b> → ${esc(rdRot(x.para))}</div>`).join('')}</td>
+   <td class="n">${c.final?'<span class="rdmut">–</span>':fBRL(c.parado)}</td></tr>`;
+  const ruim=W.filter(c=>c.inicio.length+c.entraram.length-c.sairam.length!==c.agora.length);
+  return rdBloco(`<h3>${esc(p.nome)}</h3><table class="rdt"><thead><tr><th>Coluna</th><th>Estão agora</th><th class="n">Entraram</th><th class="n">Saíram</th><th>Saíram para onde</th><th class="n">Valor parado</th></tr></thead><tbody>
+   ${W.map(lin).join('')}${F.length?`<tr class="sub"><td colspan="6">Colunas finais: contam só o que chegou no dia</td></tr>${F.map(lin).join('')}`:''}</tbody></table>
+   <p class="rdnote">${ruim.length?`<b class="rdred">Conferência não fechou em: ${ruim.map(c=>esc(rdRot(c.label))).join(', ')}.</b>`:`<span class="rdok">✓</span> Conferência: em todas as colunas de trabalho, início do dia + entraram − saíram = estão agora.`}</p>`)}).join('')
+  +`<p class="rdnote">Estão agora = cards na coluna no fim do dia escolhido (hoje: neste momento), reconstruído pelo histórico do card. Entraram e Saíram = movimentos daquele dia; quem entrou no pipeline no dia conta em Entraram da primeira coluna. Valor parado = o valor dos cards que estão na coluna.</p>`}
+
+/* 3. MENSAGENS E MOVIMENTAÇÕES */
+function rdMsgs(j){const M=j.mensagens,V=j.movimentacoes,C=j.cards||{},tipos=M.tipos.filter((t,i)=>i<5||t.disparadas.length),mx=Math.max(1,...tipos.map(t=>t.disparadas.length));
+  const soma=k=>tipos.reduce((s,t)=>s+t[k].length,0),out=[];
+  out.push(rdBloco(`<h3>Mensagens disparadas pelo CRM: ${fInt(M.total)}</h3><table class="rdt"><thead><tr><th>Mensagem</th><th style="width:44%">Disparadas</th><th class="n">Responderam</th><th class="n">Falharam</th></tr></thead><tbody>
+   ${tipos.map(t=>`<tr><td class="nm">${esc(t.tipo)}</td><td class="rdbc"><span class="rdbarra" style="width:72%"><i style="width:${t.disparadas.length?Math.max(2,t.disparadas.length/mx*100):0}%;background:var(--rn)"></i></span><b>${rdLk(fInt(t.disparadas.length),t.tipo+' · disparadas',t.disparadas,'lead')}</b></td><td class="n">${t.responderam.length?rdLk(fInt(t.responderam.length),t.tipo+' · responderam',t.responderam,'lead'):'<span class="rdmut">0</span>'}</td><td class="n">${t.falharam.length?`<span class="rdred">${rdLk(fInt(t.falharam.length),t.tipo+' · falharam',t.falharam,'lead')}</span>`:'<span class="rdmut">0</span>'}</td></tr>`).join('')}
+   </tbody><tfoot><tr><td>Total</td><td>${fInt(soma('disparadas'))}</td><td class="n">${fInt(soma('responderam'))}</td><td class="n">${fInt(soma('falharam'))}</td></tr></tfoot></table>
+   <p class="rdnote">Todas as mensagens são enviadas automaticamente pelo CRM${M.pelaEquipe?` (${fInt(M.pelaEquipe)} pela equipe, pelo botão do CRM)`:''}. Disparadas inclui as que falharam; respondida = o paciente respondeu antes do envio seguinte.${soma('disparadas')===M.total?'':' <b class="rdred">A soma por tipo não fechou com o total.</b>'}</p>`));
+  const idx=q=>V.lista.map((m,i)=>(m.quem||'Sistema')===q?i:-1).filter(i=>i>=0);
+  out.push(rdBloco(`<h3>Movimentações: ${fInt(V.equipe)} da equipe e ${fInt(V.sistema)} do sistema</h3><table class="rdt"><thead><tr><th style="width:22%">Quem</th><th class="n" style="width:8%">Total</th><th>O que fez</th></tr></thead><tbody>
+   ${V.quem.map(x=>`<tr><td class="nm">${esc(x.sistema?'Sistema':rdNome(x.nome))}</td><td class="n"><b>${rdLk(fInt(x.total),rdNome(x.nome)+' · movimentações do dia',idx(x.nome),'mov')}</b></td><td>${x.total?`<div class="rdoq">${x.oque.map(g=>`<span><b>${rdLk(fInt(g.n),rdRot(g.de)+' → '+rdRot(g.para),g.ids)}</b> ${esc(rdRot(g.de))} → ${esc(rdRot(g.para))}${g.noshow?' <i>(No-show)</i>':''}</span>`).join('')}</div>`:'<span class="rdred">Nenhuma movimentação no dia</span>'}</td></tr>`).join('')}
+   </tbody></table>`));
+  const rot=m=>{const c=C[m.cardId]||{};return c.c?(m.noshow?'No-show ':'Orç. ')+c.c:(c.p||'').split(' ')[0]||'Card'};
+  out.push(rdBloco(`<h3>Lista detalhada</h3><table class="rdt"><thead><tr><th style="width:8%">Hora</th><th style="width:24%">Usuário</th><th style="width:16%">Card</th><th>De → para</th><th class="n">Valor</th></tr></thead><tbody>
+   ${V.lista.map(m=>`<tr ${RD.pr?'':`class="rdclick" data-rdcard="${esc(m.cardId)}" tabindex="0" title="Abrir o card"`}><td>${m.hora}</td><td class="nm">${m.quem?esc(rdNome(m.quem)):`Sistema <span class="rdmut" style="font-weight:400">(${esc(m.sis||'automático')})</span>`}</td><td>${esc(rot(m))}</td><td>${m.de?esc(rdRot(m.de))+' → ':''}<b>${esc(rdRot(m.para))}</b>${m.noshow?' <span class="rdmut">(No-show)</span>':''}</td><td class="n">${fBRL(m.valor)}</td></tr>`).join('')||'<tr><td colspan="5" class="rdmut">Nenhuma movimentação no dia.</td></tr>'}
+   </tbody></table><p class="rdnote">Todas as movimentações do dia, em ordem de hora${RD.pr?'':'; clique numa linha para abrir o card'}. "Card seguiu o lead" com nome de pessoa = ela mexeu no lead e o card andou junto.</p>`));
+  return out.join('')}
+
+/* 4. FUNIL DE AQUISIÇÃO */
+function rdAq(g){if(g.aviso==='semBanco')return rdBloco('<p class="rdnote">O funil de aquisição precisa do banco do painel, que não está configurado neste ambiente.</p>');
+  const t=g.total||{},nAg=t.agendamentos||t.agendaram||0,L=g.leads||[],out=[];
+  const idx=f=>L.map((l,i)=>l.noPeriodo&&l.noPeriodo[f]?i:-1).filter(i=>i>=0);
+  const conv=t.pessoas&&t.agendaram<=t.pessoas?rdPct(t.agendaram,t.pessoas)+' de conversão ('+fInt(t.agendaram)+' de '+fInt(t.pessoas)+')':'';
+  out.push(rdBloco(`<div class="rdkpis">
+   <div class="rdkpi red"><span>Mandaram mensagem</span><b>${rdLk(fInt(t.pessoas),'Vieram do anúncio e mandaram mensagem',idx('mensagem'),'aq')}</b><small>vieram do anúncio</small></div>
+   <div class="rdkpi"><span>Agendaram</span><b>${rdLk(fInt(nAg)+(nAg===1?' agendamento':' agendamentos'),'Agendaram no dia',idx('agendou'),'aq')}</b><small>${fInt(t.agendaram)} ${t.agendaram===1?'conversa agendou':'conversas agendaram'}${conv?' · '+conv:''}</small></div>
+   <div class="rdkpi"><span>Pagaram na clínica</span><b>${rdLk(fInt(t.pagaram),'Pagaram na clínica no dia',idx('pagou'),'aq')}</b><small>no dia do pagamento</small></div>
+   <div class="rdkpi"><span>Atendidos pelo médico</span><b>${rdLk(fInt(t.atendidos),'Atendidos pelo médico no dia',idx('atendido'),'aq')}</b><small>no dia da consulta</small></div></div>`));
+  const ns=L.filter(l=>l.noPeriodo&&l.noPeriodo.agendou&&l.faltas&&l.faltas.length),nsV=ns.reduce((s,l)=>s+l.faltas.reduce((a,f)=>a+(Number(f.valor)||0),0),0);
+  const ef=t.projecao>0?Math.min(100,t.receita/t.projecao*100):0;
+  out.push(rdBloco(`<div class="rdrec"><div><span>Projeção de receita</span><b>${fBRL(t.projecao)}</b><small>valor do que foi agendado no dia · ${fInt(nAg)} ${nAg===1?'agendamento':'agendamentos'}${ns.length?` · ${rdLk(fInt(ns.length)+(ns.length===1?' faltou':' faltaram'),'Agendaram e faltaram (no-show)',ns.map(l=>L.indexOf(l)),'aq')} (${fBRL(nsV)})`:' · nenhum no-show entre os agendados'}</small></div>
+   <div><span>Receita efetivada</span><b>${fBRL(t.receita)}</b><small>faturado no Clinilink no dia · ${t.projecao>0?fP(ef)+' da projeção':'sem projeção no dia'}</small><div class="rdprog"><i style="width:${ef.toFixed(1)}%"></i></div></div></div>`));
+  const ads=g.anuncios||[],sumA=k=>ads.reduce((s,a)=>s+(a[k]||0),0);
+  out.push(rdBloco(`<h3>Por anúncio</h3><table class="rdt"><thead><tr><th>Anúncio</th><th class="n">Mensagens</th><th class="n">Agendaram</th><th class="n">Conversão</th><th class="n">Pagaram</th><th class="n">Atendidos</th><th class="n">Projeção</th><th class="n">Receita</th></tr></thead><tbody>
+   ${ads.map(a=>`<tr><td class="nm">${esc(a.titulo||a.etiqueta||'Anúncio')}<div class="rdmut" style="font-weight:400;font-size:.9em">${esc(a.etiqueta||'')}</div></td><td class="n">${fInt(a.pessoas)}</td><td class="n">${fInt(a.agendaram)}</td><td class="n">${a.pessoas&&a.agendaram<=a.pessoas?rdPct(a.agendaram,a.pessoas):'—'}</td><td class="n">${fInt(a.pagaram)}</td><td class="n">${fInt(a.atendidos)}</td><td class="n">${fBRL(a.projecao)}</td><td class="n"><b>${fBRL(a.receita)}</b></td></tr>`).join('')||'<tr><td colspan="8" class="rdmut">Nenhum anúncio com movimento no dia.</td></tr>'}
+   </tbody>${ads.length?`<tfoot><tr><td>Total</td><td class="n">${fInt(t.pessoas)}</td><td class="n">${fInt(t.agendaram)}</td><td class="n">${t.pessoas&&t.agendaram<=t.pessoas?rdPct(t.agendaram,t.pessoas):'—'}</td><td class="n">${fInt(t.pagaram)}</td><td class="n">${fInt(t.atendidos)}</td><td class="n">${fBRL(t.projecao)}</td><td class="n">${fBRL(t.receita)}</td></tr></tfoot>`:''}</table>
+   <p class="rdnote">Cada etapa conta no dia em que aconteceu: quem agendou, pagou ou foi atendido hoje pode ter escrito antes. O total é o da tela Funil de aquisição (uma pessoa que viu dois anúncios conta uma vez).</p>`));
+  const mot={};for(const l of L)if(l.noPeriodo&&l.noPeriodo.naoAgendou){const k=String(l.motivo||'Ainda em conversa ou sem motivo registrado').replace(/\s*\(encerrado por falta de retorno\)/i,'');(mot[k]=mot[k]||[]).push(L.indexOf(l))}
+  const ms=Object.entries(mot).sort((a,b)=>b[1].length-a[1].length);
+  out.push(rdBloco(`<h3>Por que não agendaram: ${fInt(t.naoAgendaram)}</h3><table class="rdt"><thead><tr><th>Motivo</th><th class="n">Pessoas</th></tr></thead><tbody>${ms.map(([k,v])=>`<tr><td>${esc(k)}</td><td class="n"><b>${rdLk(fInt(v.length),k,v,'aq')}</b></td></tr>`).join('')||'<tr><td colspan="2" class="rdmut">Ninguém ficou sem agendar no dia.</td></tr>'}</tbody></table>`));
+  const sit=l=>l.noPeriodo.atendido?'Atendido':l.noPeriodo.pagou?'Pagou':l.noPeriodo.agendou?'Agendou':l.noPeriodo.naoAgendou?'Não agendou':'Mandou mensagem';
+  const lst=L.map((l,i)=>({l,i})).filter(x=>x.l.noPeriodo&&Object.values(x.l.noPeriodo).some(Boolean)).sort((a,b)=>String(a.l.quando).localeCompare(String(b.l.quando)));
+  out.push(rdBloco(`<h3>Lista do dia</h3><table class="rdt"><thead><tr><th style="width:12%">Chegou</th><th>Contato</th><th>Anúncio</th><th>Origem</th><th>Situação</th><th class="n">Valor</th></tr></thead><tbody>
+   ${lst.map(({l,i})=>`<tr ${RD.pr?'':`class="rdclick" data-rdaq="${i}" tabindex="0"`}><td>${esc(rdDDMM(String(l.quando).slice(0,10)).slice(0,5))} ${rdHora(l.quando)}</td><td class="nm">${esc(String(l.contato||'').split(' ')[0]||'—')}</td><td>${esc(l.titulo||l.etiqueta||'—')}</td><td>${esc({whatsapp:'WhatsApp',facebook:'Facebook',instagram:'Instagram',site:'Site'}[l.origem]||l.origem||'—')}</td><td>${sit(l)==='Não agendou'?'<span class="rdred">Não agendou</span>':'<b>'+sit(l)+'</b>'}</td><td class="n">${fBRL(l.valorPago||l.valorAgendado||0)}</td></tr>`).join('')||'<tr><td colspan="6" class="rdmut">Ninguém no dia.</td></tr>'}
+   </tbody></table>`));
+  return out.join('')}
+
+function rdCorpo(t,j){return t==='aq'?rdAq(j):t==='funil'?rdFunil(j):t==='msgs'?rdMsgs(j):rdConv(j)}
+const RD_REGRAS=`<details class="rdreg"><summary>Como cada número é calculado</summary><ul>
+ <li><b>Dia escolhido:</b> a data em que o fato aconteceu (movimento, envio, conversão), das 00:00 às 23:59 de Belém. Não usa a data de criação do lead.</li>
+ <li><b>Conversões:</b> as mesmas do Mapa de conversão e do selo do card: o card está na coluna de convertido e entrou nela no dia. Valor negociado; sem ele, o do orçamento. No-show recuperado fica fora do total.</li>
+ <li><b>Taxa de conversão:</b> convertidos ÷ cards de orçamento que chegaram ao fim no dia (convertidos + descarte + sem retorno).</li>
+ <li><b>Funil:</b> estão agora = coluna no fim do dia (dia passado: reconstruído pelo histórico). Colunas finais mostram só o que chegou no dia. Filtro de usuário = cards que ele trabalha.</li>
+ <li><b>Movimentações:</b> cada troca de coluna, com hora, quem fez, de onde e para onde. Sistema = IA, prazo da coluna, rotina do No-show e conferência do Clinilink.</li>
+ <li><b>Mensagens:</b> cada envio do CRM pelo WhatsApp no dia (enviada, respondida ou falhou). Não se dividem por usuário.</li>
+ <li><b>Usuário sem ação:</b> continua na lista com zero (atendentes com o CRM liberado e quem mexeu em card nos últimos 30 dias).</li></ul></details>`;
+/* a folha da tela: barra, cabeçalho, filtros, conteúdo e rodapé */
+function rdFolha(t,j,corpo){return`<section class="rdp"><div class="rdbar"></div><div class="rdin">${rdTopo(t,j)}${corpo}${t==='aq'?'':RD_REGRAS}</div><div class="rdft"><span>CLINEX · Relatório diário do CRM · ${rdDDMM(RD.dia)}</span><span>${esc(RD_TIT[t][0])}</span></div></section>`}
+V.relatorios=()=>{rdEstilo();if(!RD.dia)RD.dia=escHoje();RD.reg=[];const t=RD_ABAS.includes(S.tab.relatorios)?S.tab.relatorios:'conv';
+  const key=rdKey(t),j=RD.cache[key],err=RD.erro[key];if(!j&&!err)rdBuscar(t);
+  const corpo=err?`<div class="rdload"><b>Não deu para carregar o relatório</b>${esc(err)} <button class="btn sm" data-rdretry type="button">Tentar de novo</button></div>`
+   :!j?`<div class="rdload ldc"><b>Montando o relatório…</b>${t==='aq'?'Cruzando as conversas de anúncio com o Clinilink.':'Lendo o histórico dos cards e as mensagens do dia.'}</div>`:rdCorpo(t,j);
+  const exp=`<div class="rdexp"><button class="btn" data-rdexp="1" type="button" title="PDF A4 só deste relatório">${ico('out',16)} Exportar PDF</button><button class="btn pri" data-rdexp="4" type="button" title="PDF A4 com os 4 relatórios do dia">Exportar os 4 relatórios</button></div>`;
+  return head('Relatórios','Relatório diário do CRM: escolha o dia, a unidade e o usuário. Clique em qualquer número para ver os cards por trás dele.',exp)+subtabs('relatorios',t)+`<div class="rdw">${rdFolha(t,j,corpo)}</div>`};
+
+/* abre a lista do que está por trás de um número */
+function rdAbrir(i){const r=RD.reg[+i];if(!r)return;
+  if(r.k==='nomes')return openInfo(esc(r.t),r.ids.length?`<ul style="margin:0;padding-left:18px;line-height:1.8">${r.ids.map(n=>`<li>${esc(n)}</li>`).join('')}</ul>`:'<p class="note">Ninguém.</p>');
+  if(r.k==='v2')return openList(r.t,r.ids);
+  const j=RD.cache[rdKey('conv')]||{};
+  if(r.k==='lead'){const vis=new Set(),ls=r.ids.filter(id=>!vis.has(id)&&vis.add(id));
+    const rows=ls.map(id=>{const x=(j.leads||{})[id]||{p:'Lead'},v2=LEADS.find(l=>l.id===id)||(x.card&&CARDS_SL.find(l=>l.id==='card:'+x.card));
+      return`<tr class="${v2?'click':''}" ${v2?`data-lead="${esc(v2.id)}"`:''}><td><b>${esc(x.p)}</b></td><td>${v2?esc(v2.stage||''):'<span class="note">—</span>'}</td><td class="n">${v2?fBRL(v2.value):''}</td></tr>`}).join('');
+    return openInfo(esc(r.t),`<p class="note" style="margin:0 0 8px">${fInt(ls.length)} ${ls.length===1?'lead':'leads'}. Clique para abrir.</p><div class="scroll"><table class="ftab"><thead><tr><th>Paciente</th><th>Etapa agora</th><th class="n">Valor</th></tr></thead><tbody>${rows}</tbody></table></div>`)}
+  if(r.k==='mov'){const M=(j.movimentacoes||{}).lista||[],C=j.cards||{};const rows=r.ids.map(k=>M[k]).filter(Boolean).map(m=>{const c=C[m.cardId]||{};return`<tr class="escrow" data-esccard="${esc(m.cardId)}" tabindex="0"><td>${m.hora}</td><td><b>${esc(c.p||'Card')}</b><div class="note">${c.c?'#'+esc(c.c)+' · ':''}${esc(c.f||'')}</div></td><td>${m.de?esc(rdRot(m.de))+' → ':''}<b>${esc(rdRot(m.para))}</b></td><td>${m.quem?esc(rdNome(m.quem)):'Sistema · '+esc(m.sis||'')}</td><td class="n">${fBRL(m.valor)}</td></tr>`}).join('');
+    return openInfo(esc(r.t),`<p class="note" style="margin:0 0 8px">${fInt(r.ids.length)} ${r.ids.length===1?'movimentação':'movimentações'}. Clique para abrir o card no Pipeline.</p><div class="scroll"><table class="ftab"><thead><tr><th>Hora</th><th>Card</th><th>De → para</th><th>Quem</th><th class="n">Valor</th></tr></thead><tbody>${rows}</tbody></table></div>`)}
+  if(r.k==='aq'){const g=RD.cache[rdKey('aq')]||{},L=g.leads||[];const rows=r.ids.map(k=>L[k]).filter(Boolean).map(l=>`<tr><td><b>${esc(l.contato||'—')}</b><div class="note">${esc(l.telefone||'')}</div></td><td>${esc(l.titulo||l.etiqueta||'—')}</td><td>${l.agendamento?esc((l.agendamento.servico||'')+(l.agendamento.unidade?' · '+rdUn(l.agendamento.unidade):'')):'<span class="note">'+esc(String(l.motivo||'—').slice(0,90))+'</span>'}</td><td class="n">${fBRL(l.valorPago||l.valorAgendado||0)}</td></tr>`).join('');
+    return openInfo(esc(r.t),`<p class="note" style="margin:0 0 8px">${fInt(r.ids.length)} ${r.ids.length===1?'pessoa':'pessoas'} · mesma lista da tela Funil de aquisição.</p><div class="scroll"><table class="ftab"><thead><tr><th>Contato</th><th>Anúncio</th><th>Agendamento ou motivo</th><th class="n">Valor</th></tr></thead><tbody>${rows}</tbody></table></div>`)}
+  rdCards(r.t,r.ids)}
+function rdCards(t,ids){const j=RD.cache[rdKey('conv')]||{},C=j.cards||{},u=[...new Set(ids)];let tot=0;
+  const rows=u.map(id=>{const c=C[id]||{p:'Card',c:null,f:'',col:'',u:'',v:0,r:null,l:null};tot+=c.v||0;const v2=(c.l&&LEADS.find(l=>l.id===c.l))||CARDS_SL.find(l=>l.id==='card:'+id);
+    return`<tr ${v2?`class="click" data-lead="${esc(v2.id)}"`:`class="escrow" data-esccard="${esc(id)}" tabindex="0"`}><td><b>${esc(c.p)}</b><div class="note">${c.c?'#'+esc(c.c)+' · ':''}${esc(c.f)}</div></td><td>${esc(rdRot(c.col))}</td><td>${esc(rdUn(c.u))}</td><td>${c.r?esc(rdNome(c.r)):'<span class="note">—</span>'}</td><td class="n">${fBRL(c.v)}</td></tr>`}).join('');
+  openInfo(esc(t),`<p class="note" style="margin:0 0 8px">${fInt(u.length)} ${u.length===1?'card':'cards'} · ${fBRL(tot)}. Coluna, valor e responsável de agora; clique para abrir.</p><div class="scroll"><table class="ftab"><thead><tr><th>Paciente</th><th>Coluna agora</th><th>Unidade</th><th>Quem trabalha</th><th class="n">Valor</th></tr></thead><tbody>${rows}</tbody></table></div>`)}
+function rdAbrirCard(id){const j=RD.cache[rdKey('conv')]||{},c=(j.cards||{})[id]||{},v2=(c.l&&LEADS.find(l=>l.id===c.l))||CARDS_SL.find(l=>l.id==='card:'+id);if(v2)return openLead(v2.id);escAbrirCard(id)}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-rd],[data-rdexp],[data-rdcard],[data-rdaq],[data-rdretry]');if(!t)return;const d=t.dataset;
+  if(d.rd!==undefined)return rdAbrir(d.rd);
+  if(d.rdexp)return rdExportar(d.rdexp==='4');
+  if(d.rdcard)return rdAbrirCard(d.rdcard);
+  if(d.rdaq!==undefined){const g=RD.cache[rdKey('aq')]||{};const l=(g.leads||[])[+d.rdaq];if(l){RD.reg.push({t:l.contato||'Contato',ids:[+d.rdaq],k:'aq'});rdAbrir(RD.reg.length-1)}return}
+  if(d.rdretry!==undefined){RD.erro={};return render()}});
+document.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const d=e.target.dataset||{};if(d.rdcard)rdAbrirCard(d.rdcard)});
+document.addEventListener('change',e=>{const t=e.target;if(!t.matches||!t.matches('[data-rdf]'))return;const k=t.dataset.rdf;
+  if(k==='dia'){if(!/^\d{4}-\d{2}-\d{2}$/.test(t.value))return;RD.dia=t.value>escHoje()?escHoje():t.value}else RD[k]=t.value;render()});
+
+/* EXPORTAR PDF: monta as folhas num documento à parte (iframe escondido), pagina em A4 (tabela longa continua na página seguinte, com
+   o cabeçalho da tabela repetido) e abre a impressão do navegador: "Salvar como PDF". @page sem margem = sem o cabeçalho/rodapé do navegador. */
+async function rdExportar(todas){const atual=RD_ABAS.includes(S.tab.relatorios)?S.tab.relatorios:'conv',abas=todas?RD_ABAS:[atual];
+  toast('Preparando o PDF…');let dados={};
+  try{const ks=[...new Set(abas.map(t=>t==='aq'?'aq':'conv'))];const rs=await Promise.all(ks.map(k=>rdBuscar(k)));ks.forEach((k,i)=>dados[k]=rs[i])}catch(e){return toast('Não deu para carregar: '+(e.message||e))}
+  RD.pr=true;let html='';
+  try{html=abas.map(t=>{const j=dados[t==='aq'?'aq':'conv'];return`<section class="rdsrc rdp" data-tit="${esc(RD_TIT[t][0])}"><div class="rdtopo-w">${rdTopo(t,j)}</div><div class="rdflow">${rdCorpo(t,j)}</div></section>`}).join('')}
+  catch(e){console.error(e);RD.pr=false;return toast('Não deu para montar o PDF: '+e.message)}
+  RD.pr=false;
+  const f=document.createElement('iframe');f.setAttribute('aria-hidden','true');f.style.cssText='position:fixed;left:-10000px;top:0;width:210mm;height:297mm;border:0;visibility:hidden';document.body.appendChild(f);
+  const d=f.contentDocument,tit='CLINEX - Relatório diário do CRM - '+rdDDMM(RD.dia).replace(/\//g,'-')+(todas?'':' - '+RD_TIT[atual][0]);
+  d.open();d.write(`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(tit)}</title><link rel="stylesheet" href="${RD_FONT}"><style>${RD_CSS}${RD_PRINT}</style></head><body class="rdp">${html}</body></html>`);d.close();
+  const lk=d.querySelector('link');await Promise.race([new Promise(ok=>{if(lk.sheet)return ok();lk.onload=lk.onerror=()=>ok()}),new Promise(ok=>setTimeout(ok,3500))]);
+  try{await Promise.race([d.fonts.ready,new Promise(ok=>setTimeout(ok,3500))])}catch(_){}
+  await Promise.all([...d.images].map(im=>im.complete?0:new Promise(ok=>{im.onload=im.onerror=ok})));
+  rdPaginar(d);
+  const w=f.contentWindow;const fim=()=>setTimeout(()=>f.remove(),800);w.addEventListener('afterprint',fim,{once:true});
+  try{w.focus();w.print()}catch(e){toast('A impressão foi bloqueada: '+e.message);fim()}}
+function rdPaginar(d){const B=d.body,pags=[];
+  const nova=(topo)=>{const p=d.createElement('div');p.className='rdpage';p.innerHTML=`<div class="rdbar"></div><div class="rdin"></div><div class="rdft"><span>CLINEX · Relatório diário do CRM · ${rdDDMM(RD.dia)}</span><span class="rdpn"></span></div>`;
+    const inn=p.querySelector('.rdin');if(topo)inn.appendChild(topo);const b=d.createElement('div');b.className='rdbody';inn.appendChild(b);B.appendChild(p);pags.push(p);return b};
+  const cont=tit=>{const x=d.createElement('div');x.className='rdtopo rdmini';x.innerHTML=`<img class="rdlogo" src="${RD_LOGO}" alt="Clinex"><div class="rdtt"><div class="rdk">RELATÓRIO DIÁRIO · CRM</div><b>${tit} <span class="rdcont">(continuação)</span></b></div>`;return x};
+  const cabe=b=>b.scrollHeight<=b.clientHeight+1;
+  for(const s of [...B.querySelectorAll('.rdsrc')]){const tit=s.dataset.tit,topo=d.createElement('div');topo.append(...s.querySelector('.rdtopo-w').childNodes);
+    let body=nova(topo);
+    for(const b0 of [...s.querySelector('.rdflow').children]){let b=b0;body.appendChild(b);let guarda=0;
+      while(!cabe(body)&&guarda++<80){const t=b.querySelector('table.rdt'),rows=t&&t.tBodies[0]?[...t.tBodies[0].rows]:[];
+        const lim=body.getBoundingClientRect().bottom,k=rows.findIndex(x=>x.getBoundingClientRect().bottom>lim-1);
+        if(rows.length<2||k<2){ /* não cabem nem 2 linhas: o bloco inteiro vai para a página seguinte (se não for o único da página) */
+          if(body.children.length>1){body.removeChild(b);body=nova(cont(tit));body.appendChild(b);continue}break}
+        /* parte a tabela: as linhas que não couberam (e o total e as notas) seguem na página seguinte, com o cabeçalho repetido */
+        const nb=b.cloneNode(false),h=b.querySelector('h3');if(h){const h2=h.cloneNode(true);h2.insertAdjacentHTML('beforeend',' <span class="rdcont">(continuação)</span>');nb.appendChild(h2)}
+        const t2=t.cloneNode(false);if(t.tHead)t2.appendChild(t.tHead.cloneNode(true));const tb=d.createElement('tbody');t2.appendChild(tb);nb.appendChild(t2);
+        for(const x of rows.slice(k))tb.appendChild(x);if(t.tFoot)t2.appendChild(t.tFoot);
+        let x=t.nextSibling;while(x){const nx=x.nextSibling;nb.appendChild(x);x=nx}
+        body=nova(cont(tit));body.appendChild(nb);b=nb}}
+    s.remove()}
+  pags.forEach((p,i)=>{p.querySelector('.rdpn').textContent='Página '+(i+1)+' de '+pags.length})}
+
 function renderNav(){
   const items=[];let pend=null;
   for(const n of NAV){if(n.sec){pend=n;continue}if(!n.r.includes(S.role)||n.oculto)continue;if(pend){items.push(`<div class="navsec"><span>${pend.sec}</span></div>`);pend=null}
@@ -2096,7 +2405,7 @@ function go(v,tab){if(!canSee(v))v='hoje';S.view=v;if(tab&&S.tab[v]!==undefined)
    (sem esqueleto/placeholder de carregamento na tela e com o painel embutido da V1 aberto) */
 const PGL_IN={hoje:['Lendo os leads e os cards','Calculando conversões e valores','Montando o placar do time'],
  fluxo:['Lendo a jornada de cada paciente','Contando os cards de cada coluna'],regua:['Abrindo a régua de contato','Carregando as mensagens'],
- ia:['Abrindo o IA Manager','Lendo a fila de disparos'],config:['Lendo as configurações'],
+ ia:['Abrindo o IA Manager','Lendo a fila de disparos'],config:['Lendo as configurações'],relatorios:['Lendo o histórico dos cards do dia','Somando conversões, mensagens e movimentações'],
  kanban:['Abrindo o Kanban','Carregando os cards de cada coluna'],mapa:['Buscando as conversões do mês','Montando o calendário'],
  mov:['Lendo as movimentações','Montando o ranking do time'],exec:['Calculando os indicadores','Montando o painel executivo']};
 const PGL_ABA={kanban:'Kanban',mapa:'Mapa de conversão',mov:'Visão geral de movimentação',exec:'Painel executivo'};

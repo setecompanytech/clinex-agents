@@ -29,6 +29,9 @@ export function grupoDaColuna(label: string): GrupoPlacar | 'org' {
   return 'o';
 }
 
+/** nome de uma pessoa da equipe (não automação, Clinilink, paciente, IA ou o próprio CRM) */
+export const ehDoTime = (n?: string): n is string => !!n?.trim() && ehPessoa(n) && !/clinilink|paciente|sistema|automa|confer|motor|sem autor|^ia\b|^crm\b|whatsapp/i.test(n);
+
 type Linha = { n: string; a: string[]; b: string[]; c: string[]; d: string[]; o: string[]; val: number };
 
 export function placarDoFunil(est: EstadoFunis, leads: Lead[], f: Funil, de: string, ate: string, unidade?: string) {
@@ -39,7 +42,7 @@ export function placarDoFunil(est: EstadoFunis, leads: Lead[], f: Funil, de: str
   const colunas: Record<GrupoPlacar, string[]> = { a: [], b: [], c: [], d: [], o: [] };
   f.stages.forEach((e, i) => { const g = grupoDaColuna(e.label); if (i > 0 && g !== 'org') colunas[g].push(e.label); });
   const dentro = (em: string) => { const d = diaBRT(em); return d >= de && d <= ate; };
-  const pessoa = (n?: string): n is string => !!n?.trim() && ehPessoa(n) && !/clinilink|paciente|sistema|automa|confer|motor|sem autor|^ia\b|^crm\b|whatsapp/i.test(n);
+  const pessoa = ehDoTime;
 
   for (const a of est.atribuicoes) {
     if (a.funilId !== f.id || a.caseStatus === 'removido') continue;

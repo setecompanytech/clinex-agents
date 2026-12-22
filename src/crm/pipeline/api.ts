@@ -24,7 +24,11 @@ import { mapaConversao } from './mapa-conversao.js';
 import { placarDoFunil } from './placar.js';
 import { janelaDaQuery } from '../periodo.js';
 import { FunilError, type Atribuicao, type Dimensao, type Funil } from './tipos.js';
-import { responsaveis } from '../../lib/usuarios.js';
+import { listar as listarUsuarios, responsaveis } from '../../lib/usuarios.js';
+import { relatorioDiario } from './relatorio-diario.js';
+import { montarFunilGeral } from '../../aquisicao/geral.js';
+import { comNoShowDoCrm } from '../../aquisicao/noshow-crm.js';
+import { supabaseConfigurado } from '../../lib/supabase.js';
 
 /**
  * API dos funis (montada em /painel/crm/api/pipelines). Segue o documento "pipelines-crm-tecnico".
@@ -430,6 +434,21 @@ pipelines.get('/placar/dados', (req, res) => {
   const { de, ate } = janela(req.query);
   const un = typeof req.query.unidade === 'string' && req.query.unidade ? req.query.unidade : undefined;
   res.json(placarDoFunil(P(), estado.leads, achar(String(req.query.funilId ?? '')), de, ate, un));
+});
+// Relatórios da V2 (menu Relatórios, pedido de 22/12/2026): relatório diário do CRM (ver relatorio-diario.ts). Equipe = atendentes com o
+// CRM liberado + a lista manual; admins entram quando mexeram em card (relatorio-diario: pessoasRecentes).
+pipelines.get('/relatorios/diario', (req, res) => {
+  const q = req.query as Record<string, string | undefined>;
+  const equipe = [...estado.atendentes, ...listarUsuarios().filter((u) => u.ativo && u.perfil !== 'admin' && u.modulos.includes('crm')).map((u) => u.nome)];
+  res.json(relatorioDiario(P(), estado.leads, equipe, { dia: q.dia ?? '', unidade: q.unidade, usuario: q.usuario }));
+});
+// Funil de aquisição do dia (o mesmo cálculo da tela Aquisição de clientes › Funil de aquisição, com o cache do Redis): 4º relatório
+pipelines.get('/relatorios/aquisicao', async (req, res) => {
+  const hoje = diaBRT(new Date());
+  const d = typeof req.query.dia === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(req.query.dia) && req.query.dia <= hoje ? req.query.dia : hoje;
+  if (!supabaseConfigurado()) return res.json({ aviso: 'semBanco', dia: d });
+  try { res.json({ dia: d, ...(await comNoShowDoCrm(await montarFunilGeral(d, d))) }); }
+  catch (e) { console.error('[relatorios] aquisição falhou:', (e as Error).message); res.status(500).json({ erro: 'aquisicao', mensagem: `Não consegui montar o funil de aquisição: ${(e as Error).message}` }); }
 });
 pipelines.get('/log/dados', (req, res) => { const { de, ate } = janela(req.query); res.json(logMovimentacoes(P(), funisDoPedido(req.query.funilId), de, ate)); });
 pipelines.get('/:id/executivo', (req, res) => {
