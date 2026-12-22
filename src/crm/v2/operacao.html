@@ -132,6 +132,24 @@ body.crm main{display:none}
    no celular o CRM continua na tela toda, com a gaveta dele */
 @media(min-width:861px){body.crm #crm{left:var(--rail);width:calc(100% - var(--rail))}#side .subnav.crmsub{max-height:calc(var(--o) * 320px)}}
 @media(max-width:860px){body.crm aside{display:none}body.crm #app{display:block}}
+/* menu da plataforma no estilo Materialize (22/12/2026): itens retos, faixa clara no item aberto, submenus com ícone e abertura suave */
+#side .nv{border-radius:2px;transition:background-color .15s ease,color .15s ease}
+#side .nv.on:not(.sb){box-shadow:none;background:color-mix(in srgb,var(--acc) 9%,transparent)}
+#side .nv.on:not(.sb) .ic{filter:none}
+#side .nv.on::before{border-radius:0}
+#side .subnav{border-left:0;margin-left:12px;padding-left:0;gap:1px}
+#side .nv.sb{display:flex;align-items:center;gap:12px;min-height:38px;padding:0 12px;font-size:13.5px;font-weight:600;opacity:1;color:color-mix(in srgb,var(--ink) 70%,var(--mut))}
+#side .nv.sb .ic{flex:none;opacity:.7}
+#side .nv.sb:hover{background:var(--panel2);color:var(--ink)}
+#side .nv.sb.on{background:color-mix(in srgb,var(--acc) 9%,transparent);color:var(--acc);font-weight:700}
+#side .nv.sb.on .ic{opacity:1}
+#side .nv.sb.on::before{display:none}
+#side .subnav.abre{animation:subAbre .26s cubic-bezier(.2,.8,.2,1)}
+#side .subnav.abre .nv.sb{animation:subItem .3s cubic-bezier(.2,.8,.2,1) both}
+#side .subnav.abre .nv.sb:nth-child(2){animation-delay:.03s}#side .subnav.abre .nv.sb:nth-child(3){animation-delay:.06s}#side .subnav.abre .nv.sb:nth-child(4){animation-delay:.09s}#side .subnav.abre .nv.sb:nth-child(5){animation-delay:.12s}#side .subnav.abre .nv.sb:nth-child(6){animation-delay:.15s}
+@keyframes subAbre{from{max-height:0;opacity:0}}
+@keyframes subItem{from{opacity:0;transform:translateX(-8px)}}
+@media (prefers-reduced-motion:reduce){#side .subnav.abre,#side .subnav.abre .nv.sb{animation:none}}
 @media(max-width:1180px){.fronts,.g2{grid-template-columns:1fr}.g4{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:860px){
  #app{grid-template-columns:1fr}
@@ -2380,12 +2398,15 @@ function rdFunis(){const kd=rdKey('conv'),j=RD.cache[kd],ka=rdKey('aq'),g=RD.cac
   if(j){const M=j.mensagens||{tipos:[]},C=j.conversao,Fs=j.funil||[];
     const ent=(dim,re)=>Fs.filter(p=>p.dimensao===dim).flatMap(p=>p.colunas.filter(c=>re.test(rdRot(c.label))).flatMap(c=>c.entraram));
     const msg=(ns,k)=>M.tipos.filter(t=>(t.tipo==='No-show')===ns).flatMap(t=>t[k]);
-    const env=msg(false,'disparadas'),resp=msg(false,'responderam'),ag=ent('orcamento',/^agendad/i);
+    /* Orçamentos (pedido de 22/12/2026): entrou no pipeline, está em negociação, está agendado, convertido (ativo e orgânico) */
+    const cols=(dim,re)=>Fs.filter(p=>p.dimensao===dim).flatMap(p=>p.colunas.filter(c=>!c.final&&re.test(rdRot(c.label)))),fim=RD.dia===escHoje()?'agora':'no fim do dia';
+    const novos=Fs.filter(p=>p.dimensao==='orcamento').flatMap(p=>p.colunas.flatMap(c=>c.criados||[]));
+    const est=re=>{const cs=cols('orcamento',re);return{ids:cs.flatMap(c=>c.agora),v:cs.reduce((x,c)=>x+(c.parado||0),0)}},neg=est(/negocia/i),agd=est(/^agendad/i);
     out.push(rdFunilDes('Orçamentos',[
-     {t:'Mensagens enviadas',lk:rdLk(fInt(env.length),'Orçamentos · mensagens enviadas no dia',env,'lead')},
-     {t:'Responderam',lk:rdLk(fInt(resp.length),'Orçamentos · mensagens respondidas',resp,'lead'),s:env.length?rdPct(resp.length,env.length)+' das enviadas':''},
-     {t:'Agendaram',lk:rdLk(fInt(ag.length),'Orçamentos · entraram em Agendado no dia',ag),s:'entraram em Agendado'},
-     {t:'Converteram',lk:rdLk(fInt(C.total.n),'Convertidos no dia (ativo + orgânico)',C.total.ids),s:fBRL(C.total.v)+' · ativo '+fInt(C.ativo.n)+' · orgânico '+fInt(C.organico.n)}]));
+     {t:'Entraram no pipeline',lk:rdLk(fInt(novos.length),'Orçamentos · entraram no pipeline no dia',novos),s:'novos cards no dia'},
+     {t:'Em negociação',lk:rdLk(fInt(neg.ids.length),'Orçamentos · em negociação ('+fim+')',neg.ids),s:fBRL(neg.v)+' · '+fim},
+     {t:'Agendado',lk:rdLk(fInt(agd.ids.length),'Orçamentos · agendados ('+fim+')',agd.ids),s:fBRL(agd.v)+' · '+fim},
+     {t:'Convertido',lk:rdLk(fInt(C.total.n),'Convertidos no dia (ativo + orgânico)',C.total.ids),s:fBRL(C.total.v)+'<br>ativo '+fInt(C.ativo.n)+' · orgânico '+fInt(C.organico.n)}]));
     if(Fs.some(p=>p.dimensao==='agendamento')){const fal=ent('agendamento',/^no.?show/i),envN=msg(true,'disparadas'),respN=msg(true,'responderam'),reag=ent('agendamento',/^agendad/i),R=C.recuperado||{n:0,v:0,ids:[]};
       out.push(rdFunilDes('No-show',[
        {t:'Faltaram',lk:rdLk(fInt(fal.length),'No-show · entraram no dia',fal),s:'entraram no No-show'},
@@ -2393,13 +2414,17 @@ function rdFunis(){const kd=rdKey('conv'),j=RD.cache[kd],ka=rdKey('aq'),g=RD.cac
        {t:'Responderam',lk:rdLk(fInt(respN.length),'No-show · mensagens respondidas',respN,'lead'),s:envN.length?rdPct(respN.length,envN.length)+' das enviadas':''},
        {t:'Reagendaram',lk:rdLk(fInt(reag.length),'No-show · entraram em Agendado no dia',reag),s:'entraram em Agendado'},
        {t:'Recuperados',lk:rdLk(fInt(R.n),'No-show · recuperados no dia',R.ids),s:fBRL(R.v)}]))}}
-  if(g&&!g.aviso){const t=g.total||{},L=g.leads||[],idx=f=>L.map((l,i)=>l.noPeriodo&&l.noPeriodo[f]?i:-1).filter(i=>i>=0);
+  /* Aquisição: os mesmos passos e números do "Funil geral dos anúncios" do módulo Funil de aquisição (src/aquisicao/ui.ts) */
+  if(!g&&!RD.erro[ka])rdBuscar('aq');
+  if(g&&!g.aviso){const t=g.total||{},L=g.leads||[],idx=f=>L.map((l,i)=>l.noPeriodo&&l.noPeriodo[f]?i:-1).filter(i=>i>=0),nAg=t.agendamentos||t.agendaram||0;
     out.push(rdFunilDes('Aquisição',[
      {t:'Mandaram mensagem',lk:rdLk(fInt(t.pessoas||0),'Vieram do anúncio e mandaram mensagem',idx('mensagem'),'aq'),s:'vieram do anúncio'},
-     {t:'Agendaram',lk:rdLk(fInt(t.agendaram||0),'Agendaram no dia',idx('agendou'),'aq'),s:t.pessoas?rdPct(t.agendaram,t.pessoas)+' das conversas':''},
-     {t:'Pagaram',lk:rdLk(fInt(t.pagaram||0),'Pagaram na clínica no dia',idx('pagou'),'aq'),s:'na clínica'},
-     {t:'Atendidos',lk:rdLk(fInt(t.atendidos||0),'Atendidos pelo médico no dia',idx('atendido'),'aq'),s:fBRL(t.receita||0)+' de receita'}],'Aquisição não usa os filtros de unidade e usuário.'))}
-  else if(!g)out.push(`<div class="rdfnb"><h4>Aquisição</h4>${RD.busy[ka]?'<p class="rdfnn">Carregando…</p>':'<button class="rdfnbtn" data-rdaqload type="button">Ver o funil de aquisição</button>'}</div>`);
+     {t:'Agendamentos',lk:rdLk(fInt(nAg),'Agendaram no dia',idx('agendou'),'aq'),s:fInt(t.agendaram||0)+(t.agendaram===1?' conversa':' conversas')+(t.pessoas?' · '+rdPct(t.agendaram,t.pessoas):'')},
+     {t:'Pagaram na clínica',lk:rdLk(fInt(t.pagaram||0),'Pagaram na clínica no dia',idx('pagou'),'aq'),s:t.agendaram?rdPct(t.pagaram,t.agendaram)+' das conversas que agendaram':''},
+     {t:'Atendidos pelo médico',lk:rdLk(fInt(t.atendidos||0),'Atendidos pelo médico no dia',idx('atendido'),'aq'),s:(t.pagaram?rdPct(t.atendidos,t.pagaram)+' de quem pagou · ':'')+fBRL(t.receita||0)}],
+     (t.pessoas?fInt(t.atendidos||0)+' de '+fInt(t.pessoas)+' que mandaram mensagem foram atendidos ('+rdPct(t.atendidos,t.pessoas)+'). ':'')+'Sem filtro de unidade e usuário.'))}
+  else if(g&&g.aviso)out.push('<div class="rdfnb"><h4>Aquisição</h4><p class="rdfnn">Precisa do banco do painel, que não está configurado aqui.</p></div>');
+  else out.push(`<div class="rdfnb"><h4>Aquisição</h4><p class="rdfnn">${RD.erro[ka]?'Não carregou.':'Carregando…'}</p></div>`);
   return`<div class="rdp rdfx" role="complementary" aria-label="Funis do dia"><div class="rdbar"></div><div class="rdfxin"><div class="rdfxh"><b>FUNIS</b><span>${rdDDMM(RD.dia)}${RD.un?' · '+esc(rdUn(RD.un)):''}${RD.us?' · '+esc(rdNome(RD.us)):''}</span></div>${j?'':`<p class="rdfnn">${RD.erro[kd]?'Os funis não carregaram.':'Carregando…'}</p>`}${out.join('')}</div></div>`}
 V.relatorios=()=>{rdEstilo();if(!RD.dia)RD.dia=escHoje();RD.reg=[];const t=RD_ABAS.includes(S.tab.relatorios)?S.tab.relatorios:'conv';
   const key=rdKey(t),j=RD.cache[key],err=RD.erro[key];if(!j&&!err)rdBuscar(t);
@@ -2477,7 +2502,7 @@ function rdPaginar(d){const B=d.body,pags=[];
     s.remove()}
   pags.forEach((p,i)=>{p.querySelector('.rdpn').textContent='Página '+(i+1)+' de '+pags.length})}
 
-/* menu da plataforma (22/12/2026): no computador as telas do CRM ficam em CRM interno › …, no menu de fora, e este menu some */
+/* menu da plataforma (22/12/2026): no computador as telas do CRM ficam em CRM Ativo › …, no menu de fora, e este menu some */
 try{if(parent!==window&&parent.CLX_MENU_FORA){const mq=parent.matchMedia('(min-width:861px)'),ap=()=>document.documentElement.classList.toggle('emb',mq.matches);ap();mq.addEventListener('change',ap)}}catch(_){}
 function renderNav(){
   const items=[];let pend=null;
@@ -2729,6 +2754,101 @@ carregar().then(()=>{fromHash();try{const a=parent.CLX_ALVO;if(a&&a.view&&V[a.vi
  .catch(e=>{cargaAviso('erro');$('#view').innerHTML=`<div class="card err" style="margin-top:24px"><h2>Não foi possível abrir o CRM</h2><p class="note">${esc(e.message)}</p><button class="btn pri" onclick="location.reload()">Tentar de novo</button></div>`});
 }
 @@/script>
+<style id="mtz">
+/* Materialize em toda a plataforma (pedido de 22/12/2026): cantos de 2 px, sombras de profundidade (z-depth) e botão principal reto,
+   sem gradiente. Círculos (avatar, bolinhas, chaves) e os balões do WhatsApp continuam redondos. Gerado do CSS desta página. */
+:root{--accg:var(--acc);--zd1:0 2px 2px 0 rgba(0,0,0,.14),0 3px 1px -2px rgba(0,0,0,.12),0 1px 5px 0 rgba(0,0,0,.2);--zd2:0 4px 5px 0 rgba(0,0,0,.14),0 1px 10px 0 rgba(0,0,0,.12),0 2px 4px -1px rgba(0,0,0,.3)}
+.logo small,
+.nv,
+.nv .badge,
+.mods a,
+.foot select,
+#side .lg-c,
+.sbtn,
+.sbtn kbd,
+.ibtn,
+.seg,
+.seg button,
+.sel,
+.field,
+.chip,
+.banner,
+.card,
+.num,
+.bar,
+.bar>i,
+.pill,
+.btn,
+.ctip,
+.cleg i,
+.heat .c,
+.arow,
+.sbar,
+.srow.gdet,
+.goal,
+.rrow,
+.rk,
+.seg100,
+.mm-c,
+.mm-chip,
+.rk-vazio,
+.lk:focus-visible,
+.limp,
+.pqsoma,
+.prow,
+.fstep,
+.seg100.big,
+.lever,
+.lrow,
+.task,
+.col,
+.kc,
+.fnode,
+.day,
+.step,
+.msg,
+.modal,
+.form select,
+.form input,
+.form textarea,
+#toast,
+.fui,
+.fs,
+.vbar,
+.vbar i,
+.pod,
+.hero,
+.hleg i,
+.st,
+.pqw,
+.iast,
+.trig,
+.mpk>div,
+.mpk>button,
+.mpd,
+.mpn em,
+.mpw,
+.mpleg i,
+.mpbox,
+.escsk i,
+.escsk.big,
+.escmbar,
+.escmk button,
+.escmk .k i,
+.esckp,
+.esleg i,
+.escobar i,
+.escs,
+.escsh i,
+.escsr,
+.escsb,
+.escsb i,
+.escch,
+.esctip{border-radius:2px}
+.card{box-shadow:var(--zd1);border-color:color-mix(in srgb,var(--line) 60%,transparent)}
+.btn.pri{background:var(--acc);border-color:var(--acc);box-shadow:var(--zd1);text-transform:uppercase;letter-spacing:.04em}
+.btn.pri:hover:not(:disabled){filter:brightness(.94);box-shadow:var(--zd2)}
+</style>
 </body>
 </html>
 </script>
@@ -2754,6 +2874,16 @@ const nf=new Intl.NumberFormat('pt-BR');const fInt=n=>nf.format(Math.round(n||0)
 const fP=n=>(n||0).toLocaleString('pt-BR',{maximumFractionDigits:1})+'%';
 const BASE='https://clinex-agentes-ia.vercel.app/painel/';
 const IC={
+ rel:'<path d="M6 2h9l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z"/><path d="M14 2v5h5M8 18v-3M12 18v-6M16 18v-4"/>',
+ pain:'<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>',
+ board:'<rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="11" rx="1"/><rect x="17" y="4" width="4" height="7" rx="1"/>',
+ flow:'<rect x="3" y="3" width="6" height="6" rx="1.5"/><rect x="15" y="15" width="6" height="6" rx="1.5"/><path d="M9 6h4a2 2 0 0 1 2 2v7"/>',
+ cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/>',
+ pie:'<path d="M21 12A9 9 0 1 1 12 3v9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/>',
+ chat:'<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>',
+ fun:'<path d="M3 4h18l-7 8v6l-4 2v-8z"/>',
+ lst:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+ sld:'<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
  home:'<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
  crm:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5c2.2.7 3.5 2.6 3.5 5.5"/>',
  can:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
@@ -2775,9 +2905,9 @@ const S={view:'home',per:'7',hp:'7',csub:'usuarios',crm:{},ready:false,adSort:'a
 const PER=[['hoje','Hoje'],['7','7 dias'],['30','30 dias'],['mes','Este mês'],['c','Período']];
 /* Gestão de Tráfego fora do menu por enquanto (pedido de 15/12/2026); o link direto #trafego continua abrindo. Para voltar: GT_NO_MENU=true */
 const GT_NO_MENU=false;
-const NAVI=[['home','Minha operação geral','home'],['canais','Aquisição de clientes','can'],['trafego','Gestão de Tráfego','gt'],['crm','CRM interno','crm'],['config','Configurações','cog']].filter(x=>x[0]!=='trafego'||GT_NO_MENU);
+const NAVI=[['home','Minha operação geral','home'],['canais','Aquisição de clientes','can'],['trafego','Gestão de Tráfego','gt'],['crm','CRM Ativo','crm'],['rel','Relatórios','rel'],['config','Configurações','cog']].filter(x=>x[0]!=='trafego'||GT_NO_MENU);
 /* Configurações (enxugamento v4, 17/12/2026): Usuários; Logs (saiu da Aquisição: é para quem programa) e as regras do CRM (prazos, mensagens,
-   equipe; saíram do menu do CRM interno) só para administrador */
+   equipe; saíram do menu do CRM Ativo) só para administrador */
 const CSUBS=[['usuarios','Usuários'],['logs','Logs',1],['crmcfg','Regras do CRM',1]];
 const csubs=()=>CSUBS.filter(x=>!x[2]||S.admin);
 const isDark=()=>document.documentElement.dataset.theme?document.documentElement.dataset.theme==='dark':matchMedia('(prefers-color-scheme: dark)').matches;
@@ -2854,7 +2984,7 @@ function go(v){if(v==='crm'){escondeEmb();S.view='crm';try{history.replaceState(
   S.view=v;document.body.classList.remove('crm');crm.setAttribute('tabindex','-1');try{history.replaceState(null,'','#'+v+(v==='canais'&&S.sub!=='visao'?'/'+S.sub:'')+(v==='config'&&S.csub!=='usuarios'?'/'+S.csub:''))}catch(_){}
   $('#side').classList.remove('open');$('#scrim').classList.remove('on');if(S.ready)ask();renderNav();paint();window.scrollTo(0,0);pglFora()}
 /* carregamento entre telas: título e passos de cada tela de fora; no CRM quem diz é o próprio CRM (CLX_PGLNOW, a tela aberta lá) */
-const PGL_TXT={home:['Minha operação geral',['Lendo os números da Amanda','Somando o CRM interno','Montando os indicadores']],
+const PGL_TXT={home:['Minha operação geral',['Lendo os números da Amanda','Somando o CRM Ativo','Montando os indicadores']],
  visao:['Visão geral da aquisição',['Lendo as conversas da Amanda','Cruzando com os anúncios','Montando os gráficos']],
  conversas:['Conversas',['Lendo as conversas da Amanda','Organizando por situação']],
  funil:['Funil de aquisição',['Buscando as conversas de anúncio','Cruzando os agendamentos no Clinilink','Calculando pagamentos e receita']],
@@ -2865,7 +2995,7 @@ const PGL_TXT={home:['Minha operação geral',['Lendo os números da Amanda','So
 function pglFora(){try{if(!window.CLX_PGL)return;if(S.view==='crm'){const w=crm.contentWindow;if(w&&w.CLX_PGLNOW)w.CLX_PGLNOW();return}
   const k=S.view==='canais'?S.sub:S.view==='config'?S.csub:S.view,n=NAVI.find(x=>x[0]===S.view),x=PGL_TXT[k]||[n?n[1]:'a tela',null],p=$('#page');
   CLX_PGL.show({titulo:x[0],passos:x[1],left:p?p.getBoundingClientRect().left:0,pendente:()=>!!document.querySelector('#page .skl,#page .ldc')||Object.keys(EMBF).some(id=>{const f=EMBF[id].f;return f.style.display!=='none'&&!f.dataset.ok})})}catch(_){}}
-/* CRM interno › submenu (pedido de 22/12/2026): as telas do CRM no menu da plataforma, igual à Aquisição de clientes. A lista vem do
+/* CRM Ativo › submenu (pedido de 22/12/2026): as telas do CRM no menu da plataforma, igual à Aquisição de clientes. A lista vem do
    próprio CRM (CLX_MENU: só o que o perfil pode ver); até ele carregar, a lista padrão. Para voltar ao menu do CRM: CLX_MENU_FORA=false */
 const CRM_SUBS0=[['hoje','Painel geral'],['funil','Pipeline'],['fluxo','Jornada do paciente'],['relatorios','Relatórios'],['regua','Régua de contato']];
 const crmSubs=()=>S.crmMenu||CRM_SUBS0;
@@ -2873,7 +3003,12 @@ function crmAtual(){return String(S.crmRota||'hoje').split('-')[0]}
 window.CLX_MENU=itens=>{if(JSON.stringify(itens)===JSON.stringify(S.crmMenu))return;S.crmMenu=itens;if(S.view==='crm')renderNav()};
 function crmIr(v){S.crmRota=v;window.CLX_ALVO={h:v,lead:null};if(S.view!=='crm')go('crm');else{try{history.replaceState(null,'','#crm/'+v)}catch(_){}renderNav()}
   try{if(S.ready)crm.contentWindow.postMessage({clinex:'rota',h:v},'*')}catch(_){}}
-function renderNav(){widTema();$('#nav').innerHTML=NAVI.map(([k,t,i])=>`<button class="nv ${S.view===k?'on':''}" data-go="${k}" type="button" title="${t}" ${S.view===k?'aria-current="page"':''}>${ico(i)}<span>${t}</span></button>`+(k==='canais'&&S.view==='canais'?`<div class="subnav">${SUBS.map(([sk,st])=>`<button class="nv sb ${S.sub===sk?'on':''}" data-sub="${sk}" type="button" title="${st}">${st}</button>`).join('')}</div>`:'')+(k==='crm'&&S.view==='crm'&&window.CLX_MENU_FORA?`<div class="subnav crmsub">${crmSubs().map(([sk,st])=>`<button class="nv sb ${crmAtual()===sk?'on':''}" data-crmv="${sk}" type="button" title="${st}">${st}</button>`).join('')}</div>`:'')+(k==='config'&&S.view==='config'?`<div class="subnav">${csubs().map(([sk,st])=>`<button class="nv sb ${S.csub===sk?'on':''}" data-csub="${sk}" type="button" title="${st}">${st}</button>`).join('')}</div>`:'')).join('')+
+/* menu (22/12/2026): Relatórios como item próprio logo abaixo do CRM Ativo; submenus com ícone; o submenu desliza quando o grupo abre */
+const SUBI={visao:'pie',conversas:'chat',funil:'fun'},CRMI={hoje:'pain',funil:'board',fluxo:'flow',regua:'cal',ia:'bot'},CFGI={usuarios:'usr',logs:'lst',crmcfg:'sld'};
+function navOn(k){const r=S.view==='crm'&&crmAtual()==='relatorios';return k==='rel'?r:k==='crm'?S.view==='crm'&&!r:S.view===k}
+function navGrupo(){const g=S.view==='crm'&&crmAtual()==='relatorios'?'rel':S.view;S.navAbre=g!==S.navG?g:'';S.navG=g}
+const navAbre=k=>S.navAbre===k?'abre':'';
+function renderNav(){widTema();navGrupo();$('#nav').innerHTML=NAVI.map(([k,t,i])=>`<button class="nv ${navOn(k)?'on':''}" ${k==='rel'?'data-crmv="relatorios"':'data-go="'+k+'"'} type="button" ${navOn(k)?'aria-current="page"':''}>${ico(i)}<span>${t}</span></button>`+(k==='canais'&&S.view==='canais'?`<div class="subnav ${navAbre('canais')}">${SUBS.map(([sk,st])=>`<button class="nv sb ${S.sub===sk?'on':''}" data-sub="${sk}" type="button">${ico(SUBI[sk]||'arr',17)}<span>${st}</span></button>`).join('')}</div>`:'')+(k==='crm'&&navOn('crm')&&window.CLX_MENU_FORA?`<div class="subnav crmsub ${navAbre('crm')}">${crmSubs().filter(x=>x[0]!=='relatorios').map(([sk,st])=>`<button class="nv sb ${crmAtual()===sk?'on':''}" data-crmv="${sk}" type="button">${ico(CRMI[sk]||'arr',17)}<span>${st}</span></button>`).join('')}</div>`:'')+(k==='config'&&S.view==='config'?`<div class="subnav ${navAbre('config')}">${csubs().map(([sk,st])=>`<button class="nv sb ${S.csub===sk?'on':''}" data-csub="${sk}" type="button">${ico(CFGI[sk]||'arr',17)}<span>${st}</span></button>`).join('')}</div>`:'')).join('')+
  `<div class="sp"></div><a class="nv" href="${BASE}assistente" target="_blank" rel="noopener" title="Agente Clinex (abre em outra aba)">${ico('bot')}<span>Agente Clinex</span><span class="ext">${ico('ext',14)}</span></a><button class="nv" data-out type="button" title="Sair">${ico('out')}<span>Sair</span></button>`;
  const tb=$('#thBtn'),tt=isDark()?'Tema claro':'Tema escuro';tb.title=tt;tb.innerHTML=`${ico('sun')}<span>${tt}</span>`}
 /* cartão do usuário no rodapé do menu: círculo com as iniciais (é o que aparece com o menu recolhido) e nome/perfil ao lado */
@@ -2970,9 +3105,9 @@ function viewHome(){
   return head('Minha operação geral',`${sau}${S.nome?', '+esc(S.nome.split(' ')[0]):''}. Como estão as duas frentes ${plabH()}.`).replace(/<div class="tools">[\s\S]*$/,tools+'</div>')+
   `<div class="fronts">
     <section class="card front" style="--fc:var(--wa)"><div class="fh"><div><span class="tag"><i></i>Aquisição de clientes</span>${velhoB?ATL:''}<h2>WhatsApp e tráfego</h2><p class="d">O paciente chega pelo anúncio ou pelo WhatsApp e a Amanda atende.</p></div><button class="btn" data-go="canais" data-sub="visao" type="button">Aquisição de clientes ${ico('arr',15)}</button></div>${B}</section>
-    <section class="card front" style="--fc:var(--orc)"><div class="fh"><div><span class="tag"><i></i>CRM interno</span>${velhoA?ATL:''}<h2>Leads e recuperação</h2><p class="d">A equipe fecha o que já chegou: orçamentos e faltas.</p></div><button class="btn" data-go="crm" type="button">Abrir CRM ${ico('arr',15)}</button></div>${A}</section>
+    <section class="card front" style="--fc:var(--orc)"><div class="fh"><div><span class="tag"><i></i>CRM Ativo</span>${velhoA?ATL:''}<h2>Leads e recuperação</h2><p class="d">A equipe fecha o que já chegou: orçamentos e faltas.</p></div><button class="btn" data-go="crm" type="button">Abrir CRM ${ico('arr',15)}</button></div>${A}</section>
   </div>
-  <p class="note">Período: ${plabH()}${S.hp==='hoje'||S.hp==='c'?'':' ('+dmL(de)+' a '+dmL(ate)+')'}. CRM interno: leads da equipe; "Para recuperar agora" é a fila de hoje, sem período. Aquisição: conversas da Amanda (BI) e funil dos anúncios (Clinilink): agendou = mensagem de confirmação na conversa ou agendamento no Clinilink pelo telefone.</p>`}
+  <p class="note">Período: ${plabH()}${S.hp==='hoje'||S.hp==='c'?'':' ('+dmL(de)+' a '+dmL(ate)+')'}. CRM Ativo: leads da equipe; "Para recuperar agora" é a fila de hoje, sem período. Aquisição: conversas da Amanda (BI) e funil dos anúncios (Clinilink): agendou = mensagem de confirmação na conversa ou agendamento no Clinilink pelo telefone.</p>`}
 
 /* ---------- CANAIS DE AQUISIÇÃO · Visão geral aquisição (dados reais) ---------- */
 const STATUS_FIM={abandonada:['Sem resposta do paciente','var(--mut)'],transferida:['Transferida para a equipe','var(--warn)'],agendada:['Agendada','var(--ok)'],finalizada:['Finalizada sem agendar','var(--orc)'],andamento:['Em andamento','var(--rec)']};
@@ -3192,7 +3327,7 @@ function viewLogs(){const top=`<div class="crumb">Configurações <span>/</span>
 /* ---------- Usuários: a tela da V1 (/painel/usuarios) embutida e igual, pedido de 15/12/2026 ("a gestão da V1 estava certa e a nova não").
    Criar usuário, trocar perfil, liberar módulo, redefinir senha, desativar e excluir, tudo lá dentro. Só administrador (o servidor barra os outros). */
 function viewConfig(){if(S.csub==='crmcfg'){setTimeout(abrirCfgCrm,0);return carregando(null,'Abrindo as regras do CRM…')}return S.csub==='logs'?viewLogs():viewUsuariosReal()}
-/* Configurações › Regras do CRM: a tela de configurações do CRM interno (prazos e limites, mensagens, equipe), aberta lá dentro */
+/* Configurações › Regras do CRM: a tela de configurações do CRM Ativo (prazos e limites, mensagens, equipe), aberta lá dentro */
 function abrirCfgCrm(){S.crmRota='config';window.CLX_ALVO={h:'config',lead:null};go('crm');try{if(S.ready)crm.contentWindow.postMessage({clinex:'rota',h:'config'},'*')}catch(_){}}
 function viewUsuariosReal(){
   if(S.admin===false)return headS('Usuários','Quem acessa o painel e com qual perfil.')+`<section class="card sec"><h3>Só administradores gerenciam usuários</h3><p class="sub" style="margin:0">Seu perfil não cria nem altera contas. Peça a um administrador.</p></section>`;
@@ -3337,10 +3472,10 @@ else{renderNav();if(['home','crm','canais','trafego'].includes(h))go(h);else pai
   var NOV={versao:'2026-12-15',titulo:'O que mudou no CRM',sub:'Melhorias desta semana para o dia a dia da equipe. Leva 1 minuto para ler.',
     itens:[
       {c:'var(--acc)',tag:'Importante',t:'Leads parados andam sozinhos',x:'Nova tentativa ou Desconto vencidos há 3 dias seguem para Sem retorno. Em negociação sem nenhuma conversa há 5 dias recebe a mensagem de encerramento. Para segurar um lead, registre o contato ou marque a data de retorno.',o:'Vale para os Orçamentos em aberto',i:'<path d="M4 12h11M11 6l6 6-6 6"/><path d="M20 4v16"/>'},
-      {c:'var(--orc)',t:'Mapa de conversão',x:'Calendário do mês com as conversões e o valor de cada dia. Clique no dia para ver quem converteu, por quem e em quanto tempo.',o:'CRM interno › Pipeline › Mapa de conversão',i:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4M8 15l2.5 2.5L16 13"/>'},
-      {c:'var(--rec)',t:'Mover o card leva a IA junto',x:'Arrastar o card para frente (Nova tentativa, Desconto, Sem retorno) muda também a próxima mensagem da IA. E mudar o status do lead já leva o card para a coluna certa na hora.',o:'CRM interno › Pipeline',i:'<rect x="3" y="4" width="7" height="16" rx="2"/><rect x="14" y="4" width="7" height="10" rx="2"/><path d="M10 12h4M12.5 10l1.5 2-1.5 2"/>'},
+      {c:'var(--orc)',t:'Mapa de conversão',x:'Calendário do mês com as conversões e o valor de cada dia. Clique no dia para ver quem converteu, por quem e em quanto tempo.',o:'CRM Ativo › Pipeline › Mapa de conversão',i:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4M8 15l2.5 2.5L16 13"/>'},
+      {c:'var(--rec)',t:'Mover o card leva a IA junto',x:'Arrastar o card para frente (Nova tentativa, Desconto, Sem retorno) muda também a próxima mensagem da IA. E mudar o status do lead já leva o card para a coluna certa na hora.',o:'CRM Ativo › Pipeline',i:'<rect x="3" y="4" width="7" height="16" rx="2"/><rect x="14" y="4" width="7" height="10" rx="2"/><path d="M10 12h4M12.5 10l1.5 2-1.5 2"/>'},
       {c:'var(--agd)',t:'No-show no Funil de aquisição',x:'Quem agendou pelo anúncio e faltou aparece com a etiqueta No-show e a coluna em que está no CRM de No-show.',o:'Aquisição de clientes › Funil de aquisição',i:'<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="8" cy="8" r="1.5"/>'},
-      {c:'var(--ok)',t:'Datas do kanban mais claras',x:'Em aberto e as colunas finais contam pelo dia em que o card entrou; as colunas de trabalho aparecem sempre. Use “Só pela criação” para comparar com o Clinilink.',o:'CRM interno › Pipeline › período',i:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'},
+      {c:'var(--ok)',t:'Datas do kanban mais claras',x:'Em aberto e as colunas finais contam pelo dia em que o card entrou; as colunas de trabalho aparecem sempre. Use “Só pela criação” para comparar com o Clinilink.',o:'CRM Ativo › Pipeline › período',i:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'},
       {c:'var(--wa)',t:'Amanda lembra da conversa anterior',x:'Quando o paciente volta num atendimento novo, a IA do WhatsApp continua de onde parou, sem perguntar tudo de novo.',o:'Agente receptivo (WhatsApp)',i:'<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M9 11h.01M13 11h.01M17 11h.01"/>'},
       {c:'#8b5cf6',t:'Menu lateral recolhido',x:'O menu fica só com os ícones e abre por cima da tela quando você passa o mouse. Sobra mais espaço para o kanban e as listas.',o:'Em todas as telas do painel',i:'<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16M5.5 8h1M5.5 11h1M5.5 14h1"/>'}
     ]};
@@ -3376,5 +3511,73 @@ else{renderNav();if(['home','crm','canais','trafego'].includes(h))go(h);else pai
   });
 })();
 </script>
+<style id="mtz">
+/* Materialize em toda a plataforma (pedido de 22/12/2026): cantos de 2 px, sombras de profundidade (z-depth) e botão principal reto,
+   sem gradiente. Círculos (avatar, bolinhas, chaves) e os balões do WhatsApp continuam redondos. Gerado do CSS desta página. */
+:root{--accg:var(--acc);--zd1:0 2px 2px 0 rgba(0,0,0,.14),0 3px 1px -2px rgba(0,0,0,.12),0 1px 5px 0 rgba(0,0,0,.2);--zd2:0 4px 5px 0 rgba(0,0,0,.14),0 1px 10px 0 rgba(0,0,0,.12),0 2px 4px -1px rgba(0,0,0,.3)}
+.nv,
+#side .lg-c,
+.seg,
+.seg button,
+.ibtn,
+.card,
+.btn,
+.k,
+.fr .bar,
+.fr .bar i,
+.pill,
+.sim,
+#toast,
+.aqt,
+.amf-bar,
+.amf .it,
+.aqt .aic,
+.aqt .mt,
+.aqt .mt i,
+.aqt .s .up,
+.aqt .s .dn,
+.pos,
+.hrs i,
+.seg100,
+.seg100.big,
+.cvt,
+.cvs .bar,
+.cvs .bar i,
+.hper input,
+.fper input,
+.ftag,
+.mini,
+.fmod,
+.sklg i,
+.iat,
+.iast li,
+.iao,
+.smbox,
+.sb2,
+.smchips button,
+.smin input,
+.hm i,
+.code,
+.csys,
+.nchip,
+.k.skl i,
+.skl.ln,
+.bt-trilho,
+.bt-trilho i,
+.pgl-c,
+.pgl-mk b,
+.pgl-b,
+.pgl-b i,
+.nov-c,
+.nov-pill,
+.nov-x,
+.nov-i,
+.nov-ic,
+.nov-tag,
+.nov-ok{border-radius:2px}
+.card{box-shadow:var(--zd1);border-color:color-mix(in srgb,var(--line) 60%,transparent)}
+.btn.pri{background:var(--acc);border-color:var(--acc);box-shadow:var(--zd1);text-transform:uppercase;letter-spacing:.04em}
+.btn.pri:hover:not(:disabled){filter:brightness(.94);box-shadow:var(--zd2)}
+</style>
 </body>
 </html>
