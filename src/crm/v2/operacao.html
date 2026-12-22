@@ -216,7 +216,7 @@ body.crm #app{display:block}
 <body>
 <div id="boot" role="progressbar" aria-label="Carregando o painel da Clinex" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
  <div class="bt-c">
-  <div class="bt-logo">clinex</div>
+  <div class="bt-ic" aria-hidden="true"></div><div class="bt-logo">clinex</div>
   <div class="bt-pct"><b id="btN">0</b><span>%</span></div>
   <div class="bt-trilho"><i id="btBar"></i></div>
   <div class="bt-txt" id="btTxt">Abrindo o painel…</div>
@@ -256,6 +256,17 @@ body.crm #app{display:block}
 @keyframes pglPulso{50%{transform:scale(.93)}}
 @keyframes pglTxt{from{opacity:0;transform:translateY(5px)}}
 @media (prefers-reduced-motion:reduce){.pgl-mk svg,.pgl-mk b,.pgl-s.in{animation:none}#pgl,.pgl-c{transition:none}}
+/* ícone da Clinex (a hélice) girando no carregamento e no menu lateral (pedido de 22/12/2026) */
+:root{--ic-clinex:url("data:image/png;base64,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")}
+.bt-ic,.pgl-ic{display:block;background:var(--ic-clinex) center/var(--icw) auto no-repeat;filter:drop-shadow(0 0 .6px light-dark(transparent,rgb(255 255 255/.85)));animation:icGira 1.6s cubic-bezier(.6,.15,.4,.85) infinite}
+.bt-ic{--icw:96px;width:104px;height:104px;margin-bottom:-6px}
+.pgl-mk{width:92px;height:92px}
+.pgl-ic{--icw:80px;width:92px;height:92px}
+@keyframes icGira{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.bt-ic,.pgl-ic{animation:none}}
+.logo .lg-c{display:inline-block;flex:none;width:44px;height:22px;background:var(--ic-clinex) center/contain no-repeat;filter:drop-shadow(0 0 .6px light-dark(transparent,rgb(255 255 255/.85)))}
+#side .lg-c{display:block;left:0;top:0;width:48px;height:40px;padding:0;border-radius:0;background:var(--ic-clinex) center/46px auto no-repeat;box-shadow:none;opacity:1;transform:none;color:transparent}
+#side .lg-w{left:58px}
 </style>
 <script>
 /* progresso da abertura: o painel (0-18%), a espera do servidor (18-58%, avança devagar até a resposta chegar), o download dos
@@ -292,7 +303,7 @@ body.crm #app{display:block}
    0,55 s (não pisca) e nunca depois de 15 s. Não aparece por cima da tela de abertura. Usado pelo painel de fora e pelo CRM (iframe). */
 (function(){
   var el=document.createElement('div');el.id='pgl';el.setAttribute('role','status');el.setAttribute('aria-live','polite');
-  el.innerHTML='<div class="pgl-c"><div class="pgl-mk" aria-hidden="true"><svg viewBox="0 0 80 80"><defs><linearGradient id="pglGr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff4d6a"/><stop offset="1" stop-color="#b80f30"/></linearGradient></defs><circle class="pgl-tr" cx="40" cy="40" r="36"/><circle class="pgl-ar" cx="40" cy="40" r="36"/></svg><b>c</b></div><div class="pgl-t"></div><div class="pgl-s"></div><div class="pgl-b"><i></i></div></div>';
+  el.innerHTML='<div class="pgl-c"><div class="pgl-mk" aria-hidden="true"><i class="pgl-ic"></i></div><div class="pgl-t"></div><div class="pgl-s"></div><div class="pgl-b"><i></i></div></div>';
   document.body.appendChild(el);
   var tEl=el.querySelector('.pgl-t'),sEl=el.querySelector('.pgl-s'),bar=el.querySelector('.pgl-b i'),P=null,seq=0;
   function abertura(){var b=document.getElementById('boot');return !!b&&!b.classList.contains('fim')}
@@ -313,7 +324,7 @@ body.crm #app{display:block}
 </script>
 <div id="app">
   <aside id="side">
-    <div class="logo" title="Clinex"><span class="lg-c" aria-hidden="true">c</span><span class="lg-w">clinex</span></div>
+    <div class="logo" title="Clinex"><span class="lg-c" aria-hidden="true"></span><span class="lg-w">clinex</span></div>
     <nav id="nav" aria-label="Menu principal"></nav>
     <div class="foot">
       <div class="who"></div>
@@ -739,6 +750,27 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--panel2)}tr.sel td{bac
 .mpd:not(.fora):not(.fut):hover:not(:disabled){box-shadow:0 4px 5px 0 rgba(0,0,0,.12),0 1px 10px 0 rgba(0,0,0,.10),0 2px 4px -1px rgba(0,0,0,.16)}
 .mpd.sel:not(.fora):not(.fut){border-color:var(--ink);box-shadow:0 0 0 2px var(--ink)}
 .mpk>div,.mpk>button{box-shadow:0 1px 3px rgba(0,0,0,.08)}
+/* modais com cara de sistema (pedido de 22/12/2026): cantos de 2 px e sombra do Materialize, faixa de título fixa no topo,
+   botões, campos, pílulas e tabelas retos */
+#ov{background:rgba(16,18,27,.58);backdrop-filter:none}
+.modal{border-radius:2px;border:0;padding:0 24px 22px;box-shadow:0 24px 38px 3px rgba(0,0,0,.14),0 9px 46px 8px rgba(0,0,0,.12),0 11px 15px -7px rgba(0,0,0,.2)}
+.modal>div:first-child{position:sticky;top:0;z-index:5;margin:0 -24px 16px;padding:12px 14px 11px 24px;background:var(--panel2);border-top:3px solid var(--acc);border-bottom:1px solid var(--line);align-items:center!important}
+.modal>div:first-child h2{font-size:18px!important;font-weight:700;letter-spacing:0}
+.modal>div:first-child .note{margin-top:3px}
+.modal [data-close]{border-radius:2px;width:34px;min-height:34px;padding:0;background:transparent;border-color:transparent;color:var(--mut)}
+.modal [data-close]:hover{background:var(--line);color:var(--ink)}
+.modal .btn,.modal .pill,.modal .seg,.modal .seg button,.modal .fui,.modal .msg,.modal .step,.modal .wa-av,.modal .form select,.modal .form input,.modal .form textarea,.modal .field{border-radius:2px}
+.modal .form select,.modal .form input,.modal .form textarea{background:var(--panel)}
+.modal .btn.pri{background:var(--acc);border-color:var(--acc);text-transform:uppercase;letter-spacing:.05em;font-size:12.5px;box-shadow:0 2px 2px 0 rgba(0,0,0,.14),0 3px 1px -2px rgba(0,0,0,.12),0 1px 5px 0 rgba(0,0,0,.2)}
+.modal .btn.pri:hover:not(:disabled){filter:brightness(.94);box-shadow:0 3px 3px 0 rgba(0,0,0,.14),0 1px 7px 0 rgba(0,0,0,.12),0 3px 1px -1px rgba(0,0,0,.2)}
+.modal .mtabs{margin-top:0}
+.modal .mtabs button{text-transform:uppercase;font-size:12.5px;letter-spacing:.05em}
+.modal table thead th{background:var(--panel2);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.modal td{padding:9px 10px}
+:root{--ic-clinex:url("data:image/png;base64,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")}
+.logo .lg-c{display:inline-block;flex:none;width:44px;height:22px;background:var(--ic-clinex) center/contain no-repeat;filter:drop-shadow(0 0 .6px light-dark(transparent,rgb(255 255 255/.85)))}
+#side .lg-c{display:block;left:0;top:0;width:48px;height:40px;padding:0;border-radius:0;background:var(--ic-clinex) center/46px auto no-repeat;box-shadow:none;opacity:1;transform:none;color:transparent}
+#side .lg-w{left:58px}
 .mptab tr.on td{background:color-mix(in srgb,var(--e-conv) 12%,transparent)}
 @media(max-width:860px){.mpcal{grid-template-columns:repeat(7,minmax(0,1fr))}.mpw,.mph.w{display:none}.mpd{min-height:58px;padding:6px}.mpv{display:none}.mpx{font-size:16px}}
 
@@ -792,7 +824,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--panel2)}tr.sel td{bac
 <body>
 <div id="app">
   <aside id="side">
-    <div class="logo" title="Clinex CRM"><span class="lg-c" aria-hidden="true">c</span><span class="lg-w">clinex <small>CRM</small></span></div>
+    <div class="logo" title="Clinex CRM"><span class="lg-c" aria-hidden="true"></span><span class="lg-w">clinex <small>CRM</small></span></div>
     <nav id="nav" aria-label="Menu principal"></nav>
     <div class="mods" id="mods"></div>
     <div class="foot">
@@ -2099,7 +2131,26 @@ const RD_FONT='https://fonts.googleapis.com/css2?family=Fira+Sans:wght@400;500;6
 const RD_TIT={conv:['Conversão do dia','Quanto entrou, de onde veio e quem converteu'],funil:['Funil dos pipelines','Quantos estão em cada coluna e quantos saíram no dia'],msgs:['Mensagens e movimentações','O que foi disparado, o que foi movido e por quem'],aq:['Funil de aquisição','Quem veio dos anúncios até a consulta: mensagem, agendamento, pagamento e atendimento']};
 const RD_ABAS=['conv','funil','msgs','aq'];
 const RD_CSS=`
-.rdw{display:flex;justify-content:center;padding:2px 0 28px}
+.rdw{display:grid;grid-template-columns:minmax(0,1080px) 272px;gap:20px;justify-content:start;align-items:start;padding:2px 0 28px}
+.rdw .rdfx{position:sticky;top:78px;max-width:none;max-height:calc(100vh - 92px);overflow:auto;scrollbar-width:thin}
+.rdfx .rdbar{height:6px}
+.rdfx .rdfxin{padding:14px 16px 8px}
+.rdfx .rdfxh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;border-bottom:2px solid var(--rr);padding-bottom:8px;margin-bottom:14px}
+.rdfx .rdfxh b{color:var(--rr);font-weight:800;letter-spacing:.16em;font-size:14px}
+.rdfx .rdfxh span{font-size:11.5px;color:var(--rm);text-align:right}
+.rdfx h4{margin:0 0 8px;font-size:13px;font-weight:700;color:var(--rn)}
+.rdfx .rdfnb{margin-bottom:18px}
+.rdfx .rdfr{display:grid;grid-template-columns:104px minmax(0,1fr);gap:10px;align-items:center}
+.rdfx .rdfr+.rdfr{margin-top:2px}
+.rdfx .rdftr{height:38px;display:grid;place-items:center;color:#fff}
+.rdfx .rdftr b{font-size:15px;font-weight:700}
+.rdfx .rdfl{display:grid;line-height:1.2;min-width:0}
+.rdfx .rdfl span{font-size:12.5px;font-weight:600}
+.rdfx .rdfl small{font-size:11px;color:var(--rm)}
+.rdfx .rdfnn{font-size:11px;color:var(--rm);margin:8px 0 0;line-height:1.35}
+.rdfx .rdfnbtn{all:unset;box-sizing:border-box;cursor:pointer;display:block;width:100%;text-align:center;padding:9px;border:1px dashed var(--rl);color:var(--rr);font-weight:700;font-size:12.5px;border-radius:2px}
+.rdfx .rdfnbtn:hover{background:var(--rg)}
+@media screen and (max-width:1180px){.rdw{grid-template-columns:minmax(0,1fr)}.rdw .rdfx{display:none}}
 .rdp{--rr:#D90000;--rb:#F40000;--rn:#2B2D42;--rg:#EDF1F3;--rl:#C9CFD6;--rm:#5D6170;--rv:#1E8A4C;background:#fff;color:#2B2D42;font-family:'Fira Sans',system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;font-size:13.5px;line-height:1.35;color-scheme:light}
 .rdw .rdp{width:100%;max-width:1080px;border-radius:2px;overflow:hidden;box-shadow:0 2px 2px 0 rgba(0,0,0,.10),0 3px 1px -2px rgba(0,0,0,.08),0 1px 5px 0 rgba(0,0,0,.12)}
 .rdp *{box-sizing:border-box}
@@ -2314,12 +2365,43 @@ const RD_REGRAS=`<details class="rdreg"><summary>Como cada número é calculado<
  <li><b>Usuário sem ação:</b> continua na lista com zero (atendentes com o CRM liberado e quem mexeu em card nos últimos 30 dias).</li></ul></details>`;
 /* a folha da tela: barra, cabeçalho, filtros, conteúdo e rodapé */
 function rdFolha(t,j,corpo){return`<section class="rdp"><div class="rdbar"></div><div class="rdin">${rdTopo(t,j)}${corpo}${t==='aq'?'':RD_REGRAS}</div><div class="rdft"><span>CLINEX · Relatório diário do CRM · ${rdDDMM(RD.dia)}</span><span>${esc(RD_TIT[t][0])}</span></div></section>`}
+/* painel FUNIS (pedido de 22/12/2026): à direita da folha e preso na tela durante a rolagem; o caminho do dia em cada funil.
+   Cada degrau é o mesmo número dos relatórios e abre a lista por trás dele. Só na tela: o PDF continua igual ao modelo. */
+const RD_FNC=['#F40000','#D90000','#B50000','#920000','#700000'];
+function rdFunilDes(nome,deg,nota){const n=deg.length,w=i=>1-i*(.6/n);
+  return`<div class="rdfnb"><h4>${esc(nome)}</h4><div class="rdfn">${deg.map((d,i)=>{const a=(1-w(i))/2*100,b=(1-w(i+1))/2*100;
+    return`<div class="rdfr"><div class="rdftr" style="background:${RD_FNC[Math.min(i,RD_FNC.length-1)]};clip-path:polygon(${a.toFixed(1)}% 0,${(100-a).toFixed(1)}% 0,${(100-b).toFixed(1)}% 100%,${b.toFixed(1)}% 100%)"><b>${d.lk}</b></div><div class="rdfl"><span>${esc(d.t)}</span>${d.s?`<small>${d.s}</small>`:''}</div></div>`}).join('')}</div>${nota?`<p class="rdfnn">${nota}</p>`:''}</div>`}
+function rdFunis(){const kd=rdKey('conv'),j=RD.cache[kd],ka=rdKey('aq'),g=RD.cache[ka],out=[];if(!j&&!RD.erro[kd])rdBuscar('conv');
+  if(j){const M=j.mensagens||{tipos:[]},C=j.conversao,Fs=j.funil||[];
+    const ent=(dim,re)=>Fs.filter(p=>p.dimensao===dim).flatMap(p=>p.colunas.filter(c=>re.test(rdRot(c.label))).flatMap(c=>c.entraram));
+    const msg=(ns,k)=>M.tipos.filter(t=>(t.tipo==='No-show')===ns).flatMap(t=>t[k]);
+    const env=msg(false,'disparadas'),resp=msg(false,'responderam'),ag=ent('orcamento',/^agendad/i);
+    out.push(rdFunilDes('Orçamentos',[
+     {t:'Mensagens enviadas',lk:rdLk(fInt(env.length),'Orçamentos · mensagens enviadas no dia',env,'lead')},
+     {t:'Responderam',lk:rdLk(fInt(resp.length),'Orçamentos · mensagens respondidas',resp,'lead'),s:env.length?rdPct(resp.length,env.length)+' das enviadas':''},
+     {t:'Agendaram',lk:rdLk(fInt(ag.length),'Orçamentos · entraram em Agendado no dia',ag),s:'entraram em Agendado'},
+     {t:'Converteram',lk:rdLk(fInt(C.total.n),'Convertidos no dia (ativo + orgânico)',C.total.ids),s:fBRL(C.total.v)+' · ativo '+fInt(C.ativo.n)+' · orgânico '+fInt(C.organico.n)}]));
+    if(Fs.some(p=>p.dimensao==='agendamento')){const fal=ent('agendamento',/^no.?show/i),envN=msg(true,'disparadas'),respN=msg(true,'responderam'),reag=ent('agendamento',/^agendad/i),R=C.recuperado||{n:0,v:0,ids:[]};
+      out.push(rdFunilDes('No-show',[
+       {t:'Faltaram',lk:rdLk(fInt(fal.length),'No-show · entraram no dia',fal),s:'entraram no No-show'},
+       {t:'Mensagens enviadas',lk:rdLk(fInt(envN.length),'No-show · mensagens enviadas no dia',envN,'lead')},
+       {t:'Responderam',lk:rdLk(fInt(respN.length),'No-show · mensagens respondidas',respN,'lead'),s:envN.length?rdPct(respN.length,envN.length)+' das enviadas':''},
+       {t:'Reagendaram',lk:rdLk(fInt(reag.length),'No-show · entraram em Agendado no dia',reag),s:'entraram em Agendado'},
+       {t:'Recuperados',lk:rdLk(fInt(R.n),'No-show · recuperados no dia',R.ids),s:fBRL(R.v)}]))}}
+  if(g&&!g.aviso){const t=g.total||{},L=g.leads||[],idx=f=>L.map((l,i)=>l.noPeriodo&&l.noPeriodo[f]?i:-1).filter(i=>i>=0);
+    out.push(rdFunilDes('Aquisição',[
+     {t:'Mandaram mensagem',lk:rdLk(fInt(t.pessoas||0),'Vieram do anúncio e mandaram mensagem',idx('mensagem'),'aq'),s:'vieram do anúncio'},
+     {t:'Agendaram',lk:rdLk(fInt(t.agendaram||0),'Agendaram no dia',idx('agendou'),'aq'),s:t.pessoas?rdPct(t.agendaram,t.pessoas)+' das conversas':''},
+     {t:'Pagaram',lk:rdLk(fInt(t.pagaram||0),'Pagaram na clínica no dia',idx('pagou'),'aq'),s:'na clínica'},
+     {t:'Atendidos',lk:rdLk(fInt(t.atendidos||0),'Atendidos pelo médico no dia',idx('atendido'),'aq'),s:fBRL(t.receita||0)+' de receita'}],'Aquisição não usa os filtros de unidade e usuário.'))}
+  else if(!g)out.push(`<div class="rdfnb"><h4>Aquisição</h4>${RD.busy[ka]?'<p class="rdfnn">Carregando…</p>':'<button class="rdfnbtn" data-rdaqload type="button">Ver o funil de aquisição</button>'}</div>`);
+  return`<aside class="rdp rdfx" aria-label="Funis do dia"><div class="rdbar"></div><div class="rdfxin"><div class="rdfxh"><b>FUNIS</b><span>${rdDDMM(RD.dia)}${RD.un?' · '+esc(rdUn(RD.un)):''}${RD.us?' · '+esc(rdNome(RD.us)):''}</span></div>${j?'':`<p class="rdfnn">${RD.erro[kd]?'Os funis não carregaram.':'Carregando…'}</p>`}${out.join('')}</div></aside>`}
 V.relatorios=()=>{rdEstilo();if(!RD.dia)RD.dia=escHoje();RD.reg=[];const t=RD_ABAS.includes(S.tab.relatorios)?S.tab.relatorios:'conv';
   const key=rdKey(t),j=RD.cache[key],err=RD.erro[key];if(!j&&!err)rdBuscar(t);
   const corpo=err?`<div class="rdload"><b>Não deu para carregar o relatório</b>${esc(err)} <button class="btn sm" data-rdretry type="button">Tentar de novo</button></div>`
    :!j?`<div class="rdload ldc"><b>Montando o relatório…</b>${t==='aq'?'Cruzando as conversas de anúncio com o Clinilink.':'Lendo o histórico dos cards e as mensagens do dia.'}</div>`:rdCorpo(t,j);
   const exp=`<div class="rdexp"><button class="btn" data-rdexp="1" type="button" title="PDF A4 só deste relatório">${ico('out',16)} Exportar PDF</button><button class="btn pri" data-rdexp="4" type="button" title="PDF A4 com os 4 relatórios do dia">Exportar os 4 relatórios</button></div>`;
-  return head('Relatórios','Relatório diário do CRM: escolha o dia, a unidade e o usuário. Clique em qualquer número para ver os cards por trás dele.',exp)+subtabs('relatorios',t)+`<div class="rdw">${rdFolha(t,j,corpo)}</div>`};
+  return head('Relatórios','Relatório diário do CRM: escolha o dia, a unidade e o usuário. Clique em qualquer número para ver os cards por trás dele.',exp)+subtabs('relatorios',t)+`<div class="rdw">${rdFolha(t,j,corpo)}${rdFunis()}</div>`};
 
 /* abre a lista do que está por trás de um número */
 function rdAbrir(i){const r=RD.reg[+i];if(!r)return;
@@ -2340,12 +2422,13 @@ function rdCards(t,ids){const j=RD.cache[rdKey('conv')]||{},C=j.cards||{},u=[...
     return`<tr ${v2?`class="click" data-lead="${esc(v2.id)}"`:`class="escrow" data-esccard="${esc(id)}" tabindex="0"`}><td><b>${esc(c.p)}</b><div class="note">${c.c?'#'+esc(c.c)+' · ':''}${esc(c.f)}</div></td><td>${esc(rdRot(c.col))}</td><td>${esc(rdUn(c.u))}</td><td>${c.r?esc(rdNome(c.r)):'<span class="note">—</span>'}</td><td class="n">${fBRL(c.v)}</td></tr>`}).join('');
   openInfo(esc(t),`<p class="note" style="margin:0 0 8px">${fInt(u.length)} ${u.length===1?'card':'cards'} · ${fBRL(tot)}. Coluna, valor e responsável de agora; clique para abrir.</p><div class="scroll"><table class="ftab"><thead><tr><th>Paciente</th><th>Coluna agora</th><th>Unidade</th><th>Quem trabalha</th><th class="n">Valor</th></tr></thead><tbody>${rows}</tbody></table></div>`)}
 function rdAbrirCard(id){const j=RD.cache[rdKey('conv')]||{},c=(j.cards||{})[id]||{},v2=(c.l&&LEADS.find(l=>l.id===c.l))||CARDS_SL.find(l=>l.id==='card:'+id);if(v2)return openLead(v2.id);escAbrirCard(id)}
-document.addEventListener('click',e=>{const t=e.target.closest('[data-rd],[data-rdexp],[data-rdcard],[data-rdaq],[data-rdretry]');if(!t)return;const d=t.dataset;
+document.addEventListener('click',e=>{const t=e.target.closest('[data-rd],[data-rdexp],[data-rdcard],[data-rdaq],[data-rdretry],[data-rdaqload]');if(!t)return;const d=t.dataset;
   if(d.rd!==undefined)return rdAbrir(d.rd);
   if(d.rdexp)return rdExportar(d.rdexp==='4');
   if(d.rdcard)return rdAbrirCard(d.rdcard);
   if(d.rdaq!==undefined){const g=RD.cache[rdKey('aq')]||{};const l=(g.leads||[])[+d.rdaq];if(l){RD.reg.push({t:l.contato||'Contato',ids:[+d.rdaq],k:'aq'});rdAbrir(RD.reg.length-1)}return}
-  if(d.rdretry!==undefined){RD.erro={};return render()}});
+  if(d.rdretry!==undefined){RD.erro={};return render()}
+  if(d.rdaqload!==undefined){rdBuscar('aq');return render()}});
 document.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const d=e.target.dataset||{};if(d.rdcard)rdAbrirCard(d.rdcard)});
 document.addEventListener('change',e=>{const t=e.target;if(!t.matches||!t.matches('[data-rdf]'))return;const k=t.dataset.rdf;
   if(k==='dia'){if(!/^\d{4}-\d{2}-\d{2}$/.test(t.value))return;RD.dia=t.value>escHoje()?escHoje():t.value}else RD[k]=t.value;render()});
