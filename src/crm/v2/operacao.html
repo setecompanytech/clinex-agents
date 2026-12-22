@@ -1519,11 +1519,12 @@ function mapaAbrirDia(dia,ord){const D=MAPA.cache[mapaKey()];if(!D)return;const 
   const varios=!MAPA.f&&funis.length>1,umTipo=tipos.length<=1;
     const ordem=`<div class="seg" role="group" aria-label="Ordenar">${MAPA_DORDS.map(([k,t])=>`<button data-mapdo="${dia}|${k}" class="${MAPA_DORD===k?'on':''}" aria-pressed="${MAPA_DORD===k}">${t}</button>`).join('')}</div>`;
   const nCol=6+(umTipo?0:1);
+  MAPA_PR={dia,titulo,n,v,totN,totV,rank,nDiasCom,dNN,dNV,maior,quem,T,tipos,L:L.slice(),tk,md,umTipo,varios,funil:MAPA.f?((funis.find(f=>f.id===MAPA.f)||{}).nome||MAPA.f):'Todos',un:MAPA.un||'',tipoRot:MAPA.tipo?MAPA_T[MAPA.tipo][0]:'Todas'};
   openInfo(titulo,`${kpis}<div class="mpduo${tTab?'':' um'}">${qTab}${tTab}</div>
     <div class="mpdh"><span class="mpbt">Pacientes do dia</span><span class="note">Clique num paciente para abrir o card.</span><span style="flex:1"></span><span class="note">Ordenar:</span>${ordem}</div>
     <div class="scroll"><table class="ftab esct mpdt"><thead><tr><th class="c">#</th><th>Paciente</th>${umTipo?'':'<th>Conversão</th>'}<th>Hora</th><th>Quem converteu</th><th class="n">Até converter</th><th class="n">Valor</th></tr></thead><tbody>
     ${L.map((c,i)=>`<tr class="escrow" data-esccard="${esc(c.cardId)}" tabindex="0"><td class="c note">${i+1}</td><td><b>${esc(c.paciente)}</b><div class="note">${varios?esc(c.funil)+' · ':''}${c.codigo?'#'+esc(c.codigo)+' · ':''}${esc(c.unidade||'')}</div>${c.itens?`<div class="note mpit" title="${esc(c.itens)}">${esc(c.itens)}</div>`:''}</td>${umTipo?'':`<td><span class="escch"><i style="background:${MAPA_T[c.tipo][2]}"></i>${MAPA_T[c.tipo][1]}</span></td>`}<td class="note">${hh(c.em)}</td><td title="${esc(c.por||'Automático')}">${esc(c.por?nomeCurto(c.por):'Automático')}${c.responsavel&&c.responsavel!==c.por?`<div class="note" title="${esc(c.responsavel)}">resp. ${esc(nomeCurto(c.responsavel))}</div>`:''}</td><td class="n">${fDias(c.diasAteConverter)}<div class="note">${c.criado?'orçamento de '+escDia(c.criado):'sem data do orçamento'}</div></td><td class="n"><b>${fBRL(c.valor)}</b><div class="note">${c.negociado?`negociado no card${c.valorOrcamento&&c.valorOrcamento!==c.valor?' · orçamento '+fBRL(c.valorOrcamento):''}`:'valor do orçamento'}</div><div class="note">${mpPct(c.valor,v)} do dia</div></td></tr>`).join('')}
-    </tbody><tfoot><tr><td></td><td>Total do dia · ${n===1?'1 paciente':fInt(n)+' pacientes'}</td><td colspan="${nCol-4}" class="note" style="font-weight:600">ticket médio ${fBRL(tk)}</td><td class="n">${md==null?'—':fDias(md)}<div class="note" style="font-weight:600">mediana</div></td><td class="n">${fBRL(v)}</td></tr></tfoot></table></div>`)}
+    </tbody><tfoot><tr><td></td><td>Total do dia · ${n===1?'1 paciente':fInt(n)+' pacientes'}</td><td colspan="${nCol-4}" class="note" style="font-weight:600">ticket médio ${fBRL(tk)}</td><td class="n">${md==null?'—':fDias(md)}<div class="note" style="font-weight:600">mediana</div></td><td class="n">${fBRL(v)}</td></tr></tfoot></table></div>`);mapaBotaoImprimir()}
 document.addEventListener('click',e=>{const t=e.target.closest('[data-mapdo]');if(!t)return;const [dia,o]=t.dataset.mapdo.split('|');const sc=document.querySelector('#modal')?.scrollTop||0;mapaAbrirDia(dia,o);const m=document.querySelector('#modal');if(m)m.scrollTop=sc});
 
 document.addEventListener('click',e=>{const t=e.target.closest('[data-mapf],[data-mapm],[data-mapdia]');if(!t||t.disabled)return;const d=t.dataset;
@@ -2433,6 +2434,38 @@ V.relatorios=()=>{rdEstilo();if(!RD.dia)RD.dia=escHoje();RD.reg=[];const t=RD_AB
   const exp=`<div class="rdexp"><button class="btn" data-rdexp="1" type="button" title="PDF A4 só deste relatório">${ico('out',16)} Exportar PDF</button><button class="btn pri" data-rdexp="4" type="button" title="PDF A4 com os 4 relatórios do dia">Exportar os 4 relatórios</button></div>`;
   return head('Relatórios','Relatório diário do CRM: escolha o dia, a unidade e o usuário. Clique em qualquer número para ver os cards por trás dele.',exp)+subtabs('relatorios',t)+`<div class="rdw">${rdFolha(t,j,corpo)}${rdFunis()}</div>`};
 
+/* Mapa de conversão › dia: "Imprimir" no modal (pedido de 22/12/2026). Folha A4 no visual do relatório diário, com os MESMOS números do
+   modal: o mapaAbrirDia guarda o que calculou em MAPA_PR e a impressão só lê (nada é recalculado aqui). */
+var MAPA_PR=null;
+const RD_ICPRINT='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="1"/><path d="M6 14h12v7H6z"/></svg>';
+function mapaBotaoImprimir(){const hd=document.querySelector('#modal>div:first-child'),x=hd&&hd.querySelector('[data-close]');if(!x||hd.querySelector('[data-mapprint]'))return;
+  x.insertAdjacentHTML('beforebegin',`<button class="btn sm" data-mapprint type="button" style="margin-left:auto" title="Imprimir ou salvar em PDF (folha A4)">${RD_ICPRINT} Imprimir</button>`)}
+function mapaImprimir(){const P=MAPA_PR;if(!P)return;
+  const fun=P.funil||'Todos',un=P.un?rdUn(P.un):'Todas',tp=P.tipoRot||'Todas',ger='Gerado às '+rdHora(new Date().toISOString())+' de '+rdDDMM(escHoje());
+  const pct=(a,b)=>b?Math.round(a/b*100)+'%':'—',barra=(x,cor)=>`<span class="rdbarra" style="width:${Math.max(.25,x/P.v*7.5).toFixed(2)}em"><i style="background:${cor}"></i></span>`;
+  const topo=`<div class="rdtopo"><img class="rdlogo" src="${RD_LOGO}" alt="Clinex"><div class="rdtt"><div class="rdk">MAPA DE CONVERSÃO · CRM</div><h2>Conversões do dia</h2><p>${esc(P.titulo)}</p></div></div>
+   <div class="rdfil"><span class="rdpill">Dia <b>${rdDDMM(P.dia)}</b></span><span class="rdpill">Funil <b>${esc(fun)}</b></span><span class="rdpill">Unidade <b>${esc(un)}</b></span><span class="rdpill">Conversão <b>${esc(tp)}</b></span><span class="rdger">${ger}</span></div>`;
+  const kpis=rdBloco(`<div class="rdkpis" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+   <div class="rdkpi red"><span>Conversões</span><b>${fInt(P.n)}</b><small>${pct(P.n,P.totN)} das ${fInt(P.totN)} conversões do mês</small></div>
+   <div class="rdkpi"><span>Valor convertido</span><b>${fBRL(P.v)}</b><small>${pct(P.v,P.totV)} de ${fBRL(P.totV)} no mês · ${P.rank}º maior dia de ${P.nDiasCom}<br>${fBRL(P.dNV)} negociado no card (${fInt(P.dNN)}) + ${fBRL(P.v-P.dNV)} pelo orçamento (${fInt(P.n-P.dNN)})</small></div>
+   <div class="rdkpi"><span>Maior conversão</span><b>${fBRL(P.maior.valor)}</b><small>${pct(P.maior.valor,P.v)} do dia · ${esc(nomeCurto(P.maior.paciente))}</small></div></div>`);
+  const Q=Object.entries(P.quem).sort((a,b)=>b[1].v-a[1].v||b[1].n-a[1].n);
+  const sep='<div style="height:1.1em"></div>',quem=rdBloco(`<h3>Quem converteu</h3><table class="rdt"><thead><tr><th>Pessoa</th><th class="n">Conversões</th><th class="n">Valor</th><th style="width:38%">Parte do dia</th></tr></thead><tbody>
+   ${Q.map(([k,q])=>`<tr><td class="nm">${esc(k==='Automático'?'Automático (sistema)':rdNome(k))}</td><td class="n">${fInt(q.n)}</td><td class="n"><b>${fBRL(q.v)}</b></td><td class="rdbc">${barra(q.v,'var(--rn)')}${pct(q.v,P.v)}</td></tr>`).join('')}
+   </tbody><tfoot><tr><td>Total</td><td class="n">${fInt(P.n)}</td><td class="n">${fBRL(P.v)}</td><td>100%</td></tr></tfoot></table>`);
+  const tipos=P.tipos.length>1?sep+rdBloco(`<h3>Por tipo de conversão</h3><table class="rdt"><thead><tr><th>Tipo</th><th class="n">Conversões</th><th class="n">Valor</th><th style="width:38%">Parte do dia</th></tr></thead><tbody>
+   ${P.tipos.map(t=>`<tr><td class="nm">${esc(MAPA_T[t][0])}</td><td class="n">${fInt(P.T[t].n)}</td><td class="n"><b>${fBRL(P.T[t].v)}</b></td><td class="rdbc">${barra(P.T[t].v,t==='organico'?'var(--rv)':'var(--rn)')}${pct(P.T[t].v,P.v)}</td></tr>`).join('')}</tbody></table>`):'';
+  const hh=iso=>rdHora(iso),dias=d=>d==null?'—':d===0?'mesmo dia':(Math.round(d*10)/10).toLocaleString('pt-BR')+(d===1?' dia':' dias');
+  const W=P.umTipo?[5,33,8,16,16,22]:[5,27,10,8,14,15,21],cg=`<colgroup>${W.map(w=>`<col style="width:${w}%">`).join('')}</colgroup>`;
+  const pac=sep+rdBloco(`<h3>Pacientes do dia</h3><table class="rdt" style="table-layout:fixed">${cg}<thead><tr><th>#</th><th>Paciente</th>${P.umTipo?'':'<th>Conversão</th>'}<th>Hora</th><th>Quem converteu</th><th class="n">Até converter</th><th class="n">Valor</th></tr></thead><tbody>
+   ${P.L.map((c,i)=>`<tr><td class="rdmut">${i+1}</td><td class="nm wrap" style="min-width:0">${esc(c.paciente)}<div class="rdmut" style="font-weight:400">${P.varios?esc(c.funil)+' · ':''}${c.codigo?'#'+esc(c.codigo)+' · ':''}${esc(rdUn(c.unidade||''))}</div>${c.itens?`<div class="rdmut" style="font-weight:400;font-size:.9em">${esc(c.itens)}</div>`:''}</td>${P.umTipo?'':`<td>${esc(MAPA_T[c.tipo][1])}</td>`}<td>${hh(c.em)}</td><td>${esc(c.por?rdNome(c.por):'Automático')}${c.responsavel&&c.responsavel!==c.por?`<div class="rdmut">resp. ${esc(rdNome(c.responsavel))}</div>`:''}</td><td class="n" style="white-space:normal">${dias(c.diasAteConverter)}<div class="rdmut">${c.criado?'orçamento de '+esc(escDia(c.criado)):'sem data do orçamento'}</div></td><td class="n" style="white-space:normal"><b>${fBRL(c.valor)}</b><div class="rdmut">${c.negociado?'negociado no card':'valor do orçamento'}</div>${c.negociado&&c.valorOrcamento&&c.valorOrcamento!==c.valor?`<div class="rdmut">orçamento ${fBRL(c.valorOrcamento)}</div>`:''}<div class="rdmut">${pct(c.valor,P.v)} do dia</div></td></tr>`).join('')}
+   </tbody><tfoot><tr><td></td><td>Total do dia · ${P.n===1?'1 paciente':fInt(P.n)+' pacientes'}</td>${P.umTipo?'':'<td></td>'}<td colspan="2">ticket médio ${fBRL(P.tk)}</td><td class="n" style="white-space:normal">${P.md==null?'—':dias(P.md)}<div style="font-weight:400;font-size:.9em">mediana</div></td><td class="n">${fBRL(P.v)}</td></tr></tfoot></table>
+   <p class="rdnote">Dia da conversão = dia em que o card entrou na coluna de convertido (arraste da equipe ou conferência do Clinilink), a mesma data do selo "Conversão" do card e do filtro do kanban. Não é o dia do pagamento no caixa. Cards removidos do pipeline não entram. Até converter = dias entre o orçamento e a conversão.</p>`);
+  const html=`<section class="rdsrc rdp" data-tit="Conversões do dia"><div class="rdtopo-w">${topo}</div><div class="rdflow">${kpis}${quem}${tipos}${pac}</div></section>`;
+  toast('Preparando a impressão…');
+  return rdImprimir(html,'CLINEX - Conversões do dia - '+rdDDMM(P.dia).replace(/\//g,'-'),{ft:'CLINEX · Mapa de conversão · '+rdDDMM(P.dia),k:'MAPA DE CONVERSÃO · CRM'})}
+document.addEventListener('click',e=>{if(e.target.closest('[data-mapprint]'))mapaImprimir()});
+
 /* abre a lista do que está por trás de um número */
 function rdAbrir(i){const r=RD.reg[+i];if(!r)return;
   if(r.k==='nomes')return openInfo(esc(r.t),r.ids.length?`<ul style="margin:0;padding-left:18px;line-height:1.8">${r.ids.map(n=>`<li>${esc(n)}</li>`).join('')}</ul>`:'<p class="note">Ninguém.</p>');
@@ -2472,19 +2505,23 @@ async function rdExportar(todas){const atual=RD_ABAS.includes(S.tab.relatorios)?
   try{html=abas.map(t=>{const j=dados[t==='aq'?'aq':'conv'];return`<section class="rdsrc rdp" data-tit="${esc(RD_TIT[t][0])}"><div class="rdtopo-w">${rdTopo(t,j)}</div><div class="rdflow">${rdCorpo(t,j)}</div></section>`}).join('')}
   catch(e){console.error(e);RD.pr=false;return toast('Não deu para montar o PDF: '+e.message)}
   RD.pr=false;
+  const tit='CLINEX - Relatório diário do CRM - '+rdDDMM(RD.dia).replace(/\//g,'-')+(todas?'':' - '+RD_TIT[atual][0]);
+  return rdImprimir(html,tit)}
+/* imprime seções .rdsrc (topo em .rdtopo-w, conteúdo em .rdflow) em A4: iframe escondido, fontes e imagens prontas, paginação e print() */
+async function rdImprimir(html,tit,o){
   const f=document.createElement('iframe');f.setAttribute('aria-hidden','true');f.style.cssText='position:fixed;left:-10000px;top:0;width:210mm;height:297mm;border:0;visibility:hidden';document.body.appendChild(f);
-  const d=f.contentDocument,tit='CLINEX - Relatório diário do CRM - '+rdDDMM(RD.dia).replace(/\//g,'-')+(todas?'':' - '+RD_TIT[atual][0]);
+  const d=f.contentDocument;
   d.open();d.write(`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(tit)}</title><link rel="stylesheet" href="${RD_FONT}"><style>${RD_CSS}${RD_PRINT}</style></head><body class="rdp">${html}</body></html>`);d.close();
   const lk=d.querySelector('link');await Promise.race([new Promise(ok=>{if(lk.sheet)return ok();lk.onload=lk.onerror=()=>ok()}),new Promise(ok=>setTimeout(ok,3500))]);
   try{await Promise.race([d.fonts.ready,new Promise(ok=>setTimeout(ok,3500))])}catch(_){}
   await Promise.all([...d.images].map(im=>im.complete?0:new Promise(ok=>{im.onload=im.onerror=ok})));
-  rdPaginar(d);
+  rdPaginar(d,o);
   const w=f.contentWindow;const fim=()=>setTimeout(()=>f.remove(),800);w.addEventListener('afterprint',fim,{once:true});
   try{w.focus();w.print()}catch(e){toast('A impressão foi bloqueada: '+e.message);fim()}}
-function rdPaginar(d){const B=d.body,pags=[];
-  const nova=(topo)=>{const p=d.createElement('div');p.className='rdpage';p.innerHTML=`<div class="rdbar"></div><div class="rdin"></div><div class="rdft"><span>CLINEX · Relatório diário do CRM · ${rdDDMM(RD.dia)}</span><span class="rdpn"></span></div>`;
+function rdPaginar(d,o){o=o||{};const B=d.body,pags=[],ft=o.ft||'CLINEX · Relatório diário do CRM · '+rdDDMM(RD.dia),kk=o.k||'RELATÓRIO DIÁRIO · CRM';
+  const nova=(topo)=>{const p=d.createElement('div');p.className='rdpage';p.innerHTML=`<div class="rdbar"></div><div class="rdin"></div><div class="rdft"><span>${esc(ft)}</span><span class="rdpn"></span></div>`;
     const inn=p.querySelector('.rdin');if(topo)inn.appendChild(topo);const b=d.createElement('div');b.className='rdbody';inn.appendChild(b);B.appendChild(p);pags.push(p);return b};
-  const cont=tit=>{const x=d.createElement('div');x.className='rdtopo rdmini';x.innerHTML=`<img class="rdlogo" src="${RD_LOGO}" alt="Clinex"><div class="rdtt"><div class="rdk">RELATÓRIO DIÁRIO · CRM</div><b>${tit} <span class="rdcont">(continuação)</span></b></div>`;return x};
+  const cont=tit=>{const x=d.createElement('div');x.className='rdtopo rdmini';x.innerHTML=`<img class="rdlogo" src="${RD_LOGO}" alt="Clinex"><div class="rdtt"><div class="rdk">${esc(kk)}</div><b>${tit} <span class="rdcont">(continuação)</span></b></div>`;return x};
   const cabe=b=>b.scrollHeight<=b.clientHeight+1;
   for(const s of [...B.querySelectorAll('.rdsrc')]){const tit=s.dataset.tit,topo=d.createElement('div');topo.append(...s.querySelector('.rdtopo-w').childNodes);
     let body=nova(topo);
