@@ -2123,7 +2123,7 @@ const RD_CSS=`
 .rdp .rdkpi{background:var(--rg);border-radius:2px;padding:1em 1.1em;min-height:7.6em}
 .rdp .rdkpi>span{display:block;font-size:1.04em;color:#3d4052}
 .rdp .rdkpi>b{display:block;font-size:2.15em;font-weight:700;line-height:1.15;margin:.12em 0 .1em;white-space:nowrap}
-.rdp .rdkpi>small{display:block;font-size:1.02em;color:#3d4052}
+.rdp .rdkpi .rdun{font-size:.5em;font-weight:600;margin-left:.3em}.rdp .rdkpi>small{display:block;font-size:1.02em;color:#3d4052}
 .rdp .rdkpi.red{background:var(--rr);color:#fff}.rdp .rdkpi.red>span,.rdp .rdkpi.red>small{color:#fff}
 .rdp h3{font-size:1.42em;font-weight:700;margin:1.25em 0 .5em;color:var(--rn)}
 .rdp .rdcont{font-weight:500;color:var(--rm);font-size:.75em}
@@ -2139,13 +2139,13 @@ const RD_CSS=`
 .rdp table.rdt tbody tr.sub td{background:#fff;color:var(--rm);padding-top:.8em}
 .rdp table.rdt tfoot td{background:var(--rn);color:#fff;font-weight:700}
 .rdp table.rdt td.n,.rdp table.rdt th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-.rdp table.rdt td.nm{font-weight:700;white-space:nowrap}
+.rdp table.rdt td.nm{font-weight:700;white-space:nowrap}.rdp table.rdt td.nm.wrap{white-space:normal;min-width:9em}
 .rdp .rdmut{color:#9aa0ab}.rdp .rdred{color:var(--rr);font-weight:700}
 .rdp .rdnote{color:var(--rm);font-size:.94em;margin:.45em 0 0}
 .rdp .rdok{color:var(--rv);font-weight:600}
 .rdp .rdbc{white-space:nowrap}
 .rdp .rdbarra{display:inline-block;vertical-align:middle;width:7.5em;height:1.05em;margin-right:.5em}
-.rdp .rdbarra i{display:block;height:100%;border-radius:1px;min-width:3px}
+.rdp .rdbarra i{display:block;width:100%;height:100%;border-radius:1px}
 .rdp .rdpara div{white-space:nowrap}
 .rdp .rdoq{display:grid;grid-template-columns:repeat(2,minmax(0,max-content));gap:.15em 1.4em}
 .rdp .rdoq span{white-space:nowrap}.rdp .rdoq i{color:var(--rm);font-style:normal}
@@ -2165,7 +2165,7 @@ const RD_CSS=`
 .rdp details.rdreg{margin:18px 0 0;color:var(--rm)}.rdp details.rdreg summary{cursor:pointer;font-weight:600;color:var(--rn)}.rdp details.rdreg li{margin:.25em 0}
 .rdp .rdload{padding:56px 0;text-align:center;color:var(--rm)}.rdp .rdload b{display:block;color:var(--rn);font-size:1.2em;margin-bottom:4px}
 .rdexp{display:flex;gap:8px;flex-wrap:wrap}
-@media (max-width:900px){.rdp .rdkpis,.rdp .rdatt{grid-template-columns:repeat(2,minmax(0,1fr))}.rdp .rdtopo{flex-direction:column}.rdp .rdtt{text-align:left}.rdp .rdin{padding:18px 16px 8px}.rdw .rdp{overflow-x:auto}}
+@media screen and (max-width:900px){.rdp .rdkpis,.rdp .rdatt{grid-template-columns:repeat(2,minmax(0,1fr))}.rdp .rdtopo{flex-direction:column}.rdp .rdtt{text-align:left}.rdp .rdin{padding:18px 16px 8px}.rdw .rdp{overflow-x:auto}}
 `;
 /* folha A4 do PDF (só no documento de impressão): cada página com a barra vermelha, o cabeçalho e o rodapé numerado */
 const RD_PRINT=`
@@ -2241,9 +2241,9 @@ function rdConv(j){const c=j.conversao,T=c.total,A=c.ativo,O=c.organico,tx=c.tax
 function rdAtrasados(){return LEADS.filter(l=>(S.includeTests||!l.isTest)&&ACTIVE.includes(l.stage)&&(!RD.un||l.unit===RD.un)&&(!RD.us||l.resp===RD.us)).filter(l=>{const s=nextStep(l);return s&&!s.auto&&s.due<0})}
 
 /* 2. FUNIL DOS PIPELINES */
-function rdFunil(j){return j.funil.map(p=>{const W=p.colunas.filter(c=>!c.final),F=p.colunas.filter(c=>c.final),mx=Math.max(1,...p.colunas.map(c=>c.agora.length));
+function rdFunil(j){const ps=[...j.funil].sort((a,b)=>(a.dimensao==='orcamento'?0:1)-(b.dimensao==='orcamento'?0:1));return ps.map((p,ip)=>{const W=p.colunas.filter(c=>!c.final),F=p.colunas.filter(c=>c.final),mx=Math.max(1,...p.colunas.map(c=>c.agora.length));
   const cor=c=>c.classe==='perda'?'#B9BFC8':c.final?'var(--rv)':'var(--rn)',nome=c=>rdRot(c.label)+' · '+p.nome;
-  const bar=c=>`<span class="rdbarra"><i style="width:${c.agora.length?Math.max(3,c.agora.length/mx*100):0}%;background:${cor(c)}"></i></span>`;
+  const bar=c=>c.agora.length?`<span class="rdbarra" style="width:${(Math.max(.25,c.agora.length/mx*7.5)).toFixed(2)}em"><i style="background:${cor(c)}"></i></span>`:'<span class="rdbarra" style="width:0;margin-right:.6em"></span>';
   const lin=c=>`<tr><td class="nm">${esc(rdRot(c.label))}</td><td class="rdbc">${bar(c)}<b>${rdLk(fInt(c.agora.length),nome(c)+(c.final?' · chegaram no dia':' · no fim do dia'),c.agora)}</b></td>
    <td class="n">${c.entraram.length?'+'+rdLk(fInt(c.entraram.length),nome(c)+' · entraram no dia',c.entraram):'0'}</td>
    <td class="n">${c.final?'<span class="rdmut">–</span>':c.sairam.length?`<span class="rdred">${rdLk(fInt(c.sairam.length),nome(c)+' · saíram no dia',c.sairam)}</span>`:'<span class="rdmut">0</span>'}</td>
@@ -2252,14 +2252,14 @@ function rdFunil(j){return j.funil.map(p=>{const W=p.colunas.filter(c=>!c.final)
   const ruim=W.filter(c=>c.inicio.length+c.entraram.length-c.sairam.length!==c.agora.length);
   return rdBloco(`<h3>${esc(p.nome)}</h3><table class="rdt"><thead><tr><th>Coluna</th><th>Estão agora</th><th class="n">Entraram</th><th class="n">Saíram</th><th>Saíram para onde</th><th class="n">Valor parado</th></tr></thead><tbody>
    ${W.map(lin).join('')}${F.length?`<tr class="sub"><td colspan="6">Colunas finais: contam só o que chegou no dia</td></tr>${F.map(lin).join('')}`:''}</tbody></table>
-   <p class="rdnote">${ruim.length?`<b class="rdred">Conferência não fechou em: ${ruim.map(c=>esc(rdRot(c.label))).join(', ')}.</b>`:`<span class="rdok">✓</span> Conferência: em todas as colunas de trabalho, início do dia + entraram − saíram = estão agora.`}</p>`)}).join('')
-  +`<p class="rdnote">Estão agora = cards na coluna no fim do dia escolhido (hoje: neste momento), reconstruído pelo histórico do card. Entraram e Saíram = movimentos daquele dia; quem entrou no pipeline no dia conta em Entraram da primeira coluna. Valor parado = o valor dos cards que estão na coluna.</p>`}
+   <p class="rdnote">${ruim.length?`<b class="rdred">Conferência não fechou em: ${ruim.map(c=>esc(rdRot(c.label))).join(', ')}.</b>`:`<span class="rdok">✓</span> Conferência: em todas as colunas de trabalho, início do dia + entraram − saíram = estão agora.`}</p>${ip===ps.length-1?RD_FNOTA:''}`)}).join('')}
+const RD_FNOTA=`<p class="rdnote">Estão agora = cards na coluna no fim do dia escolhido (hoje: neste momento), reconstruído pelo histórico do card. Entraram e Saíram = movimentos daquele dia; quem entrou no pipeline no dia conta em Entraram da primeira coluna. Valor parado = o valor dos cards que estão na coluna.</p>`;
 
 /* 3. MENSAGENS E MOVIMENTAÇÕES */
 function rdMsgs(j){const M=j.mensagens,V=j.movimentacoes,C=j.cards||{},tipos=M.tipos.filter((t,i)=>i<5||t.disparadas.length),mx=Math.max(1,...tipos.map(t=>t.disparadas.length));
   const soma=k=>tipos.reduce((s,t)=>s+t[k].length,0),out=[];
   out.push(rdBloco(`<h3>Mensagens disparadas pelo CRM: ${fInt(M.total)}</h3><table class="rdt"><thead><tr><th>Mensagem</th><th style="width:44%">Disparadas</th><th class="n">Responderam</th><th class="n">Falharam</th></tr></thead><tbody>
-   ${tipos.map(t=>`<tr><td class="nm">${esc(t.tipo)}</td><td class="rdbc"><span class="rdbarra" style="width:72%"><i style="width:${t.disparadas.length?Math.max(2,t.disparadas.length/mx*100):0}%;background:var(--rn)"></i></span><b>${rdLk(fInt(t.disparadas.length),t.tipo+' · disparadas',t.disparadas,'lead')}</b></td><td class="n">${t.responderam.length?rdLk(fInt(t.responderam.length),t.tipo+' · responderam',t.responderam,'lead'):'<span class="rdmut">0</span>'}</td><td class="n">${t.falharam.length?`<span class="rdred">${rdLk(fInt(t.falharam.length),t.tipo+' · falharam',t.falharam,'lead')}</span>`:'<span class="rdmut">0</span>'}</td></tr>`).join('')}
+   ${tipos.map(t=>`<tr><td class="nm">${esc(t.tipo)}</td><td class="rdbc">${t.disparadas.length?`<span class="rdbarra" style="width:${(Math.max(.25,t.disparadas.length/mx*16)).toFixed(2)}em"><i style="background:var(--rn)"></i></span>`:''}<b>${rdLk(fInt(t.disparadas.length),t.tipo+' · disparadas',t.disparadas,'lead')}</b></td><td class="n">${t.responderam.length?rdLk(fInt(t.responderam.length),t.tipo+' · responderam',t.responderam,'lead'):'<span class="rdmut">0</span>'}</td><td class="n">${t.falharam.length?`<span class="rdred">${rdLk(fInt(t.falharam.length),t.tipo+' · falharam',t.falharam,'lead')}</span>`:'<span class="rdmut">0</span>'}</td></tr>`).join('')}
    </tbody><tfoot><tr><td>Total</td><td>${fInt(soma('disparadas'))}</td><td class="n">${fInt(soma('responderam'))}</td><td class="n">${fInt(soma('falharam'))}</td></tr></tfoot></table>
    <p class="rdnote">Todas as mensagens são enviadas automaticamente pelo CRM${M.pelaEquipe?` (${fInt(M.pelaEquipe)} pela equipe, pelo botão do CRM)`:''}. Disparadas inclui as que falharam; respondida = o paciente respondeu antes do envio seguinte.${soma('disparadas')===M.total?'':' <b class="rdred">A soma por tipo não fechou com o total.</b>'}</p>`));
   const idx=q=>V.lista.map((m,i)=>(m.quem||'Sistema')===q?i:-1).filter(i=>i>=0);
@@ -2279,7 +2279,7 @@ function rdAq(g){if(g.aviso==='semBanco')return rdBloco('<p class="rdnote">O fun
   const conv=t.pessoas&&t.agendaram<=t.pessoas?rdPct(t.agendaram,t.pessoas)+' de conversão ('+fInt(t.agendaram)+' de '+fInt(t.pessoas)+')':'';
   out.push(rdBloco(`<div class="rdkpis">
    <div class="rdkpi red"><span>Mandaram mensagem</span><b>${rdLk(fInt(t.pessoas),'Vieram do anúncio e mandaram mensagem',idx('mensagem'),'aq')}</b><small>vieram do anúncio</small></div>
-   <div class="rdkpi"><span>Agendaram</span><b>${rdLk(fInt(nAg)+(nAg===1?' agendamento':' agendamentos'),'Agendaram no dia',idx('agendou'),'aq')}</b><small>${fInt(t.agendaram)} ${t.agendaram===1?'conversa agendou':'conversas agendaram'}${conv?' · '+conv:''}</small></div>
+   <div class="rdkpi"><span>Agendaram</span><b>${rdLk(fInt(nAg),'Agendaram no dia',idx('agendou'),'aq')}<span class="rdun">${nAg===1?'agendamento':'agendamentos'}</span>${''}</b><small>${fInt(t.agendaram)} ${t.agendaram===1?'conversa agendou':'conversas agendaram'}${conv?' · '+conv:''}</small></div>
    <div class="rdkpi"><span>Pagaram na clínica</span><b>${rdLk(fInt(t.pagaram),'Pagaram na clínica no dia',idx('pagou'),'aq')}</b><small>no dia do pagamento</small></div>
    <div class="rdkpi"><span>Atendidos pelo médico</span><b>${rdLk(fInt(t.atendidos),'Atendidos pelo médico no dia',idx('atendido'),'aq')}</b><small>no dia da consulta</small></div></div>`));
   const ns=L.filter(l=>l.noPeriodo&&l.noPeriodo.agendou&&l.faltas&&l.faltas.length),nsV=ns.reduce((s,l)=>s+l.faltas.reduce((a,f)=>a+(Number(f.valor)||0),0),0);
@@ -2288,7 +2288,7 @@ function rdAq(g){if(g.aviso==='semBanco')return rdBloco('<p class="rdnote">O fun
    <div><span>Receita efetivada</span><b>${fBRL(t.receita)}</b><small>faturado no Clinilink no dia · ${t.projecao>0?fP(ef)+' da projeção':'sem projeção no dia'}</small><div class="rdprog"><i style="width:${ef.toFixed(1)}%"></i></div></div></div>`));
   const ads=g.anuncios||[],sumA=k=>ads.reduce((s,a)=>s+(a[k]||0),0);
   out.push(rdBloco(`<h3>Por anúncio</h3><table class="rdt"><thead><tr><th>Anúncio</th><th class="n">Mensagens</th><th class="n">Agendaram</th><th class="n">Conversão</th><th class="n">Pagaram</th><th class="n">Atendidos</th><th class="n">Projeção</th><th class="n">Receita</th></tr></thead><tbody>
-   ${ads.map(a=>`<tr><td class="nm">${esc(a.titulo||a.etiqueta||'Anúncio')}<div class="rdmut" style="font-weight:400;font-size:.9em">${esc(a.etiqueta||'')}</div></td><td class="n">${fInt(a.pessoas)}</td><td class="n">${fInt(a.agendaram)}</td><td class="n">${a.pessoas&&a.agendaram<=a.pessoas?rdPct(a.agendaram,a.pessoas):'—'}</td><td class="n">${fInt(a.pagaram)}</td><td class="n">${fInt(a.atendidos)}</td><td class="n">${fBRL(a.projecao)}</td><td class="n"><b>${fBRL(a.receita)}</b></td></tr>`).join('')||'<tr><td colspan="8" class="rdmut">Nenhum anúncio com movimento no dia.</td></tr>'}
+   ${ads.map(a=>`<tr><td class="nm wrap">${esc(a.titulo||a.etiqueta||'Anúncio')}<div class="rdmut" style="font-weight:400;font-size:.9em">${esc(a.etiqueta||'')}</div></td><td class="n">${fInt(a.pessoas)}</td><td class="n">${fInt(a.agendaram)}</td><td class="n">${a.pessoas&&a.agendaram<=a.pessoas?rdPct(a.agendaram,a.pessoas):'—'}</td><td class="n">${fInt(a.pagaram)}</td><td class="n">${fInt(a.atendidos)}</td><td class="n">${fBRL(a.projecao)}</td><td class="n"><b>${fBRL(a.receita)}</b></td></tr>`).join('')||'<tr><td colspan="8" class="rdmut">Nenhum anúncio com movimento no dia.</td></tr>'}
    </tbody>${ads.length?`<tfoot><tr><td>Total</td><td class="n">${fInt(t.pessoas)}</td><td class="n">${fInt(t.agendaram)}</td><td class="n">${t.pessoas&&t.agendaram<=t.pessoas?rdPct(t.agendaram,t.pessoas):'—'}</td><td class="n">${fInt(t.pagaram)}</td><td class="n">${fInt(t.atendidos)}</td><td class="n">${fBRL(t.projecao)}</td><td class="n">${fBRL(t.receita)}</td></tr></tfoot>`:''}</table>
    <p class="rdnote">Cada etapa conta no dia em que aconteceu: quem agendou, pagou ou foi atendido hoje pode ter escrito antes. O total é o da tela Funil de aquisição (uma pessoa que viu dois anúncios conta uma vez).</p>`));
   const mot={};for(const l of L)if(l.noPeriodo&&l.noPeriodo.naoAgendou){const k=String(l.motivo||'Ainda em conversa ou sem motivo registrado').replace(/\s*\(encerrado por falta de retorno\)/i,'');(mot[k]=mot[k]||[]).push(L.indexOf(l))}
@@ -2379,7 +2379,7 @@ function rdPaginar(d){const B=d.body,pags=[];
         if(rows.length<2||k<2){ /* não cabem nem 2 linhas: o bloco inteiro vai para a página seguinte (se não for o único da página) */
           if(body.children.length>1){body.removeChild(b);body=nova(cont(tit));body.appendChild(b);continue}break}
         /* parte a tabela: as linhas que não couberam (e o total e as notas) seguem na página seguinte, com o cabeçalho repetido */
-        const nb=b.cloneNode(false),h=b.querySelector('h3');if(h){const h2=h.cloneNode(true);h2.insertAdjacentHTML('beforeend',' <span class="rdcont">(continuação)</span>');nb.appendChild(h2)}
+        const nb=b.cloneNode(false),h=b.querySelector('h3');if(h){const h2=h.cloneNode(true);h2.querySelectorAll('.rdcont').forEach(x=>x.remove());h2.insertAdjacentHTML('beforeend',' <span class="rdcont">(continuação)</span>');nb.appendChild(h2)}
         const t2=t.cloneNode(false);if(t.tHead)t2.appendChild(t.tHead.cloneNode(true));const tb=d.createElement('tbody');t2.appendChild(tb);nb.appendChild(t2);
         for(const x of rows.slice(k))tb.appendChild(x);if(t.tFoot)t2.appendChild(t.tFoot);
         let x=t.nextSibling;while(x){const nx=x.nextSibling;nb.appendChild(x);x=nx}
