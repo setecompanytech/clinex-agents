@@ -6,6 +6,7 @@
  */
 import assert from 'node:assert/strict';
 import { relatorioDiario } from '../src/crm/pipeline/relatorio-diario.js';
+import { placarDoFunil } from '../src/crm/pipeline/placar.js';
 import { funisPadrao } from '../src/crm/pipeline/regras.js';
 import type { Atribuicao, EstadoFunis, Mov } from '../src/crm/pipeline/tipos.js';
 import type { Lead } from '../src/crm/motor.js';
@@ -114,5 +115,13 @@ caso('filtro de unidade e de usuário', () => {
 caso('dia inválido ou futuro vira hoje', () => {
   assert.equal(relatorioDiario(P, leads, equipe, { dia: '2027-01-10' }, agora).dia, '2026-12-22');
   assert.equal(relatorioDiario(P, leads, equipe, { dia: 'x' }, agora).dia, '2026-12-22');
+});
+caso('Placar: orgânico conta para quem moveu o card (pessoa); o da conferência fica só no total', () => {
+  const pl = placarDoFunil(P, leads, orc, '2026-12-22', '2026-12-22');
+  assert.equal(pl.org.n, 2); assert.equal(pl.org.v, 300);
+  const raf = pl.linhas.find((l) => l.n === 'Rafaela')!;
+  assert.deepEqual(raf.org, ['card:c2']); assert.equal(raf.valOrg, 200);
+  assert.ok(!pl.linhas.some((l) => l.org.includes('card:c3')));
+  assert.ok(pl.colunas.org.length > 0);
 });
 console.log(`\n${ok} casos ok`);

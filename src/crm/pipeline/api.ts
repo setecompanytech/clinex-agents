@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Router } from 'express';
-import { estado, salvar } from '../banco.js';
+import { bancoFora, estado, salvar } from '../banco.js';
 import { ClinilinkError, clinilinkConfigurado, orcamentos } from '../clinilink.js';
 import { exigirAdmin } from '../../lib/painel-auth.js';
 import { conferirNoClinilink, converterPeloClinilink, moverConvertidos, POR_CONFERENCIA } from './conferencia-clinilink.js';
@@ -438,6 +438,8 @@ pipelines.get('/placar/dados', (req, res) => {
 // Relatórios da V2 (menu Relatórios, pedido de 22/12/2026): relatório diário do CRM (ver relatorio-diario.ts). Equipe = atendentes com o
 // CRM liberado + a lista manual; admins entram quando mexeram em card (relatorio-diario: pessoasRecentes).
 pipelines.get('/relatorios/diario', (req, res) => {
+  // instância que subiu sem conseguir ler o banco fica com o estado padrão (sem cards): melhor pedir para tentar de novo do que mostrar zeros
+  if (bancoFora() || !P().atribuicoes.length) return void res.status(503).json({ erro: 'banco', mensagem: 'Os dados do CRM ainda não carregaram neste servidor. Tente de novo em alguns segundos.' });
   const q = req.query as Record<string, string | undefined>;
   const equipe = [...estado.atendentes, ...listarUsuarios().filter((u) => u.ativo && u.perfil !== 'admin' && u.modulos.includes('crm')).map((u) => u.nome)];
   res.json(relatorioDiario(P(), estado.leads, equipe, { dia: q.dia ?? '', unidade: q.unidade, usuario: q.usuario }));

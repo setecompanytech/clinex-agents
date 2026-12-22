@@ -14,7 +14,8 @@ import type { EstadoFunis, Funil } from './tipos.js';
  * converteu) vai para quem trabalha o lead (responsável do card); o resto automático fica com o nome da automação (linha "Fora da equipe").
  * Conversões: só cards que ESTÃO hoje na coluna de convertido e entraram nela no período (a mesma data do selo "Conversão" e do Mapa de
  * conversão), e contam para quem trabalha o lead (responsável do card), não para quem arrastou: a Vanuza arrasta a maioria das conversões
- * da equipe. A orgânica (paciente foi direto à recepção) não conta para ninguém.
+ * da equipe. A orgânica (paciente foi direto à recepção) conta, desde 22/12/2026 (modelo do relatório diário), para quem MOVEU o card
+ * para Convertido orgânico (coluna org da linha); movida por automação (conferência do Clinilink) fica só no total.
  */
 export type GrupoPlacar = 'a' | 'b' | 'c' | 'd' | 'o';
 const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -32,15 +33,15 @@ export function grupoDaColuna(label: string): GrupoPlacar | 'org' {
 /** nome de uma pessoa da equipe (não automação, Clinilink, paciente, IA ou o próprio CRM) */
 export const ehDoTime = (n?: string): n is string => !!n?.trim() && ehPessoa(n) && !/clinilink|paciente|sistema|automa|confer|motor|sem autor|^ia\b|^crm\b|whatsapp/i.test(n);
 
-type Linha = { n: string; a: string[]; b: string[]; c: string[]; d: string[]; o: string[]; val: number };
+type Linha = { n: string; a: string[]; b: string[]; c: string[]; d: string[]; o: string[]; org: string[]; val: number; valOrg: number };
 
 export function placarDoFunil(est: EstadoFunis, leads: Lead[], f: Funil, de: string, ate: string, unidade?: string) {
   const leadDoCard = new Map(leads.filter((l) => l.cardId).map((l) => [l.cardId as string, l] as const));
   const linhas = new Map<string, Linha>();
-  const L = (n: string) => { let x = linhas.get(n); if (!x) { x = { n, a: [], b: [], c: [], d: [], o: [], val: 0 }; linhas.set(n, x); } return x; };
+  const L = (n: string) => { let x = linhas.get(n); if (!x) { x = { n, a: [], b: [], c: [], d: [], o: [], org: [], val: 0, valOrg: 0 }; linhas.set(n, x); } return x; };
   const org = { n: 0, v: 0, ids: [] as string[] };
-  const colunas: Record<GrupoPlacar, string[]> = { a: [], b: [], c: [], d: [], o: [] };
-  f.stages.forEach((e, i) => { const g = grupoDaColuna(e.label); if (i > 0 && g !== 'org') colunas[g].push(e.label); });
+  const colunas: Record<GrupoPlacar | 'org', string[]> = { a: [], b: [], c: [], d: [], o: [], org: [] };
+  f.stages.forEach((e, i) => { const g = grupoDaColuna(e.label); if (i > 0) colunas[g].push(e.label); });
   const dentro = (em: string) => { const d = diaBRT(em); return d >= de && d <= ate; };
   const pessoa = ehDoTime;
 
@@ -83,7 +84,11 @@ export function placarDoFunil(est: EstadoFunis, leads: Lead[], f: Funil, de: str
     if (gAtual === 'c' || gAtual === 'org') { // entrou na coluna de convertido (a última entrada) no período
       const ult = [...a.historico].reverse().find((m) => { const e = etapaHist(f, stageIdDoHistorico(m)); return e && grupoDaColuna(e.label) === gAtual; });
       if (ult && dentro(ult.em)) {
-        if (gAtual === 'org') { org.n++; org.v += valor; org.ids.push(id); }
+        if (gAtual === 'org') {
+          org.n++; org.v += valor; org.ids.push(id);
+          const who = quem(ult.por ?? '', ult.em, 'org'); // quem moveu o card para Convertido orgânico (o card que seguiu o lead: quem mexeu no lead)
+          if (pessoa(who)) { const x = L(who); if (!x.org.includes(id)) x.org.push(id); x.valOrg += valor; }
+        }
         // conversão: para quem trabalha o lead (regra do time, igual ao placar antigo), mesmo que outra pessoa tenha arrastado o card
         else { const x = L(resp || quem(ult.por ?? '', ult.em, 'c')); x.c.push(id); x.val += valor; }
       }
@@ -96,8 +101,8 @@ export function placarDoFunil(est: EstadoFunis, leads: Lead[], f: Funil, de: str
     const alvo = [...linhas.values()].filter((y) => y !== x && /\s/.test(y.n.trim()) && N(y.n).split(/\s+/)[0] === N(x.n));
     if (alvo.length !== 1) continue;
     const y = alvo[0];
-    for (const g of ['a', 'b', 'c', 'd', 'o'] as const) for (const id of x[g]) if (!y[g].includes(id)) y[g].push(id);
-    y.val += x.val; linhas.delete(x.n);
+    for (const g of ['a', 'b', 'c', 'd', 'o', 'org'] as const) for (const id of x[g]) if (!y[g].includes(id)) y[g].push(id);
+    y.val += x.val; y.valOrg += x.valOrg; linhas.delete(x.n);
   }
   return { funil: { id: f.id, nome: f.nome, dimensao: f.dimensao }, de, ate, colunas, linhas: [...linhas.values()].map((x) => ({ ...x, pessoa: pessoa(x.n) })), org };
 }
